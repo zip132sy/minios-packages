@@ -7,11 +7,29 @@ return {
     file = "pkgs/2048.lua",
     deps = { "ui" },
   },
+  calendar = {
+    ver = "1.0",
+    desc = "month calendar viewer (arrows change month/year)",
+    file = "pkgs/calendar.lua",
+    deps = { "ui" },
+  },
   clock = {
     ver = "1.0",
     desc = "live clock until a key is pressed",
     file = "pkgs/clock.lua",
     deps = {},
+  },
+  drone = {
+    ver = "1.0",
+    desc = "drone remote control panel (move, dig, use, drop)",
+    file = "pkgs/drone.lua",
+    deps = { "ui" },
+  },
+  fm = {
+    ver = "1.0",
+    desc = "simple file manager with file viewer",
+    file = "pkgs/fm.lua",
+    deps = { "ui" },
   },
   fortune = {
     ver = "1.0",
@@ -53,6 +71,12 @@ return {
     ver = "1.0",
     desc = "reactor monitor and control (Big Reactors etc.)",
     file = "pkgs/reactor.lua",
+    deps = { "ui" },
+  },
+  robot = {
+    ver = "1.0",
+    desc = "robot remote control panel (move, dig, use, drop)",
+    file = "pkgs/robot.lua",
     deps = { "ui" },
   },
   snake = {

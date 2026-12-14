@@ -7,6 +7,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 - `index.lua` - package metadata: `return { name = { ver, desc, file, deps } }`
 - `pkgs/<name>.lua` - package payload; loaded into MiniOS like a toolkit and
   registers commands in `D` (or globals such as `UI`)
+- `docs/API.md` - MiniOS API and package development guide
 
 ## Packages
 
@@ -16,6 +17,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `hello` | 1.0 | - | print a greeting (`hello [name]`) |
 | `fortune` | 1.0 | - | print a random saying |
 | `clock` | 1.0 | - | live clock until a key is pressed |
+| `calendar` | 1.0 | `ui` | month calendar, `calendar [month year]`; arrows change month/year, `t` today |
+| `fm` | 1.0 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload |
 | `todo` | 1.0 | `ui` | simple todo list in `/todo.txt` |
 | `notepad` | 1.0 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
 | `paint` | 1.0 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load |
@@ -24,6 +27,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `sysmon` | 1.0 | `ui` | system dashboard: memory, disks, energy and component list |
 | `reactor` | 1.0 | `ui` | reactor monitor/control (Big Reactors `br_reactor`, etc.): `t` toggle active, `r` refresh |
 | `turbine` | 1.0 | `ui` | turbine monitor/control (Big Reactors `br_turbine`, etc.): `t` toggle active, `r` refresh |
+| `robot` | 1.0 | `ui` | OC robot control: arrows/WASD move and turn, `u`/`j` up/down, `e` dig, `t` use, `p` place, `k` suck, `g` drop |
+| `drone` | 1.0 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot |
 | `snake` | 1.1 | `ui` | snake game (arrow keys, `q` quits) |
 | `2048` | 1.0 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
 | `tetris` | 1.0 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
