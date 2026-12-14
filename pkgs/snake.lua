@@ -1,0 +1,82 @@
+-- snake 1.0 - small snake game, arrow keys move, q quits (adds: snake; deps: ui)
+D.snake = function()
+  local g = fd("gpu")
+  local w, h = g.getResolution()
+  local bw = math.min(w - 4, 40)
+  local bh = math.min(h - 5, 16)
+  if bw < 8 or bh < 6 then W("scr small\n")return end
+  local ox = math.floor((w - bw) / 2) + 1
+  local oy = math.floor((h - bh) / 2) + 1
+
+  local function border()
+    for x = 0, bw + 1 do
+      g.set(ox - 1 + x, oy - 1, "-")
+      g.set(ox - 1 + x, oy + bh, "-")
+    end
+    for y = 0, bh + 1 do
+      g.set(ox - 1, oy - 1 + y, "|")
+      g.set(ox + bw, oy - 1 + y, "|")
+    end
+  end
+
+  if UI and UI.clear then UI.clear() end
+  border()
+
+  local body = { { x = 4, y = 4 } }
+  local dx, dy = 1, 0
+  local fx, fy = 8, 4
+  local score = 0
+
+  local function newfood()
+    for _ = 1, 200 do
+      local x = math.random(1, bw)
+      local y = math.random(1, bh)
+      local free = true
+      for _, p in ipairs(body) do
+        if p.x == x and p.y == y then free = false break end
+      end
+      if free then fx, fy = x, y return end
+    end
+  end
+
+  local function draw()
+    g.fill(ox, oy, bw, bh, " ")
+    g.set(ox + fx - 1, oy + fy - 1, "*")
+    for i = 1, #body do
+      local p = body[i]
+      g.set(ox + p.x - 1, oy + p.y - 1, i == 1 and "@" or "o")
+    end
+    local sy = math.min(h, oy + bh + 1)
+    g.set(1, sy, "snake: arrows move, q quits   score " .. score .. "   ")
+  end
+
+  draw()
+  while true do
+    local ev, _, c, k = computer.pullSignal(0.18)
+    if ev == "key_down" then
+      if c == 113 or c == 3 then break end
+      if k == 200 and dy ~= 1 then dx, dy = 0, -1
+      elseif k == 208 and dy ~= -1 then dx, dy = 0, 1
+      elseif k == 203 and dx ~= 1 then dx, dy = -1, 0
+      elseif k == 205 and dx ~= -1 then dx, dy = 1, 0
+      end
+    end
+    local hx, hy = body[1].x + dx, body[1].y + dy
+    if hx < 1 or hy < 1 or hx > bw or hy > bh then break end
+    local hit = false
+    for i = 1, #body - 1 do
+      if body[i].x == hx and body[i].y == hy then hit = true break end
+    end
+    if hit then break end
+    table.insert(body, 1, { x = hx, y = hy })
+    if hx == fx and hy == fy then
+      score = score + 1
+      newfood()
+    else
+      table.remove(body)
+    end
+    draw()
+  end
+  if UI and UI.clear then UI.clear() end
+  W("score " .. score .. "\n")
+end
