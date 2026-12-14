@@ -80,8 +80,8 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "1.0",
-    desc = "robot remote control panel (move, dig, use, drop)",
+    ver = "1.1",
+    desc = "robot center: install drone/robot EFI and control local or remote devices",
     file = "pkgs/robot.lua",
     deps = { "ui" },
   },

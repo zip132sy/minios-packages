@@ -30,7 +30,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `sysmon` | 1.0 | `ui` | system dashboard: memory, disks, energy and component list |
 | `reactor` | 1.0 | `ui` | reactor monitor/control (Big Reactors `br_reactor`, etc.): `t` toggle active, `r` refresh |
 | `turbine` | 1.0 | `ui` | turbine monitor/control (Big Reactors `br_turbine`, etc.): `t` toggle active, `r` refresh |
-| `robot` | 1.0 | `ui` | OC robot control: arrows/WASD move and turn, `u`/`j` up/down, `e` dig, `t` use, `p` place, `k` suck, `g` drop |
+| `robot` | 1.1 | `ui` | robot center: menu with `1. Install EFI` (build/flash MR1 firmware for drone/robot EEPROM) and `2. Control` (scan local + remote robots/drones via modem, pick one, then arrows/WASD move and turn, `u`/`j` up/down, `e` dig, `t` use, `p` place, `k` suck, `g` drop); remote uses wireless modem port 7788 |
 | `drone` | 1.0 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot |
 | `snake` | 1.1 | `ui` | snake game (arrow keys, `q` quits) |
 | `2048` | 1.0 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
