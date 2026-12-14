@@ -43,6 +43,18 @@ return {
     file = "pkgs/notepad.lua",
     deps = { "ui" },
   },
+  paint = {
+    ver = "1.0",
+    desc = "simple drawing app with save and load",
+    file = "pkgs/paint.lua",
+    deps = { "ui" },
+  },
+  reactor = {
+    ver = "1.0",
+    desc = "reactor monitor and control (Big Reactors etc.)",
+    file = "pkgs/reactor.lua",
+    deps = { "ui" },
+  },
   snake = {
     ver = "1.1",
     desc = "small snake game (arrow keys, q quits)",
@@ -53,6 +65,12 @@ return {
     ver = "1.0",
     desc = "simple stopwatch (s start/stop, r reset)",
     file = "pkgs/stopwatch.lua",
+    deps = { "ui" },
+  },
+  sysmon = {
+    ver = "1.0",
+    desc = "system dashboard: memory, disks, energy, devices",
+    file = "pkgs/sysmon.lua",
     deps = { "ui" },
   },
   tetris = {
@@ -71,6 +89,12 @@ return {
     ver = "1.0",
     desc = "tic-tac-toe against the computer",
     file = "pkgs/ttt.lua",
+    deps = { "ui" },
+  },
+  turbine = {
+    ver = "1.0",
+    desc = "turbine monitor and control (Big Reactors etc.)",
+    file = "pkgs/turbine.lua",
     deps = { "ui" },
   },
   ui = {

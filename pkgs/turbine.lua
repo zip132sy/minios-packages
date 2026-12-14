@@ -1,0 +1,154 @@
+-- turbine 1.0 - turbine monitor and control (adds: turbine; deps: ui)
+-- Usage: turbine [component-address]
+-- Works with Big Reactors / Extreme Reactors (br_turbine) and similar OC
+-- turbine components.
+local g = fd("gpu")
+if not g then return end
+local W0, H0 = g.getResolution()
+
+local function clr()
+  if UI and UI.clear then UI.clear() else L() end
+end
+
+local function pk(t)
+  local ev, _, c, k = computer.pullSignal(t)
+  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
+  return c, k
+end
+
+local function chof(c)
+  if c and c >= 32 and c < 127 then return string.char(c):lower() end
+  return ""
+end
+
+local function eachComponent(fn)
+  if not component.list then return end
+  local ok, it = pcall(function() return component.list() end)
+  if not ok or not it then return end
+  if type(it) == "function" then
+    while true do
+      local a, t = it()
+      if not a then break end
+      if fn(a, t) == true then break end
+    end
+  elseif type(it) == "table" then
+    for a, t in pairs(it) do
+      if fn(a, t) == true then break end
+    end
+  end
+end
+
+local function find(kind, arg)
+  arg = (arg or ""):match("^%s*(%S*)") or ""
+  if arg ~= "" then
+    local ok, p = pcall(component.proxy, arg)
+    if ok and p then return arg, p, arg end
+  end
+  local res
+  eachComponent(function(a, t)
+    if not res and type(t) == "string" and t:lower():find(kind, 1, true) then
+      local ok, p = pcall(component.proxy, a)
+      if ok and p then
+        res = { addr = a, proxy = p, typ = t }
+        return true
+      end
+    end
+  end)
+  if res then return res.addr, res.proxy, res.typ end
+end
+
+local function call(p, name, ...)
+  local m = p[name]
+  if type(m) ~= "function" then return nil end
+  local ok, r = pcall(m, ...)
+  if ok then return r end
+end
+
+local function num(v)
+  if type(v) ~= "number" then return "n/a" end
+  local a = math.abs(v)
+  if a >= 1e9 then return string.format("%.2fG", v / 1e9) end
+  if a >= 1e6 then return string.format("%.2fM", v / 1e6) end
+  if a >= 1e4 then return string.format("%.1fK", v / 1e3) end
+  return string.format("%.0f", v)
+end
+
+local function bar(p)
+  if not p then return "" end
+  if p < 0 then p = 0 elseif p > 100 then p = 100 end
+  local n = math.floor(p * 20 / 100 + 0.5)
+  return "[" .. string.rep("#", n) .. string.rep("-", 20 - n) .. "] " .. string.format("%.0f%%", p)
+end
+
+local function amount(a, b)
+  if type(a) == "number" and type(b) == "number" and b > 0 then
+    return num(a) .. " / " .. num(b), bar(a / b * 100)
+  elseif type(a) == "number" then
+    return num(a), ""
+  elseif type(b) == "number" then
+    return "n/a / " .. num(b), ""
+  end
+  return "n/a", ""
+end
+
+local function draw(p, addr, typ, msg)
+  clr()
+  local act = call(p, "isActive")
+  if act == nil then act = call(p, "getActive") end
+  local state = act == true and "ACTIVE" or (act == false and "OFF" or "n/a")
+  local out = {}
+  local function add(s) out[#out + 1] = s end
+  add("Turbine " .. tostring(typ) .. " @" .. tostring(addr) .. "  [" .. state .. "]")
+  local rpm = call(p, "getRotorSpeed")
+  add(string.format("%-12s%s", "Rotor speed", type(rpm) == "number" and (num(rpm) .. " RPM") or "n/a"))
+  local prod = call(p, "getPowerProduced") or call(p, "getEnergyProducedLastTick") or call(p, "getPowerOutput")
+  add(string.format("%-12s%s", "Power output", type(prod) == "number" and (num(prod) .. " RF/t") or "n/a"))
+  local es = call(p, "getEnergyStored") or call(p, "getEnergy")
+  local ec = call(p, "getEnergyCapacity") or call(p, "getMaxEnergyStored")
+  local ev, eb = amount(es, ec)
+  add(string.format("%-12s%s  %s", "Energy", ev, eb))
+  local fa = call(p, "getFluidAmount") or call(p, "getSteamAmount")
+  local fm = call(p, "getFluidAmountMax") or call(p, "getSteamAmountMax")
+  local fv, fb = amount(fa, fm)
+  local ftype = call(p, "getFluidType")
+  local line = string.format("%-12s%s  %s", "Fluid", fv, fb)
+  if type(ftype) == "string" and ftype ~= "" then line = line .. " " .. ftype end
+  add(line)
+  local re = call(p, "getRotorEnergy")
+  if type(re) == "number" then
+    add(string.format("%-12s%s", "Rotor energy", num(re)))
+  end
+  if msg and msg ~= "" then add(msg) end
+  add("t toggle active   r refresh   q quit")
+  for i = 1, math.min(#out, H0) do
+    W(out[i]:sub(1, W0) .. "\n")
+  end
+end
+
+D.turbine = function(a)
+  local addr, p, typ = find("turbine", a)
+  if not p then W("no turbine\n") return end
+  clr()
+  local msg = ""
+  while true do
+    draw(p, addr, typ, msg)
+    msg = ""
+    local c, k = pk(1)
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" then break end
+      if ch == "t" then
+        local act = call(p, "isActive")
+        if act == nil then act = call(p, "getActive") end
+        if type(p.setActive) == "function" then
+          local ok, r = pcall(p.setActive, not act)
+          msg = ok and r ~= false and "toggled" or "toggle failed"
+        else
+          msg = "no setActive"
+        end
+      end
+    end
+  end
+  clr()
+  W("turbine: closed\n")
+end
