@@ -42,6 +42,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 
 ```
 pkg                 list packages (* = installed, ^ = update available)
+pkg search <word>   search package names and descriptions
 pkg info <name>     details, dependencies and installed version
 pkg install <name>  install the package and resolve missing dependencies
 pkg upgrade [name]  update outdated packages (all when omitted)
