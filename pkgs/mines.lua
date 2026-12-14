@@ -1,0 +1,237 @@
+-- mines 1.0 - minesweeper game (adds: mines; deps: ui)
+-- Usage: mines [easy|medium|hard]   (default easy)
+local g = fd("gpu")
+if not g then return end
+local W0, H0 = g.getResolution()
+
+local function clr()
+  if UI and UI.clear then UI.clear() else L() end
+end
+
+local function bg(c) if g.setBackground then g.setBackground(c) end end
+local function fg(c) if g.setForeground then g.setForeground(c) end end
+
+local function pk(t)
+  local ev, _, c, k = computer.pullSignal(t)
+  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
+  return c, k
+end
+
+local function chof(c)
+  if c and c >= 32 and c < 127 then return string.char(c):lower() end
+  return ""
+end
+
+local LEVELS = {
+  easy = { 9, 9, 10 },
+  medium = { 16, 16, 40 },
+  hard = { 30, 16, 99 },
+}
+local NUMCOL = {
+  [1] = 0x5C9CFF,
+  [2] = 0x4CD964,
+  [3] = 0xFF5555,
+  [4] = 0xC080FF,
+  [5] = 0xFF9040,
+  [6] = 0x40D0D0,
+  [7] = 0xFFFFFF,
+  [8] = 0xAAAAAA,
+}
+
+local nx, ny, nm, ox, oy, header
+local mine, open, flag, near
+local cx, cy = 1, 1
+local placed, exploded, won, openedCount = false, false, false, 0
+
+local function setup(name)
+  local lv = LEVELS[name] or LEVELS.easy
+  nx, ny, nm = lv[1], lv[2], lv[3]
+  ox = math.max(1, math.floor((W0 - nx * 2) / 2) + 1)
+  header = H0 >= ny + 3
+  oy = header and 2 or 1
+  mine, open, flag, near = {}, {}, {}, {}
+  for y = 1, ny do
+    mine[y], open[y], flag[y], near[y] = {}, {}, {}, {}
+    for x = 1, nx do
+      mine[y][x], open[y][x], flag[y][x], near[y][x] = false, false, false, 0
+    end
+  end
+  cx, cy = 1, 1
+  placed, exploded, won, openedCount = false, false, false, 0
+end
+
+local function place(sx, sy)
+  placed = true
+  local cells = {}
+  for y = 1, ny do
+    for x = 1, nx do
+      if math.abs(x - sx) > 1 or math.abs(y - sy) > 1 then
+        cells[#cells + 1] = { x, y }
+      end
+    end
+  end
+  for i = #cells, 2, -1 do
+    local j = math.random(i)
+    cells[i], cells[j] = cells[j], cells[i]
+  end
+  for i = 1, math.min(nm, #cells) do
+    local p = cells[i]
+    mine[p[2]][p[1]] = true
+  end
+  for y = 1, ny do
+    for x = 1, nx do
+      local n = 0
+      for dy = -1, 1 do
+        for dx = -1, 1 do
+          if dx ~= 0 or dy ~= 0 then
+            local xx, yy = x + dx, y + dy
+            if xx >= 1 and xx <= nx and yy >= 1 and yy <= ny and mine[yy][xx] then
+              n = n + 1
+            end
+          end
+        end
+      end
+      near[y][x] = n
+    end
+  end
+end
+
+local function reveal(x, y)
+  local stack = { { x, y } }
+  while #stack > 0 do
+    local p = table.remove(stack)
+    local px, py = p[1], p[2]
+    if px >= 1 and px <= nx and py >= 1 and py <= ny
+      and not open[py][px] and not flag[py][px] then
+      open[py][px] = true
+      openedCount = openedCount + 1
+      if mine[py][px] then
+        exploded = true
+        return
+      elseif near[py][px] == 0 then
+        for dy = -1, 1 do
+          for dx = -1, 1 do
+            if dx ~= 0 or dy ~= 0 then
+              stack[#stack + 1] = { px + dx, py + dy }
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+local function action(x, y)
+  if won or exploded or open[y][x] or flag[y][x] then return end
+  if not placed then place(x, y) end
+  reveal(x, y)
+  if not exploded and openedCount == nx * ny - nm then won = true end
+end
+
+local function toggleFlag(x, y)
+  if open[y][x] or won or exploded then return end
+  flag[y][x] = not flag[y][x]
+end
+
+local function flagCount()
+  local n = 0
+  for y = 1, ny do
+    for x = 1, nx do
+      if flag[y][x] then n = n + 1 end
+    end
+  end
+  return n
+end
+
+local function draw()
+  bg(0) fg(0xFFFFFF)
+  g.fill(1, 1, W0, H0, " ")
+  if header then
+    g.set(1, 1, ("Mines " .. nm .. "   flags " .. flagCount() .. "/" .. nm):sub(1, W0))
+  end
+  for y = 1, ny do
+    for x = 1, nx do
+      local txt, fcol, bcol
+      if open[y][x] then
+        if mine[y][x] then
+          txt, fcol, bcol = " *", 0xFF4444, 0xA00000
+        elseif near[y][x] > 0 then
+          txt, fcol, bcol = " " .. near[y][x], NUMCOL[near[y][x]] or 0xFFFFFF, 0x222222
+        else
+          txt, fcol, bcol = "  ", 0xFFFFFF, 0x222222
+        end
+      elseif flag[y][x] then
+        txt, fcol, bcol = " F", 0xFFFF00, 0x333333
+      elseif exploded and mine[y][x] then
+        txt, fcol, bcol = " *", 0xFF4444, 0xA00000
+      elseif won and mine[y][x] then
+        txt, fcol, bcol = " F", 0xFFFF00, 0x333333
+      else
+        txt, fcol, bcol = "##", 0xAAAAAA, 0x333333
+      end
+      if x == cx and y == cy and not won and not exploded then
+        bcol = 0x556677
+      end
+      bg(bcol) fg(fcol)
+      g.set(ox + (x - 1) * 2, oy + y - 1, txt)
+    end
+  end
+  bg(0) fg(0xFFFFFF)
+  local help
+  if exploded then
+    help = "BOOM! r restart  q quit"
+  elseif won then
+    help = "You win! r restart  q quit"
+  else
+    help = "arrows move  enter open  f flag  r restart  q quit"
+  end
+  local hy = oy + ny
+  if hy > H0 then hy = H0 end
+  g.set(1, hy, help:sub(1, W0))
+end
+
+D.mines = function(a)
+  local name = (a or ""):lower():match("^%s*(%S*)") or ""
+  if not LEVELS[name] then name = "easy" end
+  local lv = LEVELS[name]
+  if lv[1] * 2 > W0 or lv[2] + 2 > H0 then
+    W("scr small\n")
+    return
+  end
+  clr()
+  setup(name)
+  draw()
+  while true do
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" then
+        break
+      elseif ch == "r" then
+        setup(name)
+        draw()
+      elseif exploded or won then
+        -- wait for restart or quit
+      elseif k == 200 or c == 200 or ch == "w" then
+        if cy > 1 then cy = cy - 1 draw() end
+      elseif k == 208 or c == 208 or ch == "s" then
+        if cy < ny then cy = cy + 1 draw() end
+      elseif k == 203 or c == 203 or ch == "a" then
+        if cx > 1 then cx = cx - 1 draw() end
+      elseif k == 205 or c == 205 or ch == "d" then
+        if cx < nx then cx = cx + 1 draw() end
+      elseif ch == "f" then
+        toggleFlag(cx, cy)
+        draw()
+      elseif c == 32 or c == 57 or k == 57 or k == 28 or k == 156 or c == 13 or c == 28 then
+        action(cx, cy)
+        draw()
+      end
+    end
+  end
+  bg(0) fg(0xFFFFFF)
+  clr()
+  if exploded then W("mines: boom\n")
+  elseif won then W("mines: win\n")
+  else W("mines: closed\n") end
+end

@@ -1,0 +1,150 @@
+-- ttt 1.0 - tic-tac-toe against the computer (adds: ttt; deps: ui)
+local g = fd("gpu")
+if not g then return end
+
+local function clr()
+  if UI and UI.clear then UI.clear() else L() end
+end
+
+local function pk(t)
+  local ev, _, c, k = computer.pullSignal(t)
+  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
+  return c, k
+end
+
+local function chof(c)
+  if c and c >= 32 and c < 127 then return string.char(c):lower() end
+  return ""
+end
+
+local WINS = {
+  { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 },
+  { 1, 4, 7 }, { 2, 5, 8 }, { 3, 6, 9 },
+  { 1, 5, 9 }, { 3, 5, 7 },
+}
+
+local function winner(b)
+  for _, l in ipairs(WINS) do
+    local a, b2, c = b[l[1]], b[l[2]], b[l[3]]
+    if a ~= " " and a == b2 and b2 == c then return a end
+  end
+  return nil
+end
+
+local function full(b)
+  for i = 1, 9 do
+    if b[i] == " " then return false end
+  end
+  return true
+end
+
+local function minimax(b, turn, depth)
+  local w = winner(b)
+  if w == "O" then return 10 - depth end
+  if w == "X" then return depth - 10 end
+  if full(b) then return 0 end
+  local best = turn == "O" and -100 or 100
+  for i = 1, 9 do
+    if b[i] == " " then
+      b[i] = turn
+      local s = minimax(b, turn == "O" and "X" or "O", depth + 1)
+      b[i] = " "
+      if turn == "O" then
+        if s > best then best = s end
+      else
+        if s < best then best = s end
+      end
+    end
+  end
+  return best
+end
+
+local function aiMove(b)
+  local order = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }
+  for i = 9, 2, -1 do
+    local j = math.random(i)
+    order[i], order[j] = order[j], order[i]
+  end
+  local best, bestS = nil, -100
+  for _, i in ipairs(order) do
+    if b[i] == " " then
+      b[i] = "O"
+      local s = minimax(b, "X", 0)
+      b[i] = " "
+      if s > bestS then
+        bestS = s
+        best = i
+      end
+    end
+  end
+  return best
+end
+
+local function show(b, msg)
+  clr()
+  W("Tic-Tac-Toe   you: X   computer: O\n\n")
+  for r = 0, 2 do
+    local row = {}
+    for c = 0, 2 do
+      local i = r * 3 + c + 1
+      row[#row + 1] = " " .. b[i] .. " "
+    end
+    W(" " .. table.concat(row, "|") .. "\n")
+    if r < 2 then W("---+---+---\n") end
+  end
+  W("\n")
+  if msg and msg ~= "" then W(msg .. "\n") end
+end
+
+D.ttt = function(a)
+  clr()
+  local b, active = nil, true
+  local function new()
+    b = {}
+    for i = 1, 9 do b[i] = " " end
+    active = true
+    show(b, "Your move (1-9), r restart, q quit:")
+  end
+  new()
+  while true do
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" then
+        break
+      elseif ch == "r" then
+        new()
+      elseif active and ch >= "1" and ch <= "9" then
+        local i = tonumber(ch)
+        if b[i] ~= " " then
+          show(b, "Taken! Pick another (1-9):")
+        else
+          b[i] = "X"
+          local w = winner(b)
+          if w then
+            active = false
+            show(b, "You win! r restart, q quit")
+          elseif full(b) then
+            active = false
+            show(b, "Draw! r restart, q quit")
+          else
+            local m = aiMove(b)
+            b[m] = "O"
+            w = winner(b)
+            if w then
+              active = false
+              show(b, "Computer wins! r restart, q quit")
+            elseif full(b) then
+              active = false
+              show(b, "Draw! r restart, q quit")
+            else
+              show(b, "Your move (1-9), r restart, q quit:")
+            end
+          end
+        end
+      end
+    end
+  end
+  clr()
+  W("ttt: closed\n")
+end

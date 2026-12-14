@@ -12,12 +12,19 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 
 | name | version | deps | description |
 |---|---|---|---|
-| `hello` | 1.0 | - | print a greeting (`hello [name]`) |
 | `ui` | 1.0 | - | small screen helpers, global `UI` table |
+| `hello` | 1.0 | - | print a greeting (`hello [name]`) |
 | `fortune` | 1.0 | - | print a random saying |
 | `clock` | 1.0 | - | live clock until a key is pressed |
 | `todo` | 1.0 | `ui` | simple todo list in `/todo.txt` |
-| `snake` | 1.0 | `ui` | small snake game (arrow keys, q quits) |
+| `notepad` | 1.0 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
+| `stopwatch` | 1.0 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit) |
+| `guess` | 1.0 | - | guess a number from 1 to 100 |
+| `snake` | 1.0 | `ui` | snake game (arrow keys, `q` quits) |
+| `2048` | 1.0 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
+| `tetris` | 1.0 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
+| `mines` | 1.0 | `ui` | minesweeper, `mines [easy|medium|hard]` (arrows, enter open, `f` flag) |
+| `ttt` | 1.0 | `ui` | tic-tac-toe against the computer (1-9 move, `r` restart, `q` quit) |
 
 ## Usage (MiniOS shell)
 
@@ -32,4 +39,4 @@ pkg update          refresh the cached index
 
 Packages are installed into `/packages` and load automatically at boot.
 
-Example: `pkg install todo` installs `ui` automatically first, then `todo`.
+Example: `pkg install tetris` installs `ui` automatically first, then `tetris`.
