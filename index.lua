@@ -13,6 +13,12 @@ return {
     file = "pkgs/calendar.lua",
     deps = { "ui" },
   },
+  calculator = {
+    ver = "1.0",
+    desc = "interactive calculator with functions and ans",
+    file = "pkgs/calculator.lua",
+    deps = {},
+  },
   clock = {
     ver = "1.0",
     desc = "live clock until a key is pressed",
@@ -103,6 +109,12 @@ return {
     file = "pkgs/tetris.lua",
     deps = { "ui" },
   },
+  timer = {
+    ver = "1.0",
+    desc = "countdown timer with pause and reset",
+    file = "pkgs/timer.lua",
+    deps = { "ui" },
+  },
   todo = {
     ver = "1.0",
     desc = "simple todo list in /todo.txt",
@@ -125,6 +137,12 @@ return {
     ver = "1.0",
     desc = "small screen helpers for apps (UI table)",
     file = "pkgs/ui.lua",
+    deps = {},
+  },
+  weather = {
+    ver = "1.0",
+    desc = "current weather via wttr.in (weather [city])",
+    file = "pkgs/weather.lua",
     deps = {},
   },
 }
