@@ -20,7 +20,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `notepad` | 1.0 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
 | `stopwatch` | 1.0 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit) |
 | `guess` | 1.0 | - | guess a number from 1 to 100 |
-| `snake` | 1.0 | `ui` | snake game (arrow keys, `q` quits) |
+| `snake` | 1.1 | `ui` | snake game (arrow keys, `q` quits) |
 | `2048` | 1.0 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
 | `tetris` | 1.0 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
 | `mines` | 1.0 | `ui` | minesweeper, `mines [easy|medium|hard]` (arrows, enter open, `f` flag) |

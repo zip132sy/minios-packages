@@ -1,4 +1,4 @@
--- snake 1.0 - small snake game, arrow keys move, q quits (adds: snake; deps: ui)
+-- snake 1.1 - small snake game, arrow keys move, q quits (adds: snake; deps: ui)
 D.snake = function()
   local g = fd("gpu")
   local w, h = g.getResolution()
@@ -7,6 +7,11 @@ D.snake = function()
   if bw < 8 or bh < 6 then W("scr small\n")return end
   local ox = math.floor((w - bw) / 2) + 1
   local oy = math.floor((h - bh) / 2) + 1
+
+  local function now()
+    if computer.uptime then return computer.uptime() end
+    return os.clock and os.clock() or 0
+  end
 
   local function border()
     for x = 0, bw + 1 do
@@ -50,32 +55,47 @@ D.snake = function()
     g.set(1, sy, "snake: arrows move, q quits   score " .. score .. "   ")
   end
 
+  -- Fixed-step loop: key events (key_up, auto-repeat, ...) never shorten the
+  -- move interval, only the timer advanced by computer.uptime() moves the snake.
+  local TICK = 0.18
+  local nextMove = now() + TICK
   draw()
   while true do
-    local ev, _, c, k = computer.pullSignal(0.18)
-    if ev == "key_down" then
-      if c == 113 or c == 3 then break end
-      if k == 200 and dy ~= 1 then dx, dy = 0, -1
-      elseif k == 208 and dy ~= -1 then dx, dy = 0, 1
-      elseif k == 203 and dx ~= 1 then dx, dy = -1, 0
-      elseif k == 205 and dx ~= -1 then dx, dy = 1, 0
+    local wait = nextMove - now()
+    if wait > 0 then
+      local ev, _, c, k = computer.pullSignal(wait)
+      if ev == "key_down" then
+        if c == 113 or c == 3 or c == 27 or k == 1 then break end
+        if k == 200 or c == 200 then
+          if dy ~= 1 then dx, dy = 0, -1 end
+        elseif k == 208 or c == 208 then
+          if dy ~= -1 then dx, dy = 0, 1 end
+        elseif k == 203 or c == 203 then
+          if dx ~= 1 then dx, dy = -1, 0 end
+        elseif k == 205 or c == 205 then
+          if dx ~= -1 then dx, dy = 1, 0 end
+        end
       end
     end
-    local hx, hy = body[1].x + dx, body[1].y + dy
-    if hx < 1 or hy < 1 or hx > bw or hy > bh then break end
-    local hit = false
-    for i = 1, #body - 1 do
-      if body[i].x == hx and body[i].y == hy then hit = true break end
+    local t = now()
+    if t >= nextMove then
+      nextMove = t + TICK
+      local hx, hy = body[1].x + dx, body[1].y + dy
+      if hx < 1 or hy < 1 or hx > bw or hy > bh then break end
+      local hit = false
+      for i = 1, #body - 1 do
+        if body[i].x == hx and body[i].y == hy then hit = true break end
+      end
+      if hit then break end
+      table.insert(body, 1, { x = hx, y = hy })
+      if hx == fx and hy == fy then
+        score = score + 1
+        newfood()
+      else
+        table.remove(body)
+      end
+      draw()
     end
-    if hit then break end
-    table.insert(body, 1, { x = hx, y = hy })
-    if hx == fx and hy == fy then
-      score = score + 1
-      newfood()
-    else
-      table.remove(body)
-    end
-    draw()
   end
   if UI and UI.clear then UI.clear() end
   W("score " .. score .. "\n")

@@ -44,7 +44,7 @@ return {
     deps = { "ui" },
   },
   snake = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "small snake game (arrow keys, q quits)",
     file = "pkgs/snake.lua",
     deps = { "ui" },
