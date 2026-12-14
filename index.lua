@@ -1,6 +1,12 @@
 -- MiniOS package index (loaded by /toolkits/pkg.lua)
 -- name = { ver, desc, file, deps = { package names } }
 return {
+  ["3d"] = {
+    ver = "1.0",
+    desc = "rotating 3D model viewer (cube, cone, pyramid, sphere, cylinder, torus)",
+    file = "pkgs/3d.lua",
+    deps = { "ui" },
+  },
   ["2048"] = {
     ver = "1.0",
     desc = "slide and merge number tiles (arrows/WASD)",
@@ -54,6 +60,12 @@ return {
     desc = "print a greeting",
     file = "pkgs/hello.lua",
     deps = {},
+  },
+  life = {
+    ver = "1.0",
+    desc = "Conway's Game of Life cellular automaton",
+    file = "pkgs/life.lua",
+    deps = { "ui" },
   },
   mines = {
     ver = "1.0",
