@@ -1,7 +1,7 @@
--- chat 1.1 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.2 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
---        chat register <name> <password> | login <uid> <password> | logout | whoami
+--        chat register <account> <password> | login <account|uid> <password> | logout | whoami
 --        chat feed [public|friends|all|mine] | post [public|friends] <text>
 --        chat view <id> | like <id> | comment <id> <text> | delete <id>
 --        chat users <q> | user <uid> | friends | addfriend <uid> | accept <uid>
@@ -1134,14 +1134,14 @@ local function accountScreen()
       W("\nn rename   o logout   r refresh   q back\n")
     end
     if msg ~= "" then W("\n" .. msg:sub(1, W0) .. "\n") end
-    W("\nKeep your UID and password safe; usernames may be duplicated.\n")
+    W("\nAccount names are unique; UID can be used as a login fallback.\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
       elseif not isLogin() then
         if ch == "r" then
-          local name = ask("Username: ")
+          local name = ask("Account name (unique): ")
           if not name or trim(name) == "" then msg = "cancelled"
           else
             local pw = ask("Password (4-64 chars): ") or ""
@@ -1154,11 +1154,11 @@ local function accountScreen()
             end
           end
         elseif ch == "l" then
-          local uid = ask("UID: ")
-          if not uid or trim(uid) == "" then msg = "cancelled"
+          local acct = ask("Account name (or UID): ")
+          if not acct or trim(acct) == "" then msg = "cancelled"
           else
             local pw = ask("Password: ") or ""
-            local d, err = api("POST", "/login", { uid = trim(uid):upper(), password = pw })
+            local d, err = api("POST", "/login", { account = trim(acct), password = pw })
             if not d then msg = showErr("err", err)
             else applyAuth(d) msg = "logged in as " .. tostring(d.username) loadMe() end
           end
@@ -1235,18 +1235,18 @@ end
 -- ---------- CLI commands ----------
 local function cliRegister(rest)
   local name, pw = splitTwo(rest)
-  if name == "" or pw == "" then W("usage: chat register <username> <password>\n") return end
+  if name == "" or pw == "" then W("usage: chat register <account> <password>\n") return end
   local d, err = api("POST", "/register", { username = name, password = pw })
   if not d then W("reg err: " .. tostring(err) .. "\n") return end
   applyAuth(d)
   W("registered uid=" .. tostring(d.uid) .. " username=" .. tostring(d.username) .. "\n")
-  W("session saved. Keep your UID for login.\n")
+  W("session saved. Account names are unique; keep your UID as login fallback.\n")
 end
 
 local function cliLogin(rest)
-  local uid, pw = splitTwo(rest)
-  if uid == "" or pw == "" then W("usage: chat login <uid> <password>\n") return end
-  local d, err = api("POST", "/login", { uid = uid:upper(), password = pw })
+  local acct, pw = splitTwo(rest)
+  if acct == "" or pw == "" then W("usage: chat login <account|uid> <password>\n") return end
+  local d, err = api("POST", "/login", { account = acct, password = pw })
   if not d then W("login err: " .. tostring(err) .. "\n") return end
   applyAuth(d)
   W("logged in uid=" .. tostring(d.uid) .. " username=" .. tostring(d.username) .. "\n")
@@ -1439,7 +1439,7 @@ end
 local function cliHelp()
   W("chat - MiniOS social (server: " .. ST.base .. ")\n")
   W("markdown: **bold**, *italic*, `code`, # headings, lists, > quotes, ``` blocks, [links](url)\n")
-  W("account: register <name> <pw> | login <uid> <pw> | logout | whoami | server [url]\n")
+  W("account: register <account> <pw> | login <account|uid> <pw> | logout | whoami | server [url]\n")
   W("feed: feed [public|friends|all|mine] | post [public|friends] <text> | view <id> | like <id> | comment <id> <text> | delete <id>\n")
   W("users: users <query> | user <uid> | friends | addfriend <uid> | accept <uid> | reject <uid> | cancel <uid> | unfriend <uid>\n")
   W("blocks: blocks | block <uid> | unblock <uid>\n")
