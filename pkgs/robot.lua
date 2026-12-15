@@ -1,6 +1,6 @@
--- robot 2.0 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.1 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, command console,
--- goto, Lua scripts and waypoints (deps: ui)
+-- goto, Lua scripts and waypoints, DBG diagnostic line (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
