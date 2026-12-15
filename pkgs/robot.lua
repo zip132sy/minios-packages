@@ -1,4 +1,4 @@
--- robot 1.7 - robot center: install EFI, control local/remote robots and drones,
+-- robot 1.8 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
 -- (adds: robot; deps: ui)
 -- Main menu:
@@ -23,134 +23,7 @@ local REMOTE_PORT = 7788
 
 -- MR1 firmware: runs from the EEPROM of a robot or drone, listens on a
 -- wireless modem and executes remote control commands.
-local FW = [[-- MiniOS Robot EFI (MR1)
-local PORT=7788
-local function first(t)
-  local ok,it=pcall(component.list,t)
-  if not ok or not it then return nil end
-  local a=it()
-  if not a then return nil end
-  local okp,p=pcall(component.proxy,a)
-  if okp then return p,a end
-end
-local p=first("robot")
-local kind="robot"
-if not p then p=first("drone") kind="drone" end
-if not p then
-  while true do computer.pullSignal(1) end
-end
-local label=kind
-local okn,n=pcall(p.name)
-if okn and type(n)=="string" and n~="" then label=n end
-local m=first("modem")
-if m and m.open then pcall(m.open,PORT) end
-local mo=first("mods")
-local nav=first("navigation")
-local function send(a,...)
-  if m and m.send then pcall(m.send,a,PORT,"MR1",...) end
-end
-local function get(f,...)
-  if not f then return nil end
-  local ok,r=pcall(f,...)
-  if ok then return r end
-end
-local function eng(name)
-  if mo and mo.getEnergy then
-    local ok,e,me=pcall(mo.getEnergy)
-    if ok and type(e)=="number" then
-      if name=="energy" then return e end
-      if type(me)=="number" then return me end
-      if mo.getMaxEnergy then
-        local ok2,m2=pcall(mo.getMaxEnergy)
-        if ok2 and type(m2)=="number" then return m2 end
-      end
-    end
-  end
-  local f=computer and computer[name]
-  if f then
-    local ok,v=pcall(f)
-    if ok and type(v)=="number" then return v end
-  end
-  return get(p[name])
-end
-local function pos()
-  if not nav then return -1,-1,-1,-1 end
-  local ok,x,y,z=pcall(nav.getPosition)
-  if not ok or type(x)~="number" then return -1,-1,-1,-1 end
-  local okf,f=pcall(nav.getFacing)
-  return math.floor(x),math.floor(y or 0),math.floor(z or 0),okf and type(f)=="number" and math.floor(f) or -1
-end
-local function status()
-  local e=eng("energy") or -1
-  local em=eng("maxEnergy") or -1
-  local lc=get(p.getLightColor) or -1
-  local x,y,z,f=pos()
-  return math.floor(e),math.floor(em),math.floor(lc),x,y,z,f
-end
-local function rep(to,act,ok,v,err)
-  local s
-  if not ok then s=tostring(v)
-  elseif v==false then s="fail"
-  elseif v==nil then s=tostring(err or "ok")
-  else s=tostring(v) end
-  send(to,"A",act,ok and 1 or 0,s)
-end
-while true do
-  local ev,_,from,port,_,tag,cmd,a1,a2,a3=computer.pullSignal()
-  if ev=="modem_message" and port==PORT and tag=="MR1" then
-    if cmd=="P" then
-      send(from,"H",kind,label)
-    elseif cmd=="S" then
-      local e,em,lc,x,y,z,f=status()
-      send(from,"S",kind,label,e,em,lc,x,y,z,f)
-    elseif cmd=="W" then
-      local w=nav and nav.findWaypoints and get(nav.findWaypoints,tonumber(a1) or 32)
-      local n=type(w)=="table" and #w or 0
-      if n==0 then
-        send(from,"W",kind,0,0)
-      else
-        for i,wp in ipairs(w) do
-          local q=type(wp)=="table" and type(wp.position)=="table" and wp.position or {}
-          local dx=tonumber(q[1] or q.x) or 0
-          local dy=tonumber(q[2] or q.y) or 0
-          local dz=tonumber(q[3] or q.z) or 0
-          local lb=type(wp)=="table" and wp.label or ("wp"..i)
-          send(from,"W",kind,i,n,tostring(lb or ("wp"..i)),dx,dy,dz)
-        end
-      end
-    elseif cmd=="M" then
-      local ok,v,e
-      if kind=="robot" then ok,v,e=pcall(p.move,a1)
-      else ok,v,e=pcall(p.move,a1,a2,a3) end
-      rep(from,"M",ok,v,e)
-    elseif cmd=="T" then
-      local ok,v,e=pcall(p.turn,a1==1 or a1==true)
-      rep(from,"T",ok,v,e)
-    elseif cmd=="E" then
-      local ok,v,e=pcall(p.swing,3) rep(from,"E",ok,v,e)
-    elseif cmd=="U" then
-      local ok,v,e=pcall(p.use,3) rep(from,"U",ok,v,e)
-    elseif cmd=="L" then
-      local ok,v,e=pcall(p.place,3) rep(from,"L",ok,v,e)
-    elseif cmd=="K" then
-      local ok,v,e=pcall(p.suck,3) rep(from,"K",ok,v,e)
-    elseif cmd=="G" then
-      local ok,v,e=pcall(p.drop,3,64) rep(from,"G",ok,v,e)
-    elseif cmd=="C" then
-      local cur=get(p.getAcceleration)
-      local ok,v,e
-      if type(cur)=="number" then
-        local nv=cur+(tonumber(a1) or 0)
-        if nv<0 then nv=0 end
-        ok,v,e=pcall(p.setAcceleration,nv)
-      else
-        ok,v,e=false,nil,"no accel"
-      end
-      rep(from,"C",ok,v,e)
-    end
-  end
-end
-]]
+local FW = [[local P=7788 local T=tostring local K=pcall local Y=type local N=tonumber local J=math.floor local C=component local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local lb=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then lb=n end local m=F("modem")if m and m.open then K(m.open,P)end local mo=F("mods")local nav=F("navigation")local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)if mo and mo.getEnergy then local o,e,x=K(mo.getEnergy)if o and Y(e)=="number"then if n=="energy"then return e end if Y(x)=="number"then return x end if mo.getMaxEnergy then local o2,v=K(mo.getMaxEnergy)if o2 and Y(v)=="number"then return v end end end end local f=computer[n]if f then local o,v=K(f)if o and Y(v)=="number"then return v end end return G(p[n])end local function H(x,y,z,f)return J(x),J(y or 0),J(z or 0),f and Y(f)=="number"and J(f)or-1 end local function Q()local s=nav local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or Y(x)~="number"then if not(mo and mo.getPosition)then return-1,-1,-1,-1 end s=mo o,x,y,z=K(mo.getPosition)if not o or Y(x)~="number"then return-1,-1,-1,-1 end local of,f=K(mo.getFacing)if of and Y(f)=="number"then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local of,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local function R(t,a,ok,v,e)local s if not ok then s=v elseif v==false then s="fail"elseif v==nil then s=e or"ok"else s=v end S(t,"A",a,ok and 1 or 0,T(s))end local A={E="swing",U="use",L="place",K="suck"}while true do local ev,_,fr,po,_,tg,cm,a1,a2,a3=computer.pullSignal()if ev=="modem_message"and po==P and tg=="MR1"then if cm=="P"then S(fr,"H",k,lb)elseif cm=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local x,y,z,f=Q()S(fr,"S",k,lb,J(e),J(em),J(l),x,y,z,f)elseif cm=="W"then local w=nav and nav.findWaypoints and G(nav.findWaypoints,N(a1)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(fr,"W",k,0,0)else for i,wp in ipairs(w)do local q=Y(wp)=="table"and Y(wp.position)=="table"and wp.position or{}local dx,dy,dz=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(wp)=="table"and wp.label or("wp"..i)S(fr,"W",k,i,n,T(b or("wp"..i)),dx,dy,dz)end end elseif cm=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,a1)else o,v,e=K(p.move,a1,a2,a3)end R(fr,"M",o,v,e)elseif cm=="T"then local o,v,e=K(p.turn,a1==1 or a1==true)R(fr,"T",o,v,e)elseif A[cm]then local q=A[cm]local o,v,e=K(p[q],3)R(fr,cm,o,v,e)elseif cm=="G"then local o,v,e=K(p.drop,3,64)R(fr,"G",o,v,e)elseif cm=="C"then local c=G(p.getAcceleration)local o,v,e if Y(c)=="number"then local x=c+(N(a1)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,"no accel"end R(fr,"C",o,v,e)elseif cm=="R"then local f=(mo and mo.craft)or p.craft if not f then R(fr,"R",false,"no craft")else local r={K(f,a1,N(a2)or 1)}if not r[1]then R(fr,"R",false,r[2])elseif r[2]==true then R(fr,"R",true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(fr,"R",false,T(r[3]or"fail"))end end elseif cm=="Q"or cm=="I"then local f if cm=="Q"then f=(mo and(mo.recipeText or(mo.crafting and mo.crafting.text)))or p.recipeText else f=(mo and mo.inventoryText)or p.inventoryText end if not f then R(fr,cm,false,"n/a")else local o,v=K(f)R(fr,cm,o,Y(v)=="string"and v or T(v))end elseif cm=="D"or cm=="F"then local f=cm=="D"and(p.detect or(mo and mo.detect))or(p.compare or(mo and mo.compare))if not f then R(fr,cm,false,"n/a")else local o,v,e=K(f,N(a1)or 3)if not o then R(fr,cm,false,v)else R(fr,cm,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -216,27 +89,44 @@ local function fnum(v, fmt)
   return string.format(fmt or "%.1f", v)
 end
 
-local function energyOf(p)
-  local e = call(p, "energy")
-  if type(e) == "number" then return e, call(p, "maxEnergy") end
-  local mp = fd("mods")
-  if mp and mp.getEnergy then
-    local ok, a, b = pcall(mp.getEnergy)
-    if ok and type(a) == "number" then
-      if type(b) ~= "number" then b = call(mp, "getMaxEnergy") end
-      return a, b
-    end
+local function modsProxy()
+  local ok, mp = pcall(fd, "mods")
+  if ok and mp then return mp end
+  local okg, gm = pcall(function() return mods end)
+  if okg and type(gm) == "table" then return gm end
+  if component then
+    local okc, cm = pcall(function() return component.mods end)
+    if okc and cm then return cm end
   end
-  if computer and computer.energy then
-    local ok, ce = pcall(computer.energy)
-    if ok and type(ce) == "number" then
-      local cm
-      if computer.maxEnergy then
-        local okm, v = pcall(computer.maxEnergy)
-        if okm and type(v) == "number" then cm = v end
-      end
-      return ce, cm
-    end
+end
+
+local function numCall(src, name)
+  if not src then return nil end
+  local m = src[name]
+  if not m then return nil end
+  local ok, v = pcall(m)
+  if ok and type(v) == "number" then return v end
+end
+
+local function pairCall(src, name)
+  if not src then return nil end
+  local m = src[name]
+  if not m then return nil end
+  local ok, a, b = pcall(m)
+  if ok and type(a) == "number" then return a, type(b) == "number" and b or nil end
+end
+
+local function energyOf(p)
+  local e, em = pairCall(p, "getEnergy")
+  if type(e) == "number" then return e, em or numCall(p, "getMaxEnergy") end
+  e = numCall(p, "energy")
+  if type(e) == "number" then return e, numCall(p, "maxEnergy") end
+  local mp = modsProxy()
+  e, em = pairCall(mp, "getEnergy")
+  if type(e) == "number" then return e, em or numCall(mp, "getMaxEnergy") end
+  if computer then
+    e = numCall(computer, "energy")
+    if type(e) == "number" then return e, numCall(computer, "maxEnergy") end
   end
 end
 
@@ -272,11 +162,36 @@ local function trimstr(s)
   return (tostring(s or ""):match("^%s*(.-)%s*$"))
 end
 
+local function nowSec()
+  if computer and computer.uptime then
+    local ok, v = pcall(computer.uptime)
+    if ok and type(v) == "number" then return v end
+  end
+  return 0
+end
+
+local function onlineText(on)
+  return on and TR("online", "在线") or TR("offline", "离线")
+end
+
+local function agoText(t, now)
+  if type(t) ~= "number" then return TR("never", "从未") end
+  local s = math.max(0, math.floor((now or nowSec()) - t))
+  if s < 1 then return TR("just now", "刚刚") end
+  if s < 60 then return TR("%ds ago", "%d秒前", s) end
+  if s < 3600 then return TR("%dm ago", "%d分钟前", math.floor(s / 60)) end
+  return TR("%dh ago", "%d小时前", math.floor(s / 3600))
+end
+
+local function statusLine(online, lastCheck, now)
+  return onlineText(online) .. TR("  (last check ", "  (上次检测 ") .. agoText(lastCheck, now) .. ")"
+end
+
 local function readNavPos(p)
   local sources = {}
   local nav = fd("navigation")
   if nav then sources[#sources + 1] = { nav, "navigation" } end
-  local mo = fd("mods")
+  local mo = modsProxy()
   if mo then sources[#sources + 1] = { mo, "mods" } end
   if p and p.getPosition then sources[#sources + 1] = { p, "mods" } end
   for _, s in ipairs(sources) do
@@ -391,11 +306,18 @@ local function pickWaypoint(io, spec, range)
 end
 
 local function makeLocalIO(kind, addr, p)
-  local io = { kind = kind, addr = addr, label = kind, local_ = true }
+  local io = { kind = kind, addr = addr, label = kind, local_ = true, online = true, lastCheck = nowSec() }
   local nm = call(p, "name")
   if type(nm) == "string" and nm ~= "" then io.label = nm end
-  function io.refresh() return true end
+  function io.refresh()
+    io.lastCheck = nowSec()
+    return true
+  end
+  function io.getStatus()
+    return true, io.lastCheck
+  end
   function io.getPos()
+    io.lastCheck = nowSec()
     local x, y, z, f = readNavPos(p)
     return x, y, z, f
   end
@@ -404,6 +326,7 @@ local function makeLocalIO(kind, addr, p)
     return f
   end
   function io.getEnergy()
+    io.lastCheck = nowSec()
     local e, em = energyOf(p)
     return e, em
   end
@@ -457,6 +380,61 @@ local function makeLocalIO(kind, addr, p)
     local x, y, z = io.getPos()
     if not x then return false, TR("no navigation", "无导航") end
     return io.gotoCoord(x + (tonumber(wp.dx) or 0), y + (tonumber(wp.dy) or 0), z + (tonumber(wp.dz) or 0))
+  end
+  function io.detect(side)
+    side = tonumber(side) or 3
+    local function go(obj)
+      if not (obj and obj.detect) then return nil end
+      local ok, a, b = pcall(obj.detect, side)
+      if not ok then return nil end
+      return tostring(a) .. (b ~= nil and (" " .. tostring(b)) or "")
+    end
+    local r = go(p)
+    if r then return true, r end
+    local mp = modsProxy()
+    if mp and mp ~= p then r = go(mp); if r then return true, r end end
+    return false, TR("detect not available", "检测不可用")
+  end
+  function io.compare(side)
+    side = tonumber(side) or 3
+    local function go(obj)
+      if not (obj and obj.compare) then return nil end
+      local ok, a, b = pcall(obj.compare, side)
+      if not ok then return nil end
+      return tostring(a) .. (b ~= nil and (" " .. tostring(b)) or "")
+    end
+    local r = go(p)
+    if r then return true, r end
+    local mp = modsProxy()
+    if mp and mp ~= p then r = go(mp); if r then return true, r end end
+    return false, TR("compare not available", "比较不可用")
+  end
+  function io.craft(name, count)
+    local mp = modsProxy()
+    local fn = (mp and mp.craft) or (p and p.craft)
+    if not fn then return false, TR("crafting not available", "合成不可用") end
+    local r = { pcall(fn, name, tonumber(count) or 1) }
+    if not r[1] then return false, tostring(r[2]) end
+    if r[2] == true then
+      return true, tostring(r[3] or name) .. (r[4] and (" x" .. tostring(r[4])) or "")
+    end
+    return false, tostring(r[3] or r[2] or "failed")
+  end
+  function io.recipes()
+    local mp = modsProxy()
+    local fn = (mp and (mp.recipeText or (mp.crafting and mp.crafting.text))) or (p and p.recipeText)
+    if not fn then return false, TR("crafting not available", "合成不可用") end
+    local ok, r = pcall(fn)
+    if not ok then return false, tostring(r) end
+    return true, tostring(r or "")
+  end
+  function io.inventory()
+    local mp = modsProxy()
+    local fn = (mp and mp.inventoryText) or (p and p.inventoryText)
+    if not fn then return false, TR("inventory not available", "物品栏不可用") end
+    local ok, r = pcall(fn)
+    if not ok then return false, tostring(r) end
+    return true, tostring(r or "")
   end
   return io
 end
@@ -512,6 +490,11 @@ local function runScript(io, path, log, width)
     moveTo = function(x, y, z) return io.gotoCoord(x, y, z) end,
     waypoints = function(range) if io.refresh then io.refresh() end return io.getWaypoints(range or 64) end,
     gotoWaypoint = function(wp, range) if io.refresh then io.refresh() end return io.gotoWaypoint(wp, range) end,
+    detect = function(side) return io.detect(tonumber(side) or 3) end,
+    compare = function(side) return io.compare(tonumber(side) or 3) end,
+    craft = function(name, count) return io.craft(name, count) end,
+    recipes = function() return io.recipes() end,
+    inventory = function() return io.inventory() end,
   }
   env.robot = env
   local fn, err = load(src, "@" .. tostring(path), "t", env)
@@ -540,8 +523,11 @@ local function executeCommand(io, line, log, width)
       "fwd/back/up/down [n]  left/right 或 turn left|right [n]  strafe left|right [n]"))
     out(TR("goto <x> <y> <z>   pos   energy   wp [list [range] | goto <idx|label> [range]]",
       "goto <x> <y> <z>   pos 位置   energy 能量   wp [list [范围] | goto <序号|标签> [范围]]"))
-    out(TR("run <script.lua>   dig   use   place   suck   drop [n]   light 0xRRGGBB   clear   q",
-      "run <script.lua> 运行脚本   dig 挖掘  use 使用  place 放置  suck 吸取  drop [n] 丢弃   light 0xRRGGBB 灯光   clear 清屏   q 退出"))
+    out(TR("run <script.lua>   dig   use   place   suck   drop [n]   clear   q",
+      "run <script.lua> 运行脚本   dig 挖掘  use 使用  place 放置  suck 吸取  drop [n] 丢弃   clear 清屏   q 退出"))
+    out(TR("light 0xRRGGBB   detect [side]   compare [side]   inv",
+      "light 0xRRGGBB 灯光   detect [方向] 检测   compare [方向] 比较   inv 物品栏"))
+    out(TR("craft <recipe> [n]   recipes", "craft <配方> [数量] 合成   recipes 配方列表"))
     return
   end
   if cmd == "pos" or cmd == "where" or cmd == "position" then
@@ -680,6 +666,54 @@ local function executeCommand(io, line, log, width)
     out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
+  local function parseSide(txt)
+    local s = trimstr(txt):lower()
+    local n = tonumber(s)
+    if n then n = math.floor(n) if n >= 0 and n <= 5 then return n end return nil end
+    local map = { down = 0, bottom = 0, up = 1, top = 1, back = 2, rear = 2, front = 3, fwd = 3, forward = 3, right = 4, left = 5 }
+    return map[s] or (s == "" and 3 or nil)
+  end
+  if cmd == "detect" then
+    local side = parseSide(rest)
+    if not side then out(TR("usage: detect [side]", "用法: detect [方向]")); return end
+    local ok, res = io.detect(side)
+    out(ok and (TR("Detect: ", "检测: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+    return
+  end
+  if cmd == "compare" then
+    local side = parseSide(rest)
+    if not side then out(TR("usage: compare [side]", "用法: compare [方向]")); return end
+    local ok, res = io.compare(side)
+    out(ok and (TR("Compare: ", "比较: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+    return
+  end
+  if cmd == "inv" or cmd == "inventory" then
+    local ok, txt = io.inventory()
+    if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
+    else
+      for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
+        if line ~= "" then out(line) end
+      end
+    end
+    return
+  end
+  if cmd == "recipes" then
+    local ok, txt = io.recipes()
+    if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
+    else
+      for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
+        if line ~= "" then out(line) end
+      end
+    end
+    return
+  end
+  if cmd == "craft" or cmd == "make" then
+    local name, cnt = rest:match("^%s*(%S+)%s*(%d*)")
+    if not name or name == "" then out(TR("usage: craft <recipe> [count]", "用法: craft <配方> [数量]")); return end
+    local ok, res = io.craft(name, tonumber(cnt) or 1)
+    out(ok and (TR("Crafted: ", "已合成: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+    return
+  end
   if cmd == "status" or cmd == "say" then
     local txt = trimstr(rest)
     if txt == "" then out(TR("usage: status <text>", "用法: status <文本>")); return end
@@ -700,10 +734,19 @@ local function commandConsole(io)
     local posTxt = type(x) == "number" and string.format("%d,%d,%d %s", x, y, z, facingName(f)) or TR("n/a", "无")
     local enTxt = type(e) == "number" and string.format("%d/%d", math.floor(e), math.floor(em or 0)) or TR("n/a", "无")
     clr()
+    local online, lastCheck = true, nowSec()
+    if io.getStatus then
+      local okS, vS, tS = pcall(io.getStatus)
+      if okS then
+        online = vS == true
+        lastCheck = tonumber(tS) or lastCheck
+      end
+    end
     W(cut(TR("Command Console - ", "命令控制台 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr, W0) .. "\n")
     W(cut(TR("Pos ", "位置 ") .. posTxt .. TR("  Energy ", "  能量 ") .. enTxt, W0) .. "\n")
-    W(TR("goto x y z | wp | run <file> | help | q back\n", "goto x y z | wp | run <文件> | help | q 返回\n"))
-    local rows = math.max(3, H0 - 4)
+    W(cut(TR("Status: ", "状态: ") .. onlineText(online) .. TR("  (last check ", "  (上次检测 ") .. agoText(lastCheck) .. ")", W0) .. "\n")
+    W(cut(TR("goto x y z | wp | run <file> | help | q back", "goto x y z | wp | run <文件> | help | q 返回"), W0) .. "\n")
+    local rows = math.max(3, H0 - 5)
     local start = math.max(1, #log - rows + 1)
     for i = start, #log do W(cut(log[i] or "", W0) .. "\n") end
     W("> ")
@@ -769,12 +812,13 @@ end
 
 -- ---------- local control pages ----------
 
-local function drawLocalRobot(p, addr, msg)
+local function drawLocalRobot(p, addr, msg, lastCheck)
   clr()
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
   add(TR("Robot ", "机器人 ") .. tostring(type(name) == "string" and name or "robot") .. " @" .. tostring(addr))
+  add(string.format(TR("%-10s%s", "%-12s%s"), TR("Status", "状态"), statusLine(true, lastCheck or nowSec(), nowSec())))
   local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
@@ -815,8 +859,9 @@ local function controlLocalRobot(addr, p)
   local io = makeLocalIO("robot", addr, p)
   clr()
   local msg = ""
+  local lastCheck = nowSec()
   while true do
-    drawLocalRobot(p, addr, msg)
+    drawLocalRobot(p, addr, msg, lastCheck)
     msg = ""
     local c, k = pk(1)
     if c or k then
@@ -837,15 +882,17 @@ local function controlLocalRobot(addr, p)
       elseif ch == "g" then msg = run(p, "drop", "drop", 3, 64)
       end
     end
+    lastCheck = nowSec()
   end
 end
 
-local function drawLocalDrone(p, addr, msg)
+local function drawLocalDrone(p, addr, msg, lastCheck)
   clr()
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
   add(TR("Drone ", "无人机 ") .. tostring(type(name) == "string" and name or "drone") .. " @" .. tostring(addr))
+  add(string.format(TR("%-10s%s", "%-12s%s"), TR("Status", "状态"), statusLine(true, lastCheck or nowSec(), nowSec())))
   local st = call(p, "getStatusText")
   if type(st) == "string" and st ~= "" then add(string.format(TR("%-9s%s", "%-12s%s"), TR("Status", "状态"), st)) end
   local e, em = energyOf(p)
@@ -879,8 +926,9 @@ local function controlLocalDrone(addr, p)
   local io = makeLocalIO("drone", addr, p)
   clr()
   local msg = ""
+  local lastCheck = nowSec()
   while true do
-    drawLocalDrone(p, addr, msg)
+    drawLocalDrone(p, addr, msg, lastCheck)
     msg = ""
     local c, k = pk(1)
     if c or k then
@@ -909,6 +957,7 @@ local function controlLocalDrone(addr, p)
       elseif ch == "g" then msg = run(p, "drop", "drop", 3, 64)
       end
     end
+    lastCheck = nowSec()
   end
 end
 
@@ -989,8 +1038,8 @@ end
 
 -- ---------- discovery and remote control ----------
 
-local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel" }
-local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L = "放置", K = "吸取", G = "丢弃", C = "加速" }
+local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel", R = "craft", Q = "recipes", I = "inventory", D = "detect", F = "compare" }
+local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L = "放置", K = "吸取", G = "丢弃", C = "加速", R = "合成", Q = "配方", I = "物品栏", D = "检测", F = "比较" }
 
 local function sendCmd(m, target, ...)
   if not m or not m.send then return false end
@@ -999,6 +1048,10 @@ local function sendCmd(m, target, ...)
 end
 
 local function applyRemoteStatus(info, a)
+  local now = nowSec()
+  info.lastSeen = now
+  info.lastCheck = now
+  info.online = true
   info.kind = tostring(a[8] or info.kind)
   info.label = tostring(a[9] or info.label)
   info.e = tonumber(a[10])
@@ -1047,7 +1100,7 @@ local function applyPredictedMove(info, side)
 end
 
 local function makeRemoteIO(m, target, info)
-  local io = { kind = info.kind, label = info.label, addr = info.addr, target = target, remote = true }
+  local io = { kind = info.kind, label = info.label, addr = info.addr, target = target, remote = true, online = false, lastCheck = nowSec() }
   local function waitFor(test, timeout)
     local deadline = computer.uptime() + (timeout or 3)
     while computer.uptime() < deadline do
@@ -1062,14 +1115,19 @@ local function makeRemoteIO(m, target, info)
     return nil
   end
   function io.refresh()
-    if not sendCmd(m, target, "S") then return false end
+    info.lastCheck = nowSec()
+    if not sendCmd(m, target, "S") then info.online = false; return false end
     local ok = waitFor(function(a)
       if a[7] == "S" then
         applyRemoteStatus(info, a)
         return true
       end
     end, 2)
+    if not ok then info.online = false end
     return ok == true
+  end
+  function io.getStatus()
+    return info.online == true, info.lastCheck or nowSec()
   end
   function io.getPos()
     return info.x, info.y, info.z, info.facing
@@ -1081,7 +1139,8 @@ local function makeRemoteIO(m, target, info)
     return info.e, info.em
   end
   local function remoteAction(act, ...)
-    if not sendCmd(m, target, act, ...) then return false, TR("no modem", "无调制解调器") end
+    info.lastCheck = nowSec()
+    if not sendCmd(m, target, act, ...) then info.online = false; return false, TR("no modem", "无调制解调器") end
     local res = waitFor(function(a)
       if a[7] == "S" then
         applyRemoteStatus(info, a)
@@ -1091,7 +1150,9 @@ local function makeRemoteIO(m, target, info)
         return { ok = a[9] == 1, text = a[10] }
       end
     end, 4)
-    if not res then return false, TR("timeout", "超时") end
+    if not res then info.online = false; return false, TR("timeout", "超时") end
+    info.online = true
+    info.lastSeen = nowSec()
     return res.ok, res.text
   end
   function io.moveSide(side, count)
@@ -1138,6 +1199,11 @@ local function makeRemoteIO(m, target, info)
     local ok, text = remoteAction(act)
     return ok, text
   end
+  function io.detect(side) return remoteAction("D", tonumber(side) or 3) end
+  function io.compare(side) return remoteAction("F", tonumber(side) or 3) end
+  function io.craft(name, count) return remoteAction("R", name, tonumber(count) or 1) end
+  function io.recipes() return remoteAction("Q") end
+  function io.inventory() return remoteAction("I") end
   function io.getWaypoints(range)
     if not sendCmd(m, target, "W", tonumber(range) or 32) then return {} end
     local list, total, deadline = {}, nil, computer.uptime() + 1.5
@@ -1183,6 +1249,7 @@ end
 
 local function discover()
   local list = {}
+  local scanAt = nowSec()
   eachComponent(function(addr, typ)
     if typ == "robot" or typ == "drone" then
       local ok, p = pcall(component.proxy, addr)
@@ -1190,7 +1257,7 @@ local function discover()
         local nm = call(p, "name")
         list[#list + 1] = {
           kind = typ, addr = addr, label = tostring(type(nm) == "string" and nm or addr),
-          local_ = true, proxy = p
+          local_ = true, proxy = p, online = true, lastCheck = scanAt
         }
       end
     end
@@ -1210,7 +1277,8 @@ local function discover()
           seen[from] = true
           list[#list + 1] = {
             kind = tostring(kind or "robot"), addr = tostring(from),
-            label = tostring(label or from), remote = true, target = from
+            label = tostring(label or from), remote = true, target = from,
+            online = true, lastCheck = nowSec()
           }
         end
       end
@@ -1220,13 +1288,14 @@ local function discover()
 end
 
 local function controlRemote(m, d)
-  local info = { kind = d.kind, label = d.label, addr = d.addr }
+  local info = { kind = d.kind, label = d.label, addr = d.addr, online = false, lastCheck = nowSec(), lastSeen = nil }
   local msg = ""
   local function draw()
     clr()
     local out = {}
     local function add(s) out[#out + 1] = s end
     add(TR("Remote ", "远程 ") .. info.kind .. " " .. tostring(info.label) .. " @" .. tostring(info.addr))
+    add(string.format(TR("%-10s%s", "%-12s%s"), TR("Status", "状态"), statusLine(info.online == true, info.lastCheck, nowSec())))
     if type(info.e) == "number" and info.e >= 0 then
       local em = type(info.em) == "number" and info.em >= 0 and info.em or 0
       local pct = em > 0 and math.floor(info.e * 100 / em) or nil
@@ -1237,6 +1306,8 @@ local function controlRemote(m, d)
     end
     if type(info.light) == "number" and info.light >= 0 then
       add(string.format("%-10s0x%06X", TR("Light", "灯光"), math.floor(info.light) % 0x1000000))
+    else
+      add(string.format(TR("%-10s%s", "%-12s%s"), TR("Light", "灯光"), TR("n/a", "无")))
     end
     if type(info.x) == "number" then
       add(string.format(TR("%-10s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), math.floor(info.x), math.floor(info.y or 0), math.floor(info.z or 0), facingName(info.facing)))
@@ -1257,14 +1328,22 @@ local function controlRemote(m, d)
   local io = makeRemoteIO(m, d.target, info)
   local dirty = true
   local lastPoll = 0
+  local lastDraw = math.floor(nowSec())
   while true do
+    local now = nowSec()
+    local nowInt = math.floor(now)
+    if nowInt ~= lastDraw then dirty = true lastDraw = nowInt end
+    if info.lastSeen and now - info.lastSeen > 3 and info.online then
+      info.online = false
+      dirty = true
+    end
     if dirty then
       draw()
       dirty = false
     end
-    local now = computer.uptime()
     if now - lastPoll >= 1 then
       sendCmd(m, d.target, "S")
+      info.lastCheck = now
       lastPoll = now
     end
     local a = { computer.pullSignal(0.25) }
@@ -1317,6 +1396,8 @@ local function controlRemote(m, d)
           dirty = true
         elseif cmd == "A" then
           local act, okflag, mtext = a[8], a[9], a[10]
+          info.online = true
+          info.lastSeen = nowSec()
           local an = ACTNAME[act] or tostring(act)
           msg = TR(an, ACTNAME_ZH[act] or an) .. ": " ..
             (okflag == 1 and "" or TR("fail ", "失败 ")) .. tostring(mtext or "")
@@ -1325,6 +1406,9 @@ local function controlRemote(m, d)
       end
     end
   end
+  d.online = info.online
+  d.lastCheck = info.lastCheck
+  d.lastSeen = info.lastSeen
 end
 
 local function controlDevices()
@@ -1338,6 +1422,7 @@ local function controlDevices()
     local sel = 1
     while true do
       clr()
+      local now = nowSec()
       if #list == 0 then
         W(TR("No robot or drone found.\n\n", "未找到机器人或无人机。\n\n"))
         W(TR("r rescan   q back\n", "r 重新扫描   q 返回\n"))
@@ -1346,11 +1431,12 @@ local function controlDevices()
         for i, d in ipairs(list) do
           local prefix = i == sel and "> " or "  "
           local src = d.local_ and TR("local", "本地") or TR("remote", "远程")
-          W(cut(prefix .. i .. ". " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")", W0) .. "\n")
+          local st = onlineText(d.online ~= false) .. " " .. agoText(d.lastCheck, now)
+          W(cut(prefix .. i .. ". [" .. st .. "] " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")", W0) .. "\n")
         end
         W(TR("\narrows select   enter control   r rescan   q back\n", "\n方向键选择   回车控制   r 重新扫描   q 返回\n"))
       end
-      local c, k = pk()
+      local c, k = pk(1)
       if c or k then
         local ch = chof(c)
         if k == 1 or c == 1 or c == 27 or ch == "q" then

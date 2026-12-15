@@ -135,9 +135,9 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "1.7",
-    desc = "robot center: firmware install, realtime energy/coords, command console, goto, scripts, waypoints",
-    desc_zh = "机器人中心：固件安装、实时电量/坐标、命令控制台、goto、脚本、路径点",
+    ver = "1.8",
+    desc = "robot center: firmware install, realtime energy/coords/light, online status, command console, goto, scripts, waypoints, crafting",
+    desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光、在线状态、命令控制台、goto、脚本、路径点、合成",
     file = "pkgs/robot.lua",
     deps = { "ui" },
   },
