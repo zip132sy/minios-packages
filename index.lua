@@ -110,8 +110,8 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "1.3",
-    desc = "robot center: install drone/robot EFI and control local or remote devices",
+    ver = "1.4",
+    desc = "robot center: firmware install, realtime energy/coords, command console, goto, scripts, waypoints",
     file = "pkgs/robot.lua",
     deps = { "ui" },
   },

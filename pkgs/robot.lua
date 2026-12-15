@@ -1,4 +1,5 @@
--- robot 1.3 - robot center: install EFI and control local/remote robots and drones
+-- robot 1.4 - robot center: install EFI, control local/remote robots and drones,
+-- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
 -- (adds: robot; deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
@@ -33,6 +34,7 @@ if okn and type(n)=="string" and n~="" then label=n end
 local m=first("modem")
 if m and m.open then pcall(m.open,PORT) end
 local mo=first("mods")
+local nav=first("navigation")
 local function send(a,...)
   if m and m.send then pcall(m.send,a,PORT,"MR1",...) end
 end
@@ -60,11 +62,19 @@ local function eng(name)
   end
   return get(p[name])
 end
+local function pos()
+  if not nav then return -1,-1,-1,-1 end
+  local ok,x,y,z=pcall(nav.getPosition)
+  if not ok or type(x)~="number" then return -1,-1,-1,-1 end
+  local okf,f=pcall(nav.getFacing)
+  return math.floor(x),math.floor(y or 0),math.floor(z or 0),okf and type(f)=="number" and math.floor(f) or -1
+end
 local function status()
   local e=eng("energy") or -1
   local em=eng("maxEnergy") or -1
   local lc=get(p.getLightColor) or -1
-  return math.floor(e),math.floor(em),math.floor(lc)
+  local x,y,z,f=pos()
+  return math.floor(e),math.floor(em),math.floor(lc),x,y,z,f
 end
 local function rep(to,act,ok,v,err)
   local s
@@ -80,8 +90,23 @@ while true do
     if cmd=="P" then
       send(from,"H",kind,label)
     elseif cmd=="S" then
-      local e,em,lc=status()
-      send(from,"S",kind,label,e,em,lc)
+      local e,em,lc,x,y,z,f=status()
+      send(from,"S",kind,label,e,em,lc,x,y,z,f)
+    elseif cmd=="W" then
+      local w=nav and nav.findWaypoints and get(nav.findWaypoints,tonumber(a1) or 32)
+      local n=type(w)=="table" and #w or 0
+      if n==0 then
+        send(from,"W",kind,0,0)
+      else
+        for i,wp in ipairs(w) do
+          local q=type(wp)=="table" and type(wp.position)=="table" and wp.position or {}
+          local dx=tonumber(q[1] or q.x) or 0
+          local dy=tonumber(q[2] or q.y) or 0
+          local dz=tonumber(q[3] or q.z) or 0
+          local lb=type(wp)=="table" and wp.label or ("wp"..i)
+          send(from,"W",kind,i,n,tostring(lb or ("wp"..i)),dx,dy,dz)
+        end
+      end
     elseif cmd=="M" then
       local ok,v,e
       if kind=="robot" then ok,v,e=pcall(p.move,a1)
@@ -204,6 +229,525 @@ local function energyOf(p)
   end
 end
 
+-- ---------- navigation, command console and script runner ----------
+
+local function callRaw(p, name, ...)
+  local m = p and p[name]
+  if not m then return nil end
+  local r = { pcall(m, ...) }
+  if not r[1] then return nil end
+  return r[2], r[3], r[4], r[5]
+end
+
+local FACING_NAMES = { [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
+local FACING_IDX = { [2] = 1, [5] = 2, [3] = 3, [4] = 4 }
+local FACING_CW = { [2] = 5, [5] = 3, [3] = 4, [4] = 2 }
+local FACING_CCW = { [2] = 4, [4] = 3, [3] = 5, [5] = 2 }
+local FACING_VEC = { [2] = { 0, -1 }, [5] = { 1, 0 }, [3] = { 0, 1 }, [4] = { -1, 0 } }
+local RIGHT_OF = { [2] = 5, [5] = 3, [3] = 4, [4] = 2 }
+local LEFT_OF = { [2] = 4, [4] = 3, [3] = 5, [5] = 2 }
+local MODS_FACING = { [1] = 3, [2] = 4, [3] = 2, [4] = 5 }
+
+local function facingName(f)
+  if type(f) ~= "number" then return "-" end
+  return FACING_NAMES[math.floor(f)] or tostring(math.floor(f))
+end
+
+local function trimstr(s)
+  return (tostring(s or ""):match("^%s*(.-)%s*$"))
+end
+
+local function navSource()
+  local nav = fd("navigation")
+  if nav then return nav, "navigation" end
+  local mo = fd("mods")
+  if mo then return mo, "mods" end
+end
+
+local function readNavPos()
+  local src, typ = navSource()
+  if not src then return nil end
+  local x, y, z = callRaw(src, "getPosition")
+  if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
+  local f = callRaw(src, "getFacing")
+  if typ == "mods" and type(f) == "number" then f = MODS_FACING[math.floor(f)] end
+  if type(f) == "number" and FACING_NAMES[math.floor(f)] then
+    f = math.floor(f)
+  else
+    f = nil
+  end
+  return math.floor(x), math.floor(y), math.floor(z), f
+end
+
+local function normalizeWaypoints(wps)
+  local out = {}
+  for i, w in ipairs(wps or {}) do
+    local pos = type(w) == "table" and w.position or nil
+    local dx, dy, dz = 0, 0, 0
+    if type(pos) == "table" then
+      dx = tonumber(pos[1] or pos.x) or 0
+      dy = tonumber(pos[2] or pos.y) or 0
+      dz = tonumber(pos[3] or pos.z) or 0
+    end
+    local label = type(w) == "table" and w.label or nil
+    if not label or label == "" then label = "wp" .. i end
+    out[#out + 1] = { idx = i, label = tostring(label), dx = dx, dy = dy, dz = dz }
+  end
+  return out
+end
+
+local function localWaypoints(range)
+  local nav = fd("navigation")
+  if not nav then return {} end
+  local w = callRaw(nav, "findWaypoints", tonumber(range) or 32)
+  if type(w) ~= "table" then return {} end
+  return normalizeWaypoints(w)
+end
+
+local function faceDirection(io, want)
+  local f = io.getFacing()
+  if not f then return false, "no facing" end
+  local cur, target = FACING_IDX[f], FACING_IDX[want]
+  if not cur or not target then return false, "facing n/a" end
+  local diff = (target - cur) % 4
+  if diff == 1 then return io.turn(true)
+  elseif diff == 2 then
+    local ok, err = io.turn(true)
+    if not ok then return false, err end
+    return io.turn(true)
+  elseif diff == 3 then return io.turn(false) end
+  return true
+end
+
+local function gotoCoord(io, tx, ty, tz)
+  tx, ty, tz = tonumber(tx), tonumber(ty), tonumber(tz)
+  if not tx or not ty or not tz then return false, "usage: goto <x> <y> <z>" end
+  tx, ty, tz = math.floor(tx), math.floor(ty), math.floor(tz)
+  if io.kind == "drone" then
+    if io.refresh then io.refresh() end
+    local x, y, z = io.getPos()
+    if not x then return false, "no navigation" end
+    local dx, dy, dz = tx - math.floor(x), ty - math.floor(y), tz - math.floor(z)
+    if dx == 0 and dy == 0 and dz == 0 then return true, "already there" end
+    return io.moveDelta(dx, dy, dz)
+  end
+  if io.refresh then io.refresh() end
+  local guard = 0
+  while guard < 512 do
+    guard = guard + 1
+    local x, y, z = io.getPos()
+    if not x then return false, "no navigation" end
+    if x == tx and y == ty and z == tz then return true, "arrived" end
+    local ok, err
+    if y < ty then
+      ok, err = io.moveSide(1, 1)
+    elseif y > ty then
+      ok, err = io.moveSide(0, 1)
+    else
+      local dx, dz = 0, 0
+      if x ~= tx then dx = tx > x and 1 or -1
+      elseif z ~= tz then dz = tz > z and 1 or -1 end
+      local want = dx == 1 and 5 or dx == -1 and 4 or dz == 1 and 3 or 2
+      ok, err = faceDirection(io, want)
+      if ok then ok, err = io.moveSide(3, 1) end
+    end
+    if not ok then
+      if io.refresh then io.refresh() end
+      return false, tostring(err or "move failed")
+    end
+  end
+  return false, "too many moves"
+end
+
+local function pickWaypoint(io, spec, range)
+  if io.refresh then io.refresh() end
+  local wps = io.getWaypoints(range) or {}
+  local idx = tonumber(spec)
+  if idx and wps[idx] then return wps[idx], wps end
+  local want = tostring(spec or ""):lower()
+  for _, wp in ipairs(wps) do
+    if tostring(wp.label):lower() == want then return wp, wps end
+  end
+  for _, wp in ipairs(wps) do
+    if tostring(wp.label):lower():find(want, 1, true) then return wp, wps end
+  end
+  return nil, wps
+end
+
+local function makeLocalIO(kind, addr, p)
+  local io = { kind = kind, addr = addr, label = kind, local_ = true }
+  local nm = call(p, "name")
+  if type(nm) == "string" and nm ~= "" then io.label = nm end
+  function io.refresh() return true end
+  function io.getPos()
+    local x, y, z, f = readNavPos()
+    return x, y, z, f
+  end
+  function io.getFacing()
+    local _, _, _, f = readNavPos()
+    return f
+  end
+  function io.getEnergy()
+    local e, em = energyOf(p)
+    return e, em
+  end
+  function io.moveSide(side, count)
+    if kind ~= "robot" then return false, "not a robot" end
+    if not p.move then return false, "no move" end
+    count = tonumber(count) or 1
+    for _ = 1, count do
+      local r = { pcall(p.move, side) }
+      if not r[1] then return false, tostring(r[2]) end
+      if r[2] == false then return false, tostring(r[3] or "move failed") end
+    end
+    return true
+  end
+  function io.moveDelta(dx, dy, dz)
+    if kind ~= "drone" then return io.moveSide(3, 1) end
+    if not p.move then return false, "no move" end
+    local r = { pcall(p.move, dx, dy, dz) }
+    if not r[1] then return false, tostring(r[2]) end
+    if r[2] == false then return false, tostring(r[3] or "move failed") end
+    return true, "moving"
+  end
+  function io.turn(cw, count)
+    if kind ~= "robot" then return false, "not a robot" end
+    if not p.turn then return false, "no turn" end
+    count = tonumber(count) or 1
+    for _ = 1, count do
+      local r = { pcall(p.turn, cw and true or false) }
+      if not r[1] then return false, tostring(r[2]) end
+      if r[2] == false then return false, tostring(r[3] or "turn failed") end
+    end
+    return true
+  end
+  function io.action(name, ...)
+    local m = p[name]
+    if not m then return false, "n/a" end
+    local r = { pcall(m, ...) }
+    if not r[1] then return false, tostring(r[2]) end
+    if r[2] == false then return false, tostring(r[3] or "fail") end
+    if r[2] == nil and r[3] ~= nil then return false, tostring(r[3]) end
+    return true, r[2]
+  end
+  function io.getWaypoints(range)
+    return localWaypoints(range)
+  end
+  function io.gotoCoord(tx, ty, tz)
+    return gotoCoord(io, tx, ty, tz)
+  end
+  function io.gotoWaypoint(wp, range)
+    if not wp then return false, "waypoint not found" end
+    local x, y, z = io.getPos()
+    if not x then return false, "no navigation" end
+    return io.gotoCoord(x + (tonumber(wp.dx) or 0), y + (tonumber(wp.dy) or 0), z + (tonumber(wp.dz) or 0))
+  end
+  return io
+end
+
+local function addLogLine(log, s, width)
+  s = tostring(s or "")
+  for line in (s .. "\n"):gmatch("(.-)\n") do
+    log[#log + 1] = line:sub(1, width or W0)
+    if #log > 400 then table.remove(log, 1) end
+  end
+end
+
+local function runScript(io, path, log, width)
+  local src = R(path)
+  if not src and path:sub(1, 1) ~= "/" then src = R("/" .. path) end
+  if not src then
+    addLogLine(log, "err: file not found: " .. tostring(path), width)
+    return false
+  end
+  local function emit(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[#parts + 1] = tostring(select(i, ...)) end
+    addLogLine(log, table.concat(parts, "\t"), width)
+  end
+  local env = {
+    print = emit,
+    sleep = function(s)
+      s = tonumber(s) or 0
+      if s > 0 then computer.pullSignal(math.min(s, 2)) end
+    end,
+    type = type, tostring = tostring, tonumber = tonumber,
+    math = math, string = string, table = table,
+    ipairs = ipairs, pairs = pairs, next = next, select = select,
+    pcall = pcall, error = error,
+    move = function(side, count) return io.moveSide(tonumber(side), tonumber(count) or 1) end,
+    forward = function(n) return io.moveSide(3, tonumber(n) or 1) end,
+    back = function(n) return io.moveSide(2, tonumber(n) or 1) end,
+    up = function(n) return io.moveSide(1, tonumber(n) or 1) end,
+    down = function(n) return io.moveSide(0, tonumber(n) or 1) end,
+    turn = function(cw, n) return io.turn(cw == true or cw == "right", tonumber(n) or 1) end,
+    turnLeft = function(n) return io.turn(false, tonumber(n) or 1) end,
+    turnRight = function(n) return io.turn(true, tonumber(n) or 1) end,
+    strafeLeft = function(n) return io.moveSide(5, tonumber(n) or 1) end,
+    strafeRight = function(n) return io.moveSide(4, tonumber(n) or 1) end,
+    dig = function() return io.action("swing", 3) end,
+    use = function() return io.action("use", 3) end,
+    place = function() return io.action("place", 3) end,
+    suck = function() return io.action("suck", 3) end,
+    drop = function(n) return io.action("drop", 3, tonumber(n) or 64) end,
+    pos = function() if io.refresh then io.refresh() end return io.getPos() end,
+    energy = function() if io.refresh then io.refresh() end return io.getEnergy() end,
+    goTo = function(x, y, z) return io.gotoCoord(x, y, z) end,
+    moveTo = function(x, y, z) return io.gotoCoord(x, y, z) end,
+    waypoints = function(range) if io.refresh then io.refresh() end return io.getWaypoints(range or 64) end,
+    gotoWaypoint = function(wp, range) if io.refresh then io.refresh() end return io.gotoWaypoint(wp, range) end,
+  }
+  env.robot = env
+  local fn, err = load(src, "@" .. tostring(path), "t", env)
+  if not fn then addLogLine(log, "err: " .. tostring(err), width); return false end
+  local ok, r = pcall(fn)
+  if not ok then addLogLine(log, "err: " .. tostring(r), width); return false end
+  addLogLine(log, "script ok: " .. tostring(path), width)
+  return true
+end
+
+local function executeCommand(io, line, log, width)
+  local function out(s) addLogLine(log, s, width) end
+  line = trimstr(line)
+  if line == "" then return end
+  out("> " .. line)
+  local cmd, rest = line:match("^(%S+)%s*(.*)$")
+  cmd = (cmd or ""):lower()
+  rest = rest or ""
+  if cmd == "q" or cmd == "quit" or cmd == "exit" or cmd == "back" then return "exit" end
+  if cmd == "clear" or cmd == "cls" then
+    for i = #log, 1, -1 do log[i] = nil end
+    return
+  end
+  if cmd == "help" or cmd == "?" then
+    out("fwd/back/up/down [n]  left/right or turn left|right [n]  strafe left|right [n]")
+    out("goto <x> <y> <z>   pos   energy   wp [list [range] | goto <idx|label> [range]]")
+    out("run <script.lua>   dig   use   place   suck   drop [n]   light 0xRRGGBB   clear   q")
+    return
+  end
+  if cmd == "pos" or cmd == "where" or cmd == "position" then
+    if io.refresh then io.refresh() end
+    local x, y, z, f = io.getPos()
+    if type(x) == "number" then
+      out(string.format("Position: %d, %d, %d  facing %s", x, y, z, facingName(f)))
+    else
+      out("Position: n/a (no navigation upgrade)")
+    end
+    return
+  end
+  if cmd == "energy" or cmd == "battery" then
+    if io.refresh then io.refresh() end
+    local e, em = io.getEnergy()
+    if type(e) == "number" then
+      local pct = type(em) == "number" and em > 0 and math.floor(e * 100 / em) or nil
+      out(string.format("Energy: %d / %d%s", math.floor(e), math.floor(em or 0), pct and (" (" .. pct .. "%)") or ""))
+    else
+      out("Energy: n/a")
+    end
+    return
+  end
+  if cmd == "goto" or cmd == "moveto" then
+    local x, y, z = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
+    if not x then out("usage: goto <x> <y> <z>"); return end
+    out("Moving to " .. x .. ", " .. y .. ", " .. z .. " ...")
+    local ok, err = io.gotoCoord(tonumber(x), tonumber(y), tonumber(z))
+    local nx, ny, nz = io.getPos()
+    local now = type(nx) == "number" and string.format(" (now %d,%d,%d)", nx, ny, nz) or ""
+    if ok then out("Arrived" .. now)
+    else out("Failed: " .. tostring(err or "move failed") .. now) end
+    return
+  end
+  if cmd == "wp" or cmd == "waypoints" or cmd == "waypoint" then
+    local sub, subrest = rest:match("^(%S*)%s*(.*)$")
+    sub = (sub or ""):lower()
+    if cmd == "waypoint" then sub = "goto" subrest = rest end
+    if sub == "" or sub == "list" or sub == "ls" then
+      local rtxt = sub == "" and rest or subrest
+      local range = tonumber(rtxt:match("^(%d+)")) or 64
+      if io.refresh then io.refresh() end
+      local wps = io.getWaypoints(range) or {}
+      if #wps == 0 then
+        out("No waypoints found within " .. range .. " blocks.")
+      else
+        out("Waypoints within " .. range .. " blocks:")
+        for i, wp in ipairs(wps) do
+          out(string.format("%d. %s  d=(%d,%d,%d)", i, wp.label, wp.dx, wp.dy, wp.dz))
+        end
+        out("Use: wp goto <index|label>")
+      end
+    elseif sub == "goto" or sub == "go" or sub == "tp" then
+      local spec, r = subrest:match("^%s*(.-)%s+(%d+)%s*$")
+      if not spec or spec == "" then spec = trimstr(subrest) end
+      local wp = pickWaypoint(io, spec, tonumber(r) or 64)
+      if not wp then
+        out("Waypoint not found: " .. tostring(spec))
+      else
+        out("Going to waypoint: " .. wp.label .. " ...")
+        local ok, err = io.gotoWaypoint(wp)
+        local nx, ny, nz = io.getPos()
+        out((ok and "Arrived at " or "Failed: ") .. wp.label .. (type(nx) == "number" and string.format(" (now %d,%d,%d)", nx, ny, nz) or ""))
+      end
+    else
+      out("usage: wp [list [range] | goto <index|label> [range]]")
+    end
+    return
+  end
+  if cmd == "run" or cmd == "load" or cmd == "exec" or cmd == "source" then
+    local path = trimstr(rest)
+    if path == "" then out("usage: run <script.lua>") else runScript(io, path, log, width) end
+    return
+  end
+  if cmd == "fwd" or cmd == "forward" or cmd == "f" or cmd == "back" or cmd == "b" or cmd == "up" or cmd == "u" or cmd == "down" or cmd == "dn" then
+    local sides = { fwd = 3, forward = 3, f = 3, back = 2, b = 2, up = 1, u = 1, down = 0, dn = 0 }
+    local ok, err = io.moveSide(sides[cmd], tonumber(rest:match("^(%d+)")) or 1)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "left" or cmd == "right" or cmd == "turn" then
+    local cw, count
+    if cmd == "left" then
+      cw, count = false, tonumber(rest:match("^(%d+)")) or 1
+    elseif cmd == "right" then
+      cw, count = true, tonumber(rest:match("^(%d+)")) or 1
+    else
+      local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
+      dir = (dir or ""):lower()
+      if dir ~= "left" and dir ~= "right" then out("usage: turn <left|right> [n]"); return end
+      cw, count = dir == "right", tonumber(n) or 1
+    end
+    local ok, err = io.turn(cw, count)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "strafe" then
+    local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
+    dir = (dir or ""):lower()
+    local side = dir == "left" and 5 or dir == "right" and 4 or nil
+    if not side then out("usage: strafe <left|right> [n]"); return end
+    local ok, err = io.moveSide(side, tonumber(n) or 1)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "move" then
+    local ax, ay, az = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)")
+    if ax then
+      local ok, err = io.moveDelta(tonumber(ax), tonumber(ay), tonumber(az))
+      out(ok and "ok" or ("err: " .. tostring(err)))
+    else
+      local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
+      local sides = { fwd = 3, forward = 3, front = 3, back = 2, up = 1, down = 0, right = 4, left = 5 }
+      local side = dir and sides[dir:lower()]
+      if not side then out("usage: move <fwd|back|up|down|left|right> [n] or move <dx> <dy> <dz>"); return end
+      local ok, err = io.moveSide(side, tonumber(n) or 1)
+      out(ok and "ok" or ("err: " .. tostring(err)))
+    end
+    return
+  end
+  if cmd == "dig" or cmd == "swing" or cmd == "use" or cmd == "place" or cmd == "suck" then
+    local methods = { dig = "swing", swing = "swing", use = "use", place = "place", suck = "suck" }
+    local ok, err = io.action(methods[cmd], 3)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "drop" then
+    local ok, err = io.action("drop", 3, tonumber(rest:match("^(%d+)")) or 64)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "light" then
+    local hex = rest:match("0x(%x+)") or rest:match("^(%x+)")
+    if not hex then out("usage: light 0xRRGGBB"); return end
+    local ok, err = io.action("setLightColor", tonumber(hex, 16))
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  if cmd == "status" or cmd == "say" then
+    local txt = trimstr(rest)
+    if txt == "" then out("usage: status <text>"); return end
+    local ok, err = io.action("setStatusText", txt)
+    out(ok and "ok" or ("err: " .. tostring(err)))
+    return
+  end
+  out("err: unknown command. Type help.")
+end
+
+local function commandConsole(io)
+  local log = {}
+  addLogLine(log, "Type 'help' for commands.", W0)
+  while true do
+    if io.refresh then pcall(io.refresh) end
+    local x, y, z, f = io.getPos()
+    local e, em = io.getEnergy()
+    local posTxt = type(x) == "number" and string.format("%d,%d,%d %s", x, y, z, facingName(f)) or "n/a"
+    local enTxt = type(e) == "number" and string.format("%d/%d", math.floor(e), math.floor(em or 0)) or "n/a"
+    clr()
+    W(("Command Console - " .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
+    W(("Pos " .. posTxt .. "  Energy " .. enTxt):sub(1, W0) .. "\n")
+    W("goto x y z | wp | run <file> | help | q back\n")
+    local rows = math.max(3, H0 - 4)
+    local start = math.max(1, #log - rows + 1)
+    for i = start, #log do W((log[i] or ""):sub(1, W0) .. "\n") end
+    W("> ")
+    local line = I()
+    if line == nil then break end
+    if trimstr(line) ~= "" then
+      if executeCommand(io, line, log, W0) == "exit" then break end
+    end
+  end
+end
+
+local function waypointScreen(io, range)
+  range = tonumber(range) or 64
+  local wps, sel, msg = {}, 1, ""
+  local function reload()
+    if io.refresh then pcall(io.refresh) end
+    wps = io.getWaypoints(range) or {}
+    if sel > #wps then sel = math.max(1, #wps) end
+  end
+  reload()
+  while true do
+    clr()
+    local x, y, z, f = io.getPos()
+    W(("Waypoints - " .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
+    local posTxt = type(x) == "number" and string.format("Pos %d, %d, %d  facing %s  range %d", x, y, z, facingName(f), range) or ("Pos n/a  range " .. range)
+    W(posTxt:sub(1, W0) .. "\n")
+    W("arrows select   enter go to waypoint   r refresh   q back\n")
+    if #wps == 0 then W("(no waypoints found within " .. range .. " blocks)\n") end
+    local rows = math.max(1, H0 - 5)
+    local first = math.floor((sel - 1) / rows) * rows + 1
+    for i = first, math.min(#wps, first + rows - 1) do
+      local wp = wps[i]
+      local pre = i == sel and "> " or "  "
+      local target = type(x) == "number" and string.format("-> %d,%d,%d", x + wp.dx, y + wp.dy, z + wp.dz) or string.format("d=%d,%d,%d", wp.dx, wp.dy, wp.dz)
+      W((pre .. i .. ". " .. wp.label .. "  " .. target):sub(1, W0) .. "\n")
+    end
+    W((" " .. (msg ~= "" and msg or "")):sub(1, W0) .. "\n")
+    local c, k = pk()
+    msg = ""
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" then break
+      elseif k == 200 or c == 200 or ch == "w" or ch == "k" then
+        if sel > 1 then sel = sel - 1 end
+      elseif k == 208 or c == 208 or ch == "s" or ch == "j" then
+        if sel < #wps then sel = sel + 1 end
+      elseif ch == "r" then
+        reload()
+        msg = "refreshed"
+      elseif k == 28 or k == 156 or c == 13 or c == 28 then
+        local wp = wps[sel]
+        if wp then
+          local ok, err = io.gotoWaypoint(wp, range)
+          local nx, ny, nz = io.getPos()
+          local base = ok and ("Arrived: " .. wp.label) or ("Failed: " .. wp.label .. " - " .. tostring(err or "failed"))
+          msg = base .. (type(nx) == "number" and string.format(" (%d,%d,%d)", nx, ny, nz) or "")
+          reload()
+        end
+      end
+    end
+  end
+end
+
 -- ---------- local control pages ----------
 
 local function drawLocalRobot(p, addr, msg)
@@ -221,6 +765,12 @@ local function drawLocalRobot(p, addr, msg)
   else
     add(string.format("%-10s%s", "Energy", "n/a"))
   end
+  local px, py, pz, pf = readNavPos()
+  if type(px) == "number" then
+    add(string.format("%-10s%d, %d, %d  %s", "Position", px, py, pz, facingName(pf)))
+  else
+    add(string.format("%-10s%s", "Position", "n/a"))
+  end
   local inv = call(p, "inventorySize")
   local slot = call(p, "selectedSlot")
   local slots = type(inv) == "number" and tostring(math.floor(inv)) or "n/a"
@@ -237,11 +787,13 @@ local function drawLocalRobot(p, addr, msg)
   if msg and msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
   add("arrows/wasd move and turn   u up   j down")
   add("e dig   t use   p place   k suck   g drop")
+  add("c command console   n waypoints")
   add("r refresh   q back")
   for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
 end
 
 local function controlLocalRobot(addr, p)
+  local io = makeLocalIO("robot", addr, p)
   clr()
   local msg = ""
   while true do
@@ -251,7 +803,9 @@ local function controlLocalRobot(addr, p)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if k == 200 or c == 200 or ch == "w" then msg = run(p, "fwd", "move", 3)
+      if ch == "c" then commandConsole(io)
+      elseif ch == "n" then waypointScreen(io)
+      elseif k == 200 or c == 200 or ch == "w" then msg = run(p, "fwd", "move", 3)
       elseif k == 208 or c == 208 or ch == "s" then msg = run(p, "back", "move", 2)
       elseif k == 203 or c == 203 or ch == "a" then msg = run(p, "left", "turn", false)
       elseif k == 205 or c == 205 or ch == "d" then msg = run(p, "right", "turn", true)
@@ -284,6 +838,12 @@ local function drawLocalDrone(p, addr, msg)
   else
     add(string.format("%-9s%s", "Energy", "n/a"))
   end
+  local px, py, pz, pf = readNavPos()
+  if type(px) == "number" then
+    add(string.format("%-9s%d, %d, %d  %s", "Position", px, py, pz, facingName(pf)))
+  else
+    add(string.format("%-9s%s", "Position", "n/a"))
+  end
   add(string.format("%-9s%s / %s m/s", "Velocity", fnum(call(p, "getVelocity")), fnum(call(p, "getMaxVelocity"))))
   add(string.format("%-9s%s m", "Offset", fnum(call(p, "getOffset"))))
   add(string.format("%-9s%s m/s2", "Accel", fnum(call(p, "getAcceleration"))))
@@ -291,11 +851,13 @@ local function drawLocalDrone(p, addr, msg)
   if msg and msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
   add("arrows/wasd move   u up   j down   +/- accel")
   add("e dig   t use   p place   k suck   g drop")
+  add("c command console   n waypoints")
   add("r refresh   q back")
   for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
 end
 
 local function controlLocalDrone(addr, p)
+  local io = makeLocalIO("drone", addr, p)
   clr()
   local msg = ""
   while true do
@@ -305,7 +867,9 @@ local function controlLocalDrone(addr, p)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if k == 200 or c == 200 or ch == "w" then msg = run(p, "north", "move", 0, 0, -1)
+      if ch == "c" then commandConsole(io)
+      elseif ch == "n" then waypointScreen(io)
+      elseif k == 200 or c == 200 or ch == "w" then msg = run(p, "north", "move", 0, 0, -1)
       elseif k == 208 or c == 208 or ch == "s" then msg = run(p, "south", "move", 0, 0, 1)
       elseif k == 203 or c == 203 or ch == "a" then msg = run(p, "west", "move", -1, 0, 0)
       elseif k == 205 or c == 205 or ch == "d" then msg = run(p, "east", "move", 1, 0, 0)
@@ -414,6 +978,187 @@ local function sendCmd(m, target, ...)
   return r[1]
 end
 
+local function applyRemoteStatus(info, a)
+  info.kind = tostring(a[8] or info.kind)
+  info.label = tostring(a[9] or info.label)
+  info.e = tonumber(a[10])
+  info.em = tonumber(a[11])
+  info.light = tonumber(a[12])
+  local x, y, z, f = tonumber(a[13]), tonumber(a[14]), tonumber(a[15]), tonumber(a[16])
+  if x and x >= 0 then
+    info.x, info.y, info.z = math.floor(x), math.floor(y or 0), math.floor(z or 0)
+  else
+    info.x, info.y, info.z = nil, nil, nil
+  end
+  if f and f >= 2 and f <= 5 then info.facing = math.floor(f) else info.facing = nil end
+end
+
+local function applyPredictedMove(info, side)
+  if type(info.x) ~= "number" or type(info.z) ~= "number" then return end
+  if side == 1 then
+    info.y = (tonumber(info.y) or 0) + 1
+  elseif side == 0 then
+    info.y = (tonumber(info.y) or 0) - 1
+  else
+    local f = info.facing
+    local v = f and FACING_VEC[f]
+    if not v then return end
+    local dx, dz = 0, 0
+    if side == 3 then
+      dx, dz = v[1], v[2]
+    elseif side == 2 then
+      dx, dz = -v[1], -v[2]
+    elseif side == 4 then
+      local r = RIGHT_OF[f]
+      local rv = r and FACING_VEC[r]
+      if rv then dx, dz = rv[1], rv[2] end
+    elseif side == 5 then
+      local l = LEFT_OF[f]
+      local lv = l and FACING_VEC[l]
+      if lv then dx, dz = lv[1], lv[2] end
+    else
+      return
+    end
+    info.x = info.x + dx
+    info.z = info.z + dz
+  end
+end
+
+local function makeRemoteIO(m, target, info)
+  local io = { kind = info.kind, label = info.label, addr = info.addr, target = target, remote = true }
+  local function waitFor(test, timeout)
+    local deadline = computer.uptime() + (timeout or 3)
+    while computer.uptime() < deadline do
+      local wt = deadline - computer.uptime()
+      if wt > 0.2 then wt = 0.2 end
+      local a = { computer.pullSignal(wt) }
+      if a[1] == "modem_message" and a[3] == target and a[4] == REMOTE_PORT and a[6] == "MR1" then
+        local res = test(a)
+        if res ~= nil then return res, a end
+      end
+    end
+    return nil
+  end
+  function io.refresh()
+    if not sendCmd(m, target, "S") then return false end
+    local ok = waitFor(function(a)
+      if a[7] == "S" then
+        applyRemoteStatus(info, a)
+        return true
+      end
+    end, 2)
+    return ok == true
+  end
+  function io.getPos()
+    return info.x, info.y, info.z, info.facing
+  end
+  function io.getFacing()
+    return info.facing
+  end
+  function io.getEnergy()
+    return info.e, info.em
+  end
+  local function remoteAction(act, ...)
+    if not sendCmd(m, target, act, ...) then return false, "no modem" end
+    local res = waitFor(function(a)
+      if a[7] == "S" then
+        applyRemoteStatus(info, a)
+        return nil
+      end
+      if a[7] == "A" and tostring(a[8]) == act then
+        return { ok = a[9] == 1, text = a[10] }
+      end
+    end, 4)
+    if not res then return false, "timeout" end
+    return res.ok, res.text
+  end
+  function io.moveSide(side, count)
+    if info.kind ~= "robot" then return false, "not a robot" end
+    count = tonumber(count) or 1
+    for _ = 1, count do
+      local ok, text = remoteAction("M", side)
+      if not ok then
+        io.refresh()
+        return false, text
+      end
+      applyPredictedMove(info, side)
+    end
+    return true
+  end
+  function io.moveDelta(dx, dy, dz)
+    if info.kind ~= "drone" then return io.moveSide(3, 1) end
+    local ok, text = remoteAction("M", dx, dy, dz)
+    if ok then
+      io.refresh()
+      return true, "moving"
+    end
+    return false, text
+  end
+  function io.turn(cw, count)
+    if info.kind ~= "robot" then return false, "not a robot" end
+    count = tonumber(count) or 1
+    for _ = 1, count do
+      local ok, text = remoteAction("T", cw and 1 or 0)
+      if not ok then
+        io.refresh()
+        return false, text
+      end
+      if info.facing then
+        info.facing = cw and FACING_CW[info.facing] or FACING_CCW[info.facing]
+      end
+    end
+    return true
+  end
+  local actionMap = { swing = "E", use = "U", place = "L", suck = "K", drop = "G" }
+  function io.action(name)
+    local act = actionMap[name]
+    if not act then return false, "n/a" end
+    local ok, text = remoteAction(act)
+    return ok, text
+  end
+  function io.getWaypoints(range)
+    if not sendCmd(m, target, "W", tonumber(range) or 32) then return {} end
+    local list, total, deadline = {}, nil, computer.uptime() + 1.5
+    while computer.uptime() < deadline do
+      local wt = deadline - computer.uptime()
+      if wt > 0.2 then wt = 0.2 end
+      local a = { computer.pullSignal(wt) }
+      if a[1] == "modem_message" and a[3] == target and a[4] == REMOTE_PORT and a[6] == "MR1" then
+        if a[7] == "S" then
+          applyRemoteStatus(info, a)
+        elseif a[7] == "W" then
+          total = tonumber(a[10]) or 0
+          if total == 0 then return {} end
+          local idx = tonumber(a[9]) or (#list + 1)
+          list[#list + 1] = {
+            idx = idx,
+            label = tostring(a[11] or ("wp" .. idx)),
+            dx = tonumber(a[12]) or 0,
+            dy = tonumber(a[13]) or 0,
+            dz = tonumber(a[14]) or 0,
+          }
+          if #list >= total then break end
+        end
+      end
+    end
+    table.sort(list, function(a, b) return a.idx < b.idx end)
+    return list
+  end
+  function io.gotoCoord(tx, ty, tz)
+    local ok, err = gotoCoord(io, tx, ty, tz)
+    io.refresh()
+    return ok, err
+  end
+  function io.gotoWaypoint(wp, range)
+    if not wp then return false, "waypoint not found" end
+    io.refresh()
+    local x, y, z = io.getPos()
+    if not x then return false, "no navigation" end
+    return io.gotoCoord(x + (tonumber(wp.dx) or 0), y + (tonumber(wp.dy) or 0), z + (tonumber(wp.dz) or 0))
+  end
+  return io
+end
+
 local function discover()
   local list = {}
   eachComponent(function(addr, typ)
@@ -471,6 +1216,11 @@ local function controlRemote(m, d)
     if type(info.light) == "number" and info.light >= 0 then
       add(string.format("%-10s0x%06X", "Light", math.floor(info.light) % 0x1000000))
     end
+    if type(info.x) == "number" then
+      add(string.format("%-10s%d, %d, %d  %s", "Position", math.floor(info.x), math.floor(info.y or 0), math.floor(info.z or 0), facingName(info.facing)))
+    else
+      add(string.format("%-10s%s", "Position", "n/a"))
+    end
     if msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
     if info.kind == "robot" then
       add("arrows/wasd move and turn   u up   j down")
@@ -478,24 +1228,37 @@ local function controlRemote(m, d)
       add("arrows/wasd move   u up   j down   +/- accel")
     end
     add("e dig   t use   p place   k suck   g drop")
+    add("c command console   n waypoints")
     add("r refresh   q back")
     for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
   end
-  local function status()
-    sendCmd(m, d.target, "S")
-    msg = "status sent"
-  end
-  clr()
-  status()
+  local io = makeRemoteIO(m, d.target, info)
+  local dirty = true
+  local lastPoll = 0
   while true do
-    draw()
-    local a = { computer.pullSignal(0.5) }
+    if dirty then
+      draw()
+      dirty = false
+    end
+    local now = computer.uptime()
+    if now - lastPoll >= 1 then
+      sendCmd(m, d.target, "S")
+      lastPoll = now
+    end
+    local a = { computer.pullSignal(0.25) }
     local ev = a[1]
     if ev == "key_down" then
+      dirty = true
       local c, k = a[3], a[4]
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if k == 200 or c == 200 or ch == "w" then
+      if ch == "c" then
+        commandConsole(io)
+        lastPoll = 0
+      elseif ch == "n" then
+        waypointScreen(io)
+        lastPoll = 0
+      elseif k == 200 or c == 200 or ch == "w" then
         if info.kind == "robot" then sendCmd(m, d.target, "M", 3) msg = "fwd sent"
         else sendCmd(m, d.target, "M", 0, 0, -1) msg = "north sent" end
       elseif k == 208 or c == 208 or ch == "s" then
@@ -522,21 +1285,19 @@ local function controlRemote(m, d)
       elseif ch == "p" then sendCmd(m, d.target, "L") msg = "place sent"
       elseif ch == "k" then sendCmd(m, d.target, "K") msg = "suck sent"
       elseif ch == "g" then sendCmd(m, d.target, "G") msg = "drop sent"
-      elseif ch == "r" then status() end
+      elseif ch == "r" then sendCmd(m, d.target, "S") msg = "status sent" lastPoll = now end
     elseif ev == "modem_message" then
       local from, port, tag, cmd = a[3], a[4], a[6], a[7]
       if from == d.target and port == REMOTE_PORT and tag == "MR1" then
         if cmd == "S" then
-          info.kind = tostring(a[8] or info.kind)
-          info.label = tostring(a[9] or info.label)
-          info.e = tonumber(a[10])
-          info.em = tonumber(a[11])
-          info.light = tonumber(a[12])
+          applyRemoteStatus(info, a)
           msg = ""
+          dirty = true
         elseif cmd == "A" then
           local act, okflag, mtext = a[8], a[9], a[10]
           msg = (ACTNAME[act] or tostring(act)) .. ": " ..
             (okflag == 1 and "" or "fail ") .. tostring(mtext or "")
+          dirty = true
         end
       end
     end
@@ -600,7 +1361,10 @@ end
 
 local function drawMenu(sel)
   clr()
-  W("MiniOS Robot Center\n\n")
+  W("MiniOS Robot Center\n")
+  local x, y, z, f = readNavPos()
+  local posTxt = type(x) == "number" and string.format("Position: %d, %d, %d  %s", x, y, z, facingName(f)) or "Position: n/a"
+  W(posTxt:sub(1, W0) .. "\n\n")
   W((sel == 1 and "> " or "  ") .. "1. Install EFI (robot/drone firmware)\n")
   W((sel == 2 and "> " or "  ") .. "2. Control devices\n\n")
   W("arrows select   enter confirm   q quit\n")
@@ -610,7 +1374,7 @@ D.robot = function()
   local sel = 1
   while true do
     drawMenu(sel)
-    local c, k = pk()
+    local c, k = pk(1)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
