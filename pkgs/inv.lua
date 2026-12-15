@@ -1,4 +1,4 @@
--- inv 1.1 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
+-- inv 1.2 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -8,6 +8,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local SIDES = { [0] = "down", [1] = "up", [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
@@ -72,22 +77,22 @@ D.inv = function()
     end
     local name = call("getInventoryName", side)
     clr()
-    W(TR("Inventory side %d (%s)%s", "物品栏 侧面 %d (%s)%s", side, SIDES[side], name and ("  " .. tostring(name)) or ""):sub(1, W0) .. "\n")
+    W(cut(TR("Inventory side %d (%s)%s", "物品栏 侧面 %d (%s)%s", side, SIDES[side], name and ("  " .. tostring(name)) or ""), W0) .. "\n")
     if not n then
-      W(("  " .. tostring(err or TR("no inventory", "无库存"))):sub(1, W0) .. "\n")
+      W(cut("  " .. tostring(err or TR("no inventory", "无库存")), W0) .. "\n")
     else
-      W(TR("  slots: %d  used: %d", "  槽位: %d  已用: %d", n, used):sub(1, W0) .. "\n")
+      W(cut(TR("  slots: %d  used: %d", "  槽位: %d  已用: %d", n, used), W0) .. "\n")
       local rows = math.max(1, H0 - 5)
       local first = math.floor((sel - 1) / rows) * rows + 1
       for i = first, math.min(n, first + rows - 1) do
         local st = slots[i]
         local pre = i == sel and "> " or "  "
         local txt = st and itemLine(st) or TR("(empty)", "(空)")
-        W((pre .. string.format("%2d. ", i) .. txt):sub(1, W0) .. "\n")
+        W(cut(pre .. string.format("%2d. ", i) .. txt, W0) .. "\n")
       end
     end
     W(TR("<\"> side  up/down slot  g pull stack  p put 1  r refresh  q quit\n", "<\"> 侧面  上/下 槽位  g 取出整组  p 放入 1 个  r 刷新  q 退出\n"))
-    W((msg ~= "" and msg or ""):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or "", W0) .. "\n")
     msg = ""
     local c, k = pk(1)
     if c or k then

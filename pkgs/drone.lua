@@ -1,4 +1,4 @@
--- drone 1.3 - remote control panel for OC drones (adds: drone; deps: ui)
+-- drone 1.4 - remote control panel for OC drones (adds: drone; deps: ui)
 -- Usage: drone [component-address]
 local g = fd("gpu")
 if not g then return end
@@ -8,6 +8,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -140,12 +145,12 @@ local function draw(p, addr, typ, msg)
   add(string.format("%-9s%s" .. TR(" m", " 米"), TR("Offset", "偏移"), fnum(call(p, "getOffset"))))
   add(string.format("%-9s%s" .. TR(" m/s2", " 米/秒2"), TR("Accel", "加速度"), fnum(call(p, "getAcceleration"))))
   add(string.format("%-9s%s", TR("Light", "灯光"), hex(call(p, "getLightColor"))))
-  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
   add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速度"))
   add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
   add(TR("r refresh   q quit", "r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
-    W(out[i]:sub(1, W0) .. "\n")
+    W(cut(out[i], W0) .. "\n")
   end
 end
 

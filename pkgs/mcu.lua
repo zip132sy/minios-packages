@@ -1,4 +1,4 @@
--- mcu 1.1 - OpenComputers microcontroller / Mods device monitor (adds: mcu; deps: ui)
+-- mcu 1.2 - OpenComputers microcontroller / Mods device monitor (adds: mcu; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -7,6 +7,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -70,9 +75,9 @@ local function draw(addr, p, msg)
   local running = call(p, "isRunning")
   local state = running == true and TR("RUNNING", "运行中") or (running == false and TR("STOPPED", "已停止") or "n/a")
   local err = call(p, "lastError")
-  W((TR("Microcontroller @", "微控制器 @") .. tostring(addr):sub(1, W0 - 18)):sub(1, W0) .. "\n")
-  W((TR("State: ", "状态: ") .. state):sub(1, W0) .. "\n")
-  if err and err ~= "" then W((TR("LastError: ", "最近错误: ") .. tostring(err)):sub(1, W0 - 1) .. "\n") else W(TR("LastError: -\n", "最近错误: -\n")) end
+  W(cut(TR("Microcontroller @", "微控制器 @") .. cut(tostring(addr), W0 - 18), W0) .. "\n")
+  W(cut(TR("State: ", "状态: ") .. state, W0) .. "\n")
+  if err and err ~= "" then W(cut(TR("LastError: ", "最近错误: ") .. tostring(err), W0 - 1) .. "\n") else W(TR("LastError: -\n", "最近错误: -\n")) end
   W(TR("\nSides:\n", "\n侧面:\n"))
   for i = 0, 5 do
     local open = call(p, "isSideOpen", i)
@@ -80,7 +85,7 @@ local function draw(addr, p, msg)
     W(string.format("  %d %-5s  %s\n", i, SIDES[i], lab))
   end
   W(TR("\ns start/stop  0-5 toggle side  r refresh  q quit\n", "\ns 启动/停止  0-5 切换侧面  r 刷新  q 退出\n"))
-  if msg and msg ~= "" then W((" " .. msg):sub(1, W0) .. "\n") end
+  if msg and msg ~= "" then W(cut(" " .. msg, W0) .. "\n") end
 end
 
 D.mcu = function()

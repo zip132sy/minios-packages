@@ -1,4 +1,4 @@
--- sysmon 1.2 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
+-- sysmon 1.3 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -7,6 +7,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -233,7 +238,7 @@ local function draw()
   end
   add(TR("r refresh   q quit", "r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
-    W(out[i]:sub(1, W0) .. "\n")
+    W(cut(out[i], W0) .. "\n")
   end
 end
 

@@ -1,4 +1,4 @@
--- life 1.1 - Conway's Game of Life (adds: life; deps: ui)
+-- life 1.2 - Conway's Game of Life (adds: life; deps: ui)
 -- Keys: space pause/resume, n step, r random, c clear, q quit
 local g = fd("gpu")
 if not g then return end
@@ -10,6 +10,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -69,7 +74,7 @@ local function draw(cells, gen, auto)
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
   local title = TR("Game of Life  gen %s  %s", "生命游戏  第 %s 代  %s", tostring(gen), auto and TR("running", "运行中") or TR("paused", "已暂停"))
-  g.set(1, 1, title:sub(1, cols))
+  g.set(1, 1, cut(title, cols))
   for y = 1, rows do
     local line = {}
     local row = cells[y]
@@ -78,7 +83,7 @@ local function draw(cells, gen, auto)
   end
   local help = TR("space pause  n step  r random  c clear  q quit",
     "空格 暂停  n 单步  r 随机  c 清空  q 退出")
-  g.set(1, H0, help:sub(1, cols))
+  g.set(1, H0, cut(help, cols))
 end
 
 D.life = function()

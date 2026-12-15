@@ -1,4 +1,4 @@
--- tetris 1.1 - falling blocks puzzle game (adds: tetris; deps: ui)
+-- tetris 1.2 - falling blocks puzzle game (adds: tetris; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -7,6 +7,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local BW = 10
@@ -134,7 +139,7 @@ end
 local function draw()
   bg(0) fg(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
-  g.set(ox, 1, (TR("TETRIS  score ", "俄罗斯方块  得分 ") .. score):sub(1, W0))
+  g.set(ox, 1, cut(TR("TETRIS  score ", "俄罗斯方块  得分 ") .. score, W0))
   for y = 0, BH - 1 do
     for x = 0, BW - 1 do
       local v = board[y + 1][x + 1]
@@ -167,12 +172,12 @@ local function draw()
   local fy = oy + BH
   if over then
     g.set(ox + 1, oy + math.floor(BH / 2), TR(" GAME OVER ", " 游戏结束 "))
-    g.set(ox, fy, (TR("r restart  q quit - score ", "r 重新开始  q 退出 - 得分 ") .. score):sub(1, W0))
+    g.set(ox, fy, cut(TR("r restart  q quit - score ", "r 重新开始  q 退出 - 得分 ") .. score, W0))
   elseif paused then
     g.set(ox + 1, oy + math.floor(BH / 2), TR("  PAUSED  ", "  已暂停  "))
     g.set(ox, fy, TR("p resume  q quit", "p 继续  q 退出"))
   else
-    g.set(ox, fy, TR("arrows move  up rotate  space drop  p pause  q quit", "方向键 移动  上 旋转  空格 落下  p 暂停  q 退出"):sub(1, W0))
+    g.set(ox, fy, cut(TR("arrows move  up rotate  space drop  p pause  q quit", "方向键 移动  上 旋转  空格 落下  p 暂停  q 退出"), W0))
   end
 end
 

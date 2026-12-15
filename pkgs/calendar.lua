@@ -1,4 +1,4 @@
--- calendar 1.1 - month calendar viewer (adds: calendar; deps: ui)
+-- calendar 1.2 - month calendar viewer (adds: calendar; deps: ui)
 -- Usage: calendar [month year]
 local g = fd("gpu")
 if not g then return end
@@ -7,6 +7,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -92,7 +97,7 @@ D.calendar = function(a)
     end
     add(TR("arrows month/year   t today   q quit", "方向键 切换月份/年份   t 今天   q 退出"))
     for i = 1, math.min(#out, H0) do
-      W(out[i]:sub(1, W0) .. "\n")
+      W(cut(out[i], W0) .. "\n")
     end
   end
 

@@ -1,4 +1,4 @@
--- paint 1.1 - simple drawing app with save/load (adds: paint; deps: ui)
+-- paint 1.2 - simple drawing app with save/load (adds: paint; deps: ui)
 -- Usage: paint [file]   (default /paint.txt)
 local g = fd("gpu")
 if not g then return end
@@ -11,6 +11,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -55,9 +60,9 @@ local function title()
   bg(0) fg(0xFFFFFF)
   local cl = sel == 0 and TR("eraser", "橡皮") or tostring(sel)
   local line = TR("paint ", "画板 ") .. fn .. TR("  color ", "  颜色 ") .. cl .. (msg ~= "" and ("  " .. msg) or "")
-  g.set(1, 1, line:sub(1, W0))
+  g.set(1, 1, cut(line, W0))
   local tip = TR("arrows move  space paint  1-8 color  0/e erase  c clear  s save  l load  q quit", "方向键 移动  空格 绘制  1-8 颜色  0/e 橡皮  c 清空  s 保存  l 读取  q 退出")
-  g.set(1, H0, tip:sub(1, W0))
+  g.set(1, H0, cut(tip, W0))
 end
 
 local function drawAll()

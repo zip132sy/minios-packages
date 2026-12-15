@@ -1,4 +1,4 @@
--- chat 1.5 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.6 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -20,6 +20,15 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
+end
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
 end
 
 -- ---------- tiny JSON ----------
@@ -277,11 +286,17 @@ local function wrap(s, w)
     if #para == 0 then
       out[#out + 1] = ""
     else
-      local i = 1
-      while i <= #para do
-        out[#out + 1] = para:sub(i, i + w - 1)
-        i = i + w
+      local line, lw = {}, 0
+      for ch in para:gmatch(".[\128-\191]*") do
+        local cw = strw(ch)
+        if lw + cw > w and lw > 0 then
+          out[#out + 1] = table.concat(line)
+          line, lw = {}, 0
+        end
+        line[#line + 1] = ch
+        lw = lw + cw
       end
+      if lw > 0 then out[#out + 1] = table.concat(line) end
     end
   end
   if #out == 0 then out[1] = "" end
@@ -329,7 +344,7 @@ local function mdRender(md, width)
   local lines = {}
   local function add(s) lines[#lines + 1] = s end
   local function addWrap(text, prefix)
-    local w = math.max(4, width - #prefix)
+    local w = math.max(4, width - strw(prefix))
     for _, l in ipairs(wrap(text, w)) do add(prefix .. l) end
   end
   local i = 1
@@ -356,7 +371,7 @@ local function mdRender(md, width)
       addWrap(txt, "")
       if #hashes <= 2 then
         local t = txt:gsub("^%s+", ""):gsub("%s+$", "")
-        add(string.rep(#hashes == 1 and "=" or "-", math.min(#t, width)))
+        add(string.rep(#hashes == 1 and "=" or "-", math.min(strw(t), width)))
       end
       i = i + 1
     elseif line:match("^%s*%-%-%-+%s*$") or line:match("^%s*%*%*%*+%s*$") or line:match("^%s*___+%s*$") then
@@ -455,7 +470,7 @@ local function printPost(p, full)
   if full then
     for _, line in ipairs(mdRender(p.content, W0)) do W(line .. "\n") end
   else
-    for _, line in ipairs(wrap(oneLine(mdInline(p.content)):sub(1, 100), W0)) do W(line .. "\n") end
+    for _, line in ipairs(wrap(cut(oneLine(mdInline(p.content)), 100), W0)) do W(line .. "\n") end
   end
 end
 
@@ -498,9 +513,9 @@ local function postDetailScreen(id)
     if #comments == 0 then add(TR("  (no comments)", "  (暂无评论)")) end
     for _, c in ipairs(comments) do
       local head = "  " .. tostring(c.username) .. " (" .. tostring(c.uid) .. "): "
-      local wl = wrap(oneLine(mdInline(c.content)), math.max(8, W0 - #head))
+      local wl = wrap(oneLine(mdInline(c.content)), math.max(8, W0 - strw(head)))
       add(head .. wl[1])
-      for i = 2, #wl do add(string.rep(" ", math.min(#head, W0 - 4)) .. wl[i]) end
+      for i = 2, #wl do add(string.rep(" ", math.min(strw(head), W0 - 4)) .. wl[i]) end
     end
     if scroll > #lines then scroll = math.max(0, #lines - 1) end
     return true
@@ -511,16 +526,16 @@ local function postDetailScreen(id)
   while true do
     clr()
     local p = post
-    W(((TR("Post #", "帖子 #") .. tostring(id) .. (p and ("  [" .. visLabel(p.visibility) .. "]") or ""))):sub(1, W0) .. "\n")
+    W(cut(TR("Post #", "帖子 #") .. tostring(id) .. (p and ("  [" .. visLabel(p.visibility) .. "]") or ""), W0) .. "\n")
     W(TR("l like  c comment  d delete  r refresh  up/down scroll  q back\n", "l 赞  c 评论  d 删除  r 刷新  上下滚动  q 返回\n"))
     if not p then
-      W((msg ~= "" and msg or TR("not loaded", "未加载")):sub(1, W0) .. "\n")
+      W(cut(msg ~= "" and msg or TR("not loaded", "未加载"), W0) .. "\n")
     else
       for i = scroll + 1, math.min(#lines, scroll + rows) do
-        W((lines[i] or ""):sub(1, W0) .. "\n")
+        W(cut(lines[i] or "", W0) .. "\n")
       end
     end
-    W((msg ~= "" and msg or ""):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or "", W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -583,7 +598,7 @@ local function feedScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W((TR("Feed [", "动态 [") .. scope .. "]  " .. acctLine()):sub(1, W0) .. "\n")
+    W(cut(TR("Feed [", "动态 [") .. scope .. "]  " .. acctLine(), W0) .. "\n")
     W(TR("n new  l like  enter view  f scope  r refresh  q back\n", "n 发帖  l 赞  回车查看  f 范围  r 刷新  q 返回\n"))
     if #posts == 0 then
       W(TR("(no posts)  n: write a post\n", "(暂无帖子)  n: 发帖\n"))
@@ -595,10 +610,10 @@ local function feedScreen()
       local head = TR("%s%s (%s) [%s] L:%d C:%d%s", "%s%s (%s) [%s] 赞:%d 评:%d%s",
         pre, tostring(p.username), tostring(p.uid), visLabel(p.visibility),
         tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0, p.liked and " *" or "")
-      W(head:sub(1, W0) .. "\n")
-      W(("  " .. oneLine(mdInline(p.content))):sub(1, W0) .. "\n")
+      W(cut(head, W0) .. "\n")
+      W(cut("  " .. oneLine(mdInline(p.content)), W0) .. "\n")
     end
-    W((msg ~= "" and msg or TR("guest view: public posts only", "访客仅可浏览公开帖子"):sub(1, W0)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or TR("guest view: public posts only", "访客仅可浏览公开帖子"), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -671,16 +686,16 @@ end
 
 local function drawMsgScreen(title, help, lines, scroll, msg)
   clr()
-  W(title:sub(1, W0) .. "\n")
-  W(help:sub(1, W0) .. "\n")
+  W(cut(title, W0) .. "\n")
+  W(cut(help, W0) .. "\n")
   local rows = math.max(2, H0 - 3)
   local maxTop = math.max(1, #lines - rows + 1)
   local top = math.max(1, math.min(maxTop, #lines - rows + 1 - (scroll or 0)))
   for i = top, math.min(#lines, top + rows - 1) do
-    W((lines[i] or ""):sub(1, W0) .. "\n")
+    W(cut(lines[i] or "", W0) .. "\n")
   end
   for _ = math.min(#lines, top + rows - 1) + 1, top + rows - 1 do W("\n") end
-  W((msg ~= "" and msg or ""):sub(1, W0) .. "\n")
+  W(cut(msg ~= "" and msg or "", W0) .. "\n")
 end
 
 local function updateScroll(k, c, ch, scroll, lines, rows)
@@ -837,7 +852,7 @@ local function inboxScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W((TR("Private chats  ", "私聊  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(cut(TR("Private chats  ", "私聊  ") .. acctLine(), W0) .. "\n")
     W(TR("enter open  n new chat  r refresh  q back\n", "回车打开  n 新会话  r 刷新  q 返回\n"))
     if #chats == 0 then W(TR("(no chats)  n: message a UID\n", "(暂无会话)  n: 给某个 UID 发消息\n")) end
     local first = math.floor((sel - 1) / listRows) * listRows + 1
@@ -845,10 +860,10 @@ local function inboxScreen()
       local c = chats[i]
       local pre = i == sel and "> " or "  "
       local un = (tonumber(c.unread) or 0) > 0 and ("  [" .. tostring(c.unread) .. TR(" new]", " 条新消息]")) or ""
-      W(string.format("%s%s (%s)%s", pre, tostring(c.username), tostring(c.uid), un):sub(1, W0) .. "\n")
-      W(("  " .. oneLine(c.last_message or "")):sub(1, W0) .. "\n")
+      W(cut(string.format("%s%s (%s)%s", pre, tostring(c.username), tostring(c.uid), un), W0) .. "\n")
+      W(cut("  " .. oneLine(c.last_message or ""), W0) .. "\n")
     end
-    W((msg ~= "" and msg or (TR("chats: ", "会话: ") .. #chats)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or (TR("chats: ", "会话: ") .. #chats), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -891,18 +906,18 @@ local function groupsScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W((TR("Groups  ", "群组  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(cut(TR("Groups  ", "群组  ") .. acctLine(), W0) .. "\n")
     W(TR("enter open  n create group  r refresh  q back\n", "回车打开  n 创建群组  r 刷新  q 返回\n"))
     if #groups == 0 then W(TR("(no groups)  n: create group\n", "(暂无群组)  n: 创建群组\n")) end
     local first = math.floor((sel - 1) / listRows) * listRows + 1
     for i = first, math.min(#groups, first + listRows - 1) do
       local gr = groups[i]
       local pre = i == sel and "> " or "  "
-      W(TR("%s#%d %s  members:%d", "%s#%d %s  成员:%d", pre, tonumber(gr.id) or 0,
-        tostring(gr.name), tonumber(gr.member_count) or 0):sub(1, W0) .. "\n")
-      W(("  " .. oneLine(gr.last_message or TR("(no messages)", "(暂无消息)"))):sub(1, W0) .. "\n")
+      W(cut(TR("%s#%d %s  members:%d", "%s#%d %s  成员:%d", pre, tonumber(gr.id) or 0,
+        tostring(gr.name), tonumber(gr.member_count) or 0), W0) .. "\n")
+      W(cut("  " .. oneLine(gr.last_message or TR("(no messages)", "(暂无消息)")), W0) .. "\n")
     end
-    W((msg ~= "" and msg or (TR("groups: ", "群组: ") .. #groups)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or (TR("groups: ", "群组: ") .. #groups), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -936,11 +951,11 @@ local function chatMenu()
   local sel, msg = 1, ""
   while true do
     clr()
-    W((TR("Chat  ", "聊天  ") .. acctLine()):sub(1, W0) .. "\n\n")
+    W(cut(TR("Chat  ", "聊天  ") .. acctLine(), W0) .. "\n\n")
     W((sel == 1 and "> " or "  ") .. TR("1. Private chats (inbox)\n", "1. 私聊 (收件箱)\n"))
     W((sel == 2 and "> " or "  ") .. TR("2. Groups\n\n", "2. 群组\n\n"))
     W(TR("arrows select  enter open  q back\n", "方向键选择  回车打开  q 返回\n"))
-    if msg ~= "" then W((msg .. "\n"):sub(1, W0)) end
+    if msg ~= "" then W(cut(msg .. "\n", W0)) end
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -965,15 +980,15 @@ local function pickUserScreen(query, title)
   if #users == 0 then pause(TR("no users found", "未找到用户")) return nil end
   while true do
     clr()
-    W((title or TR("Select user", "选择用户")):sub(1, W0) .. "\n")
+    W(cut(title or TR("Select user", "选择用户"), W0) .. "\n")
     W(TR("arrows select  enter choose  q cancel\n", "方向键选择  回车确认  q 取消\n"))
     local rows = math.max(1, H0 - 3)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#users, first + rows - 1) do
       local u = users[i]
-      W(((i == sel and "> " or "  ") .. tostring(u.username) .. " (" .. tostring(u.uid) .. ")"):sub(1, W0) .. "\n")
+      W(cut((i == sel and "> " or "  ") .. tostring(u.username) .. " (" .. tostring(u.uid) .. ")", W0) .. "\n")
     end
-    W((msg ~= "" and msg or (TR("results: ", "结果: ") .. #users)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or (TR("results: ", "结果: ") .. #users), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1007,7 +1022,7 @@ local function friendsScreen()
   load()
   while true do
     clr()
-    W((TR("Friends  ", "好友  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(cut(TR("Friends  ", "好友  ") .. acctLine(), W0) .. "\n")
     W(TR("n add  a accept  x reject/remove/cancel  r refresh  q back\n", "n 添加  a 接受  x 拒绝/删除/取消  r 刷新  q 返回\n"))
     if #items == 0 then W(TR("(no friends or requests)  n: add friend\n", "(暂无好友或请求)  n: 添加好友\n")) end
     local rows = math.max(1, H0 - 3)
@@ -1015,9 +1030,9 @@ local function friendsScreen()
     for i = first, math.min(#items, first + rows - 1) do
       local it = items[i]
       local tag = it.kind == "in" and TR("[REQ]", "[请求]") or (it.kind == "out" and TR("[SENT]", "[已发]") or TR("[FR]", "[好友]"))
-      W(((i == sel and "> " or "  ") .. tag .. " " .. tostring(it.username) .. " (" .. tostring(it.uid) .. ")"):sub(1, W0) .. "\n")
+      W(cut((i == sel and "> " or "  ") .. tag .. " " .. tostring(it.username) .. " (" .. tostring(it.uid) .. ")", W0) .. "\n")
     end
-    W((msg ~= "" and msg or (TR("entries: ", "条目: ") .. #items)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or (TR("entries: ", "条目: ") .. #items), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1077,16 +1092,16 @@ local function blocksScreen()
   load()
   while true do
     clr()
-    W((TR("Blacklist  ", "黑名单  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(cut(TR("Blacklist  ", "黑名单  ") .. acctLine(), W0) .. "\n")
     W(TR("n block user  x unblock selected  r refresh  q back\n", "n 屏蔽用户  x 取消屏蔽选中项  r 刷新  q 返回\n"))
     if #blocks == 0 then W(TR("(blacklist empty)\n", "(黑名单为空)\n")) end
     local rows = math.max(1, H0 - 3)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#blocks, first + rows - 1) do
       local b = blocks[i]
-      W(((i == sel and "> " or "  ") .. tostring(b.username) .. " (" .. tostring(b.uid) .. ")"):sub(1, W0) .. "\n")
+      W(cut((i == sel and "> " or "  ") .. tostring(b.username) .. " (" .. tostring(b.uid) .. ")", W0) .. "\n")
     end
-    W((msg ~= "" and msg or (TR("blocked: ", "已屏蔽: ") .. #blocks)):sub(1, W0) .. "\n")
+    W(cut(msg ~= "" and msg or (TR("blocked: ", "已屏蔽: ") .. #blocks), W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1143,7 +1158,7 @@ local function accountScreen()
       end
       W(TR("\nn rename   o logout   r refresh   q back\n", "\nn 改名   o 退出登录   r 刷新   q 返回\n"))
     end
-    if msg ~= "" then W("\n" .. msg:sub(1, W0) .. "\n") end
+    if msg ~= "" then W("\n" .. cut(msg, W0) .. "\n") end
     W(TR("\nAccount names are unique; UID can be used as a login fallback.\n", "\n账户名唯一；可用 UID 作为登录备用方式。\n"))
     local c, k = pk()
     if c or k then
@@ -1212,14 +1227,14 @@ local function mainMenu()
     local items = menuItems()
     sel = clampSel(sel, #items)
     clr()
-    W((TR("MiniOS Social  |  ", "MiniOS 社交  |  ") .. acctLine()):sub(1, W0) .. "\n\n")
+    W(cut(TR("MiniOS Social  |  ", "MiniOS 社交  |  ") .. acctLine(), W0) .. "\n\n")
     for i, it in ipairs(items) do
-      W(((i == sel and "> " or "  ") .. i .. ". " .. it.label):sub(1, W0) .. "\n")
+      W(cut((i == sel and "> " or "  ") .. i .. ". " .. it.label, W0) .. "\n")
     end
     W("\n")
     if not isLogin() then W(TR("Guest mode: public posts only. Register in Account to post/chat.\n", "访客模式: 仅可浏览公开帖子。请在账户中注册后发帖/聊天。\n")) end
     W(TR("arrows select  enter open  q quit\n", "方向键选择  回车打开  q 退出\n"))
-    if msg ~= "" then W((" " .. msg):sub(1, W0) .. "\n") end
+    if msg ~= "" then W(cut(" " .. msg, W0) .. "\n") end
     local c, k = pk()
     if c or k then
       local ch = chof(c)

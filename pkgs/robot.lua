@@ -1,4 +1,4 @@
--- robot 1.6 - robot center: install EFI, control local/remote robots and drones,
+-- robot 1.7 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
 -- (adds: robot; deps: ui)
 -- Main menu:
@@ -12,6 +12,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local REMOTE_PORT = 7788
@@ -459,7 +464,7 @@ end
 local function addLogLine(log, s, width)
   s = tostring(s or "")
   for line in (s .. "\n"):gmatch("(.-)\n") do
-    log[#log + 1] = line:sub(1, width or W0)
+    log[#log + 1] = cut(line, width or W0)
     if #log > 400 then table.remove(log, 1) end
   end
 end
@@ -695,12 +700,12 @@ local function commandConsole(io)
     local posTxt = type(x) == "number" and string.format("%d,%d,%d %s", x, y, z, facingName(f)) or TR("n/a", "无")
     local enTxt = type(e) == "number" and string.format("%d/%d", math.floor(e), math.floor(em or 0)) or TR("n/a", "无")
     clr()
-    W((TR("Command Console - ", "命令控制台 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
-    W((TR("Pos ", "位置 ") .. posTxt .. TR("  Energy ", "  能量 ") .. enTxt):sub(1, W0) .. "\n")
+    W(cut(TR("Command Console - ", "命令控制台 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr, W0) .. "\n")
+    W(cut(TR("Pos ", "位置 ") .. posTxt .. TR("  Energy ", "  能量 ") .. enTxt, W0) .. "\n")
     W(TR("goto x y z | wp | run <file> | help | q back\n", "goto x y z | wp | run <文件> | help | q 返回\n"))
     local rows = math.max(3, H0 - 4)
     local start = math.max(1, #log - rows + 1)
-    for i = start, #log do W((log[i] or ""):sub(1, W0) .. "\n") end
+    for i = start, #log do W(cut(log[i] or "", W0) .. "\n") end
     W("> ")
     local line = I()
     if line == nil then break end
@@ -722,9 +727,9 @@ local function waypointScreen(io, range)
   while true do
     clr()
     local x, y, z, f = io.getPos()
-    W((TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
+    W(cut(TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr, W0) .. "\n")
     local posTxt = type(x) == "number" and string.format(TR("Pos %d, %d, %d  facing %s  range %d", "位置 %d, %d, %d  朝向 %s  范围 %d"), x, y, z, facingName(f), range) or (TR("Pos n/a  range ", "位置 无  范围 ") .. range)
-    W(posTxt:sub(1, W0) .. "\n")
+    W(cut(posTxt, W0) .. "\n")
     W(TR("arrows select   enter go to waypoint   r refresh   q back\n", "方向键选择   回车前往路径点   r 刷新   q 返回\n"))
     if #wps == 0 then W(TR("(no waypoints found within ", "(在 ") .. range .. TR(" blocks)\n", " 格内未找到路径点)\n")) end
     local rows = math.max(1, H0 - 5)
@@ -733,9 +738,9 @@ local function waypointScreen(io, range)
       local wp = wps[i]
       local pre = i == sel and "> " or "  "
       local target = type(x) == "number" and string.format("-> %d,%d,%d", x + wp.dx, y + wp.dy, z + wp.dz) or string.format("d=%d,%d,%d", wp.dx, wp.dy, wp.dz)
-      W((pre .. i .. ". " .. wp.label .. "  " .. target):sub(1, W0) .. "\n")
+      W(cut(pre .. i .. ". " .. wp.label .. "  " .. target, W0) .. "\n")
     end
-    W((" " .. (msg ~= "" and msg or "")):sub(1, W0) .. "\n")
+    W(cut(" " .. (msg ~= "" and msg or ""), W0) .. "\n")
     local c, k = pk()
     msg = ""
     if c or k then
@@ -798,12 +803,12 @@ local function drawLocalRobot(p, addr, msg)
   end
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Tool", "工具"), dur))
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
-  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
   add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
   add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
   add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
   add(TR("r refresh   q back", "r 刷新   q 返回"))
-  for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
+  for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
 end
 
 local function controlLocalRobot(addr, p)
@@ -862,12 +867,12 @@ local function drawLocalDrone(p, addr, msg)
   add(string.format(TR("%-9s%s m", "%-12s%s 米"), TR("Offset", "偏移"), fnum(call(p, "getOffset"))))
   add(string.format(TR("%-9s%s m/s2", "%-12s%s 米/秒2"), TR("Accel", "加速度"), fnum(call(p, "getAcceleration"))))
   add(string.format(TR("%-9s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
-  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
   add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速"))
   add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
   add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
   add(TR("r refresh   q back", "r 刷新   q 返回"))
-  for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
+  for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
 end
 
 local function controlLocalDrone(addr, p)
@@ -1238,7 +1243,7 @@ local function controlRemote(m, d)
     else
       add(string.format("%-10s%s", TR("Position", "位置"), TR("n/a", "无")))
     end
-    if msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+    if msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
     if info.kind == "robot" then
       add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
     else
@@ -1247,7 +1252,7 @@ local function controlRemote(m, d)
     add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
     add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
     add(TR("r refresh   q back", "r 刷新   q 返回"))
-    for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
+    for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
   end
   local io = makeRemoteIO(m, d.target, info)
   local dirty = true
@@ -1341,7 +1346,7 @@ local function controlDevices()
         for i, d in ipairs(list) do
           local prefix = i == sel and "> " or "  "
           local src = d.local_ and TR("local", "本地") or TR("remote", "远程")
-          W((prefix .. i .. ". " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")"):sub(1, W0) .. "\n")
+          W(cut(prefix .. i .. ". " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")", W0) .. "\n")
         end
         W(TR("\narrows select   enter control   r rescan   q back\n", "\n方向键选择   回车控制   r 重新扫描   q 返回\n"))
       end
@@ -1382,7 +1387,7 @@ local function drawMenu(sel)
   W(TR("MiniOS Robot Center\n", "MiniOS 机器人中心\n"))
   local x, y, z, f = readNavPos()
   local posTxt = type(x) == "number" and string.format(TR("Position: %d, %d, %d  %s", "位置: %d, %d, %d  %s"), x, y, z, facingName(f)) or TR("Position: n/a", "位置: 无")
-  W(posTxt:sub(1, W0) .. "\n\n")
+  W(cut(posTxt, W0) .. "\n\n")
   W((sel == 1 and "> " or "  ") .. TR("1. Install EFI (robot/drone firmware)\n", "1. 安装 EFI (机器人/无人机固件)\n"))
   W((sel == 2 and "> " or "  ") .. TR("2. Control devices\n\n", "2. 控制设备\n\n"))
   W(TR("arrows select   enter confirm   q quit\n", "方向键选择   回车确认   q 退出\n"))

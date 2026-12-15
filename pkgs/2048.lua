@@ -1,4 +1,4 @@
--- 2048 1.1 - slide and merge number tiles (adds: 2048; deps: ui)
+-- 2048 1.2 - slide and merge number tiles (adds: 2048; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -7,6 +7,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -147,7 +152,7 @@ end
 local function draw()
   g.setBackground(0) g.setForeground(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
-  g.set(ox, 1, (TR("2048   score ", "2048   得分 ") .. score .. TR("   best ", "   最高 ") .. best):sub(1, W0))
+  g.set(ox, 1, cut(TR("2048   score ", "2048   得分 ") .. score .. TR("   best ", "   最高 ") .. best, W0))
   local sep = "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+"
   for y = 1, 4 do
     local ry = oy + (y - 1) * 2
@@ -176,7 +181,7 @@ local function draw()
   end
   g.setBackground(0) g.setForeground(0xFFFFFF)
   local my = oy + 9
-  if msg ~= "" then g.set(ox, my, msg:sub(1, W0)) end
+  if msg ~= "" then g.set(ox, my, cut(msg, W0)) end
   g.set(ox, my + 1, TR("arrows/WASD move  r restart  q quit", "方向键/WASD 移动  r 重新开始  q 退出"))
 end
 

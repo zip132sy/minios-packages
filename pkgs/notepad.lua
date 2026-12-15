@@ -1,4 +1,4 @@
--- notepad 1.1 - full-screen notepad with open/save (adds: notepad; deps: ui)
+-- notepad 1.2 - full-screen notepad with open/save (adds: notepad; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local u = unicode or {
@@ -12,6 +12,17 @@ local function TR(en, zh, ...)
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
 end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
+end
+
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
+end
+
 local rows = math.max(1, H0 - 2)
 local T = { "" }
 local cy, cx, top, hoff = 1, 1, 1, 0
@@ -62,7 +73,7 @@ end
 
 local function bar(s)
   g.setBackground(WHITE) g.setForeground(BLACK)
-  g.set(1, H0, (s .. string.rep(" ", W0)):sub(1, W0))
+  g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
 end
 
@@ -78,12 +89,12 @@ local function redraw()
   local name = fn == "" and TR("[No Name]", "[未命名]") or fn
   local left = " " .. name .. (dirty and TR(" [Modified]", " [已修改]") or "")
   local right = cy .. "," .. cx .. " "
-  local pad = W0 - #left - #right
+  local pad = W0 - strw(left) - strw(right)
   if pad < 0 then pad = 0 end
   g.setBackground(WHITE) g.setForeground(BLACK)
-  g.set(1, H0 - 1, (left .. string.rep(" ", pad) .. right):sub(1, W0))
+  g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, (msg ~= "" and msg or TR(" Esc: menu   arrows/enter/backspace edit", " Esc: 菜单   方向键/回车/退格 编辑")):sub(1, W0))
+  g.set(1, H0, cut(msg ~= "" and msg or TR(" Esc: menu   arrows/enter/backspace edit", " Esc: 菜单   方向键/回车/退格 编辑"), W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff

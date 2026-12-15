@@ -17,33 +17,33 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `hello` | 1.1 | - | print a greeting (`hello [name]`) |
 | `fortune` | 1.1 | - | print a random saying |
 | `clock` | 1.1 | - | live clock until a key is pressed |
-| `calendar` | 1.1 | `ui` | month calendar, `calendar [month year]`; arrows change month/year, `t` today |
+| `calendar` | 1.2 | `ui` | month calendar, `calendar [month year]`; arrows change month/year, `t` today |
 | `calculator` | 1.1 | - | calculator: run `calculator <expr>` or interactive; supports `ans`, `pi`, `e`, `sqrt`, `sin`, `cos`, `log`, ... |
-| `diskfree` | 1.0 | - | view disk capacity, used and remaining space for every filesystem; aliases `df`, `dfree`; supports English/Chinese |
+| `diskfree` | 1.1 | - | view disk capacity, used and remaining space for every filesystem; aliases `df`, `dfree`; supports English/Chinese |
 | `weather` | 1.1 | - | current weather from wttr.in: `weather [city]` (approx. location when omitted) |
 | `timer` | 1.1 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit |
-| `fm` | 1.1 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload |
+| `fm` | 1.2 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
-| `notepad` | 1.1 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
-| `paint` | 1.1 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load |
-| `stopwatch` | 1.1 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit) |
+| `notepad` | 1.2 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
+| `paint` | 1.2 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load |
+| `stopwatch` | 1.2 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit) |
 | `guess` | 1.1 | - | guess a number from 1 to 100 |
-| `sysmon` | 1.2 | `ui` | system dashboard: memory, disks, energy and component list |
-| `reactor` | 1.2 | `ui` | reactor monitor/control (Big Reactors `br_reactor`, etc.): `t` toggle active, `r` refresh |
-| `turbine` | 1.2 | `ui` | turbine monitor/control (Big Reactors `br_turbine`, etc.): `t` toggle active, `r` refresh |
-| `robot` | 1.6 | `ui` | robot center: menu with `1. Install EFI` (flash 4054-byte MR1 firmware for drone/robot EEPROM, sets label `RobotEFI`) and `2. Control devices` (scan local + remote robots/drones); realtime energy and coordinates on main/control screens; `c` command console (`fwd/back/up/down`, turn, `goto x y z`, `pos`, `energy`, `wp list`, `wp goto`, `run <script.lua>` and more); Lua script runner with robot API (`forward`, `goTo`, `pos`, `energy`, `waypoints`...); `n` waypoint browser and go to waypoint; navigation upgrade required for coordinates/waypoints |
-| `drone` | 1.3 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot; energy via `computer.energy()`/`maxEnergy()` |
-| `3d` | 1.1 | `ui` | rotating 3D model viewer (`3d` or `cube`): models cube, cone, pyramid, sphere, cylinder, torus with `1`-`6`/`m`; `+`/`-` size; arrows rotate; space pause; `r` reset |
-| `life` | 1.1 | `ui` | Conway's Game of Life: space pause, `n` step, `r` random, `c` clear, `q` quit |
+| `sysmon` | 1.3 | `ui` | system dashboard: memory, disks, energy and component list |
+| `reactor` | 1.3 | `ui` | reactor monitor/control (Big Reactors `br_reactor`, etc.): `t` toggle active, `r` refresh |
+| `turbine` | 1.3 | `ui` | turbine monitor/control (Big Reactors `br_turbine`, etc.): `t` toggle active, `r` refresh |
+| `robot` | 1.7 | `ui` | robot center: menu with `1. Install EFI` (flash 4054-byte MR1 firmware for drone/robot EEPROM, sets label `RobotEFI`) and `2. Control devices` (scan local + remote robots/drones); realtime energy and coordinates on main/control screens; `c` command console (`fwd/back/up/down`, turn, `goto x y z`, `pos`, `energy`, `wp list`, `wp goto`, `run <script.lua>` and more); Lua script runner with robot API (`forward`, `goTo`, `pos`, `energy`, `waypoints`...); `n` waypoint browser and go to waypoint; navigation upgrade required for coordinates/waypoints |
+| `drone` | 1.4 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot; energy via `computer.energy()`/`maxEnergy()` |
+| `3d` | 1.2 | `ui` | rotating 3D model viewer (`3d` or `cube`): models cube, cone, pyramid, sphere, cylinder, torus with `1`-`6`/`m`; `+`/`-` size; arrows rotate; space pause; `r` reset |
+| `life` | 1.2 | `ui` | Conway's Game of Life: space pause, `n` step, `r` random, `c` clear, `q` quit |
 | `snake` | 1.2 | `ui` | snake game (arrow keys, `q` quits) |
-| `2048` | 1.1 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
-| `tetris` | 1.1 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
-| `mines` | 1.1 | `ui` | minesweeper, `mines [easy|medium|hard]` (arrows, enter open, `f` flag) |
+| `2048` | 1.2 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit) |
+| `tetris` | 1.2 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
+| `mines` | 1.2 | `ui` | minesweeper, `mines [easy|medium|hard]` (arrows, enter open, `f` flag) |
 | `ttt` | 1.1 | `ui` | tic-tac-toe against the computer (1-9 move, `r` restart, `q` quit) |
-| `chat` | 1.5 | `ui` | MiniOS social app backed by Cloudflare Worker (`https://m.zip132sy.asia/chat/` web UI, API base `https://m.zip132sy.asia/chat`): register/login with unique account name + password, UID as fallback login, User/Admin/Owner role nameplates (default User), admin console, Markdown posts/comments/messages, public/friends/selected-friends posts, comments/likes, friends and blacklist (shown only when logged in), friend quick-message button, blacklist public-feed setting, IP registration limit (default 2), admin server status, groups, private messages; guests can browse public posts but cannot interact; `chat` interactive or `chat help` for CLI commands |
-| `inv` | 1.1 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1 |
-| `mcu` | 1.1 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop |
-| `tank` | 1.1 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name |
+| `chat` | 1.6 | `ui` | MiniOS social app backed by Cloudflare Worker (`https://m.zip132sy.asia/chat/` web UI, API base `https://m.zip132sy.asia/chat`): register/login with unique account name + password, UID as fallback login, User/Admin/Owner role nameplates (default User), admin console, Markdown posts/comments/messages, public/friends/selected-friends posts, comments/likes, friends and blacklist (shown only when logged in), friend quick-message button, blacklist public-feed setting, IP registration limit (default 2), admin server status, groups, private messages; guests can browse public posts but cannot interact; `chat` interactive or `chat help` for CLI commands |
+| `inv` | 1.2 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1 |
+| `mcu` | 1.2 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop |
+| `tank` | 1.2 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name |
 
 ## Language switching
 

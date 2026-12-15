@@ -1,10 +1,15 @@
--- diskfree 1.0 - view disk capacity and remaining space (adds: diskfree, dfree, df)
+-- diskfree 1.1 - view disk capacity and remaining space (adds: diskfree, dfree, df)
 local HOME = fs
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function trim(s)
@@ -140,10 +145,10 @@ local function show()
 
   W(TR("Disks (used/total, free, use%):\n", "磁盘 (已用/总计, 剩余, 使用率):\n"))
   for _, r in ipairs(rows) do
-    local name = r.letter and (r.letter .. ":") or tostring(r.addr or "?"):sub(1, 8)
+    local name = r.letter and (r.letter .. ":") or cut(tostring(r.addr or "?"), 8)
     local pct = math.floor(r.used * 100 / r.total + 0.5)
     W(string.format("%s%-4s %-16s %6s/%-6s %s %6s %3d%%\n",
-      r.current and "* " or "  ", name, r.label:sub(1, 16),
+      r.current and "* " or "  ", name, cut(r.label, 16),
       fmt(r.used), fmt(r.total), TR("free", "剩余"), fmt(r.free), pct))
   end
 end

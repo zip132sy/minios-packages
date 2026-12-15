@@ -1,4 +1,4 @@
--- tank 1.1 - tank_controller fluid tank monitor (adds: tank; deps: ui)
+-- tank 1.2 - tank_controller fluid tank monitor (adds: tank; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -8,6 +8,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local SIDES = { [0] = "down", [1] = "up", [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
@@ -55,23 +60,23 @@ D.tank = function()
     if cap then level, lerr = call("getTankLevel", side) end
     level = tonumber(level)
     clr()
-    W(TR("Fluid tank side %d (%s)", "储罐 侧面 %d (%s)", side, SIDES[side]):sub(1, W0) .. "\n")
+    W(cut(TR("Fluid tank side %d (%s)", "储罐 侧面 %d (%s)", side, SIDES[side]), W0) .. "\n")
     if not cap then
-      W(("  " .. tostring(err or TR("no tank", "无储罐"))):sub(1, W0) .. "\n")
+      W(cut("  " .. tostring(err or TR("no tank", "无储罐")), W0) .. "\n")
     else
       local fl = call("getFluidInTank", side)
       local fname = type(fl) == "table" and (fl.label or fl.name) or nil
       if level then
         local pct = cap > 0 and math.floor(level * 100 / cap) or 0
-        W(string.format("  %s / %s  (%d%%)\n", tostring(level), tostring(cap), pct):sub(1, W0))
+        W(cut(string.format("  %s / %s  (%d%%)\n", tostring(level), tostring(cap), pct), W0))
         W("  [" .. bar(level, cap, math.max(8, math.min(40, W0 - 4))) .. "]\n")
       else
-        W((TR("  level n/a ", "  液位 n/a ") .. tostring(lerr or "")):sub(1, W0) .. "\n")
+        W(cut(TR("  level n/a ", "  液位 n/a ") .. tostring(lerr or ""), W0) .. "\n")
       end
-      W((TR("  fluid: ", "  流体: ") .. tostring(fname or TR("(empty)", "(空)"))):sub(1, W0) .. "\n")
+      W(cut(TR("  fluid: ", "  流体: ") .. tostring(fname or TR("(empty)", "(空)")), W0) .. "\n")
     end
     W(TR("\n<\"> side  r refresh  q quit\n", "\n<\"> 侧面  r 刷新  q 退出\n"))
-    if msg ~= "" then W((" " .. msg):sub(1, W0) .. "\n") end
+    if msg ~= "" then W(cut(" " .. msg, W0) .. "\n") end
     msg = ""
     local c, k = pk(1)
     if c or k then

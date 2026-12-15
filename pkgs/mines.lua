@@ -1,4 +1,4 @@
--- mines 1.1 - minesweeper game (adds: mines; deps: ui)
+-- mines 1.2 - minesweeper game (adds: mines; deps: ui)
 -- Usage: mines [easy|medium|hard]   (default easy)
 local g = fd("gpu")
 if not g then return end
@@ -8,6 +8,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -153,7 +158,7 @@ local function draw()
   bg(0) fg(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
   if header then
-    g.set(1, 1, (TR("Mines ", "扫雷 ") .. nm .. TR("   flags ", "   旗子 ") .. flagCount() .. "/" .. nm):sub(1, W0))
+    g.set(1, 1, cut(TR("Mines ", "扫雷 ") .. nm .. TR("   flags ", "   旗子 ") .. flagCount() .. "/" .. nm, W0))
   end
   for y = 1, ny do
     for x = 1, nx do
@@ -193,7 +198,7 @@ local function draw()
   end
   local hy = oy + ny
   if hy > H0 then hy = H0 end
-  g.set(1, hy, help:sub(1, W0))
+  g.set(1, hy, cut(help, W0))
 end
 
 D.mines = function(a)

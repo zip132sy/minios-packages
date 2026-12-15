@@ -1,4 +1,4 @@
--- 3d 1.1 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
+-- 3d 1.2 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
 -- Models: cube, cone, pyramid, sphere, cylinder, torus
 -- Keys: 1-6/m model, +/- size, arrows rotate, space pause, r reset, q quit
 local g = fd("gpu")
@@ -10,6 +10,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -235,14 +240,14 @@ local function draw(modelName, points, size, yaw, pitch, auto, msg)
   if g.setForeground then g.setForeground(0xFFFFFF) end
   local title = TR("3D model: ", "3D 模型: ") .. modelName .. TR("  size ", "  尺寸 ") .. tostring(size) ..
     "  " .. (auto and TR("rotating", "旋转中") or TR("paused", "已暂停"))
-  g.set(1, 1, title:sub(1, cols))
+  g.set(1, 1, cut(title, cols))
   for y = 1, rows do
     g.set(1, y + 1, table.concat(grid[y]))
   end
   local help = TR("1-6/m model  +/- size  arrows rotate  space pause  r reset  q quit",
     "1-6/m 模型  +/- 尺寸  方向键 旋转  空格 暂停  r 重置  q 退出")
-  g.set(1, H0 - 1, help:sub(1, cols))
-  g.set(1, H0, tostring(msg or ""):sub(1, cols))
+  g.set(1, H0 - 1, cut(help, cols))
+  g.set(1, H0, cut(tostring(msg or ""), cols))
 end
 
 local function run3d()

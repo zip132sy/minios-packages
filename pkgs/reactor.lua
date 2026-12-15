@@ -1,4 +1,4 @@
--- reactor 1.2 - reactor monitor and control (adds: reactor; deps: ui)
+-- reactor 1.3 - reactor monitor and control (adds: reactor; deps: ui)
 -- Usage: reactor [component-address]
 -- Works with Big Reactors / Extreme Reactors (br_reactor) and other OC reactor
 -- components exposing the same getter methods.
@@ -10,6 +10,11 @@ local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
   return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
 end
 
 local function clr()
@@ -145,7 +150,7 @@ local function draw(p, addr, typ, msg)
   if msg and msg ~= "" then add(msg) end
   add(TR("t toggle active   r refresh   q quit", "t 切换开关   r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
-    W(out[i]:sub(1, W0) .. "\n")
+    W(cut(out[i], W0) .. "\n")
   end
 end
 
