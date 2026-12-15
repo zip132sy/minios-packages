@@ -1,6 +1,6 @@
--- robot 2.1 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.2 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, command console,
--- goto, Lua scripts and waypoints, DBG diagnostic line (deps: ui)
+-- goto, Lua scripts and waypoints, DBG tx/rx diagnostic line (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -1397,6 +1397,7 @@ end
 local function controlRemote(m, d)
   local info = { kind = d.kind, label = d.label, addr = d.addr, fw = d.fw, online = false, lastCheck = nowSec(), lastSeen = nil }
   local msg = ""
+  local dbgTx, dbgRx, dbgLast = nil, 0, ""
   local function draw()
     clr()
     local out = {}
@@ -1434,11 +1435,9 @@ local function controlRemote(m, d)
     else
       add(TR("Firmware unknown (old EFI)", "固件未知（旧版固件）"))
     end
-    if info._raw then
-      add("DBG " .. info._raw)
-    else
-      add(TR("DBG no S reply received", "DBG 未收到 S 回复"))
-    end
+    add("DBG tx=" .. tostring(dbgTx) .. " rx=" .. dbgRx .. " tgt=" .. cut(tostring(d.target or "?"), 10)
+      .. (dbgLast ~= "" and (" " .. cut(dbgLast, 26)) or ""))
+    add("DBG " .. (info._raw or "no S reply"))
     if info.lastSeen and (type(info.e) ~= "number" or info.e < 0)
       and (type(info.light) ~= "number" or info.light < 0) and type(info.x) ~= "number" then
       add(TR("Device reported no state: reinstall EFI on it", "设备未上报状态：请在设备上重新安装 EFI"))
@@ -1454,6 +1453,10 @@ local function controlRemote(m, d)
     for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
   end
   local io = makeRemoteIO(m, d.target, info)
+  -- The device replies to our modem address on REMOTE_PORT, so the port has to
+  -- be open here as well (discovery opens it, but a control session must not
+  -- depend on that having succeeded).
+  if m and m.open then pcall(m.open, REMOTE_PORT) end
   local dirty = true
   local lastPoll = 0
   local lastDraw = math.floor(nowSec())
@@ -1470,7 +1473,7 @@ local function controlRemote(m, d)
       dirty = false
     end
     if now - lastPoll >= 1 then
-      sendCmd(m, d.target, "S")
+      dbgTx = sendCmd(m, d.target, "S")
       info.lastCheck = now
       lastPoll = now
     end
@@ -1517,6 +1520,9 @@ local function controlRemote(m, d)
       elseif ch == "r" then sendCmd(m, d.target, "S") msg = TR("status sent", "已发送状态请求") lastPoll = now end
     elseif ev == "modem_message" then
       local from, port, tag, cmd = a[3], a[4], a[6], a[7]
+      dbgRx = dbgRx + 1
+      dbgLast = tostring(from) .. "/" .. tostring(port) .. "/" .. tostring(tag) .. "/" .. tostring(cmd)
+      dirty = true
       if from == d.target and port == REMOTE_PORT and tag == "MR1" then
         if cmd == "S" then
           applyRemoteStatus(info, a)
