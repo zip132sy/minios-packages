@@ -1,5 +1,12 @@
--- ui 1.0 - small screen helpers for MiniOS apps (global UI)
+-- ui 1.1 - small screen helpers for MiniOS apps (global UI)
 UI = {}
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
+UI.tr = TR
 
 function UI.width()
   local ok, g = pcall(fd, "gpu")
@@ -24,7 +31,7 @@ function UI.clear()
 end
 
 function UI.pause(msg)
-  W(msg or "press a key")
+  W(msg or TR("press a key", "按任意键"))
   while true do
     local ev = computer.pullSignal()
     if ev == "key_down" then break end

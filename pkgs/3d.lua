@@ -1,10 +1,16 @@
--- 3d 1.0 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
+-- 3d 1.1 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
 -- Models: cube, cone, pyramid, sphere, cylinder, torus
 -- Keys: 1-6/m model, +/- size, arrows rotate, space pause, r reset, q quit
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local PI = math.pi
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -227,13 +233,14 @@ local function draw(modelName, points, size, yaw, pitch, auto, msg)
   end
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
-  local title = "3D model: " .. modelName .. "  size " .. tostring(size) ..
-    "  " .. (auto and "rotating" or "paused")
+  local title = TR("3D model: ", "3D 模型: ") .. modelName .. TR("  size ", "  尺寸 ") .. tostring(size) ..
+    "  " .. (auto and TR("rotating", "旋转中") or TR("paused", "已暂停"))
   g.set(1, 1, title:sub(1, cols))
   for y = 1, rows do
     g.set(1, y + 1, table.concat(grid[y]))
   end
-  local help = "1-6/m model  +/- size  arrows rotate  space pause  r reset  q quit"
+  local help = TR("1-6/m model  +/- size  arrows rotate  space pause  r reset  q quit",
+    "1-6/m 模型  +/- 尺寸  方向键 旋转  空格 暂停  r 重置  q 退出")
   g.set(1, H0 - 1, help:sub(1, cols))
   g.set(1, H0, tostring(msg or ""):sub(1, cols))
 end
@@ -267,38 +274,38 @@ local function run3d()
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
       elseif k == 203 or c == 203 or ch == "a" then
         yaw = yaw + 0.15
-        msg = "yaw"
+        msg = TR("yaw", "偏航")
       elseif k == 205 or c == 205 or ch == "d" then
         yaw = yaw - 0.15
-        msg = "yaw"
+        msg = TR("yaw", "偏航")
       elseif k == 200 or c == 200 or ch == "w" then
         pitch = pitch - 0.1
         if pitch < -1.4 then pitch = -1.4 end
-        msg = "pitch"
+        msg = TR("pitch", "俯仰")
       elseif k == 208 or c == 208 or ch == "s" then
         pitch = pitch + 0.1
         if pitch > 1.4 then pitch = 1.4 end
-        msg = "pitch"
+        msg = TR("pitch", "俯仰")
       elseif ch == " " or c == 32 or k == 57 then
         auto = not auto
-        msg = auto and "resumed" or "paused"
+        msg = auto and TR("resumed", "已继续") or TR("paused", "已暂停")
       elseif ch == "+" or ch == "=" then
         if size < 6 then size = size + 1 end
-        msg = "size " .. size
+        msg = TR("size ", "尺寸 ") .. size
       elseif ch == "-" then
         if size > 1 then size = size - 1 end
-        msg = "size " .. size
+        msg = TR("size ", "尺寸 ") .. size
       elseif ch == "r" then
         yaw, pitch, size, auto = 0.6, 0.35, 4, true
-        msg = "reset"
+        msg = TR("reset", "已重置")
       elseif ch == "m" or ch == "n" or k == 15 then
         mi = mi % #MODELS + 1
         points = MODELS[mi].gen()
-        msg = "model " .. MODELS[mi].name
+        msg = TR("model ", "模型 ") .. MODELS[mi].name
       elseif ch >= "1" and ch <= "6" then
         mi = tonumber(ch)
         points = MODELS[mi].gen()
-        msg = "model " .. MODELS[mi].name
+        msg = TR("model ", "模型 ") .. MODELS[mi].name
       end
       nextFrame = 0
     end
@@ -306,7 +313,7 @@ local function run3d()
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
   clr()
-  W("3d: closed\n")
+  W(TR("3d: closed\n", "3d: 已关闭\n"))
 end
 
 D["3d"] = run3d

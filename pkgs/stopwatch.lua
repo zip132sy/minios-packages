@@ -1,7 +1,12 @@
--- stopwatch 1.0 - simple stopwatch (adds: stopwatch)
+-- stopwatch 1.1 - simple stopwatch (adds: stopwatch)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -49,7 +54,7 @@ D.stopwatch = function()
     g.fill(1, 1, W0, H0, " ")
     local x = math.max(1, math.floor((W0 - #text) / 2) + 1)
     g.set(x, y, text)
-    local tip = running and "s stop   r reset   q quit" or "s start   r reset   q quit"
+    local tip = running and TR("s stop   r reset   q quit", "s 停止   r 重置   q 退出") or TR("s start   r reset   q quit", "s 开始   r 重置   q 退出")
     g.set(1, math.min(H0, y + 2), tip:sub(1, W0))
   end
   clr()
@@ -77,5 +82,5 @@ D.stopwatch = function()
     end
   end
   clr()
-  W("stopwatch: " .. fmt(elapsed()) .. "\n")
+  W(TR("stopwatch: ", "秒表: ") .. fmt(elapsed()) .. "\n")
 end

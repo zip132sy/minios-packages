@@ -1,10 +1,17 @@
--- tetris 1.0 - falling blocks puzzle game (adds: tetris; deps: ui)
+-- tetris 1.1 - falling blocks puzzle game (adds: tetris; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
+
 local BW = 10
 local BH = math.min(16, H0 - 2)
-if BH < 8 then W("scr small\n") return end
+if BH < 8 then W(TR("scr small\n", "屏幕太小\n")) return end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -127,7 +134,7 @@ end
 local function draw()
   bg(0) fg(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
-  g.set(ox, 1, ("TETRIS  score " .. score):sub(1, W0))
+  g.set(ox, 1, (TR("TETRIS  score ", "俄罗斯方块  得分 ") .. score):sub(1, W0))
   for y = 0, BH - 1 do
     for x = 0, BW - 1 do
       local v = board[y + 1][x + 1]
@@ -146,10 +153,10 @@ local function draw()
   end
   bg(0) fg(0xFFFFFF)
   local tx = ox + BW * 2 + 3
-  g.set(tx, oy, "score " .. score)
-  g.set(tx, oy + 1, "lines " .. lines)
-  g.set(tx, oy + 2, "level " .. level)
-  g.set(tx, oy + 4, "next:")
+  g.set(tx, oy, TR("score ", "得分 ") .. score)
+  g.set(tx, oy + 1, TR("lines ", "行数 ") .. lines)
+  g.set(tx, oy + 2, TR("level ", "等级 ") .. level)
+  g.set(tx, oy + 4, TR("next:", "下一个:"))
   if nextP then
     for _, p in ipairs(nextP.cells) do
       bg(nextP.color)
@@ -159,13 +166,13 @@ local function draw()
   end
   local fy = oy + BH
   if over then
-    g.set(ox + 1, oy + math.floor(BH / 2), " GAME OVER ")
-    g.set(ox, fy, ("r restart  q quit - score " .. score):sub(1, W0))
+    g.set(ox + 1, oy + math.floor(BH / 2), TR(" GAME OVER ", " 游戏结束 "))
+    g.set(ox, fy, (TR("r restart  q quit - score ", "r 重新开始  q 退出 - 得分 ") .. score):sub(1, W0))
   elseif paused then
-    g.set(ox + 1, oy + math.floor(BH / 2), "  PAUSED  ")
-    g.set(ox, fy, "p resume  q quit")
+    g.set(ox + 1, oy + math.floor(BH / 2), TR("  PAUSED  ", "  已暂停  "))
+    g.set(ox, fy, TR("p resume  q quit", "p 继续  q 退出"))
   else
-    g.set(ox, fy, ("arrows move  up rotate  space drop  p pause  q quit"):sub(1, W0))
+    g.set(ox, fy, TR("arrows move  up rotate  space drop  p pause  q quit", "方向键 移动  上 旋转  空格 落下  p 暂停  q 退出"):sub(1, W0))
   end
 end
 
@@ -242,5 +249,5 @@ D.tetris = function()
   end
   bg(0) fg(0xFFFFFF)
   clr()
-  W("tetris: score " .. score .. " lines " .. lines .. "\n")
+  W(TR("tetris: score ", "tetris: 得分 ") .. score .. TR(" lines ", " 行数 ") .. lines .. "\n")
 end

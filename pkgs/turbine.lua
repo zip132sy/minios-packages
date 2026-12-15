@@ -1,10 +1,16 @@
--- turbine 1.0 - turbine monitor and control (adds: turbine; deps: ui)
+-- turbine 1.2 - turbine monitor and control (adds: turbine; deps: ui)
 -- Usage: turbine [component-address]
 -- Works with Big Reactors / Extreme Reactors (br_turbine) and similar OC
 -- turbine components.
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -95,31 +101,31 @@ local function draw(p, addr, typ, msg)
   clr()
   local act = call(p, "isActive")
   if act == nil then act = call(p, "getActive") end
-  local state = act == true and "ACTIVE" or (act == false and "OFF" or "n/a")
+  local state = act == true and TR("ACTIVE", "运行中") or (act == false and TR("OFF", "关闭") or "n/a")
   local out = {}
   local function add(s) out[#out + 1] = s end
-  add("Turbine " .. tostring(typ) .. " @" .. tostring(addr) .. "  [" .. state .. "]")
+  add(TR("Turbine ", "涡轮机 ") .. tostring(typ) .. " @" .. tostring(addr) .. "  [" .. state .. "]")
   local rpm = call(p, "getRotorSpeed")
-  add(string.format("%-12s%s", "Rotor speed", type(rpm) == "number" and (num(rpm) .. " RPM") or "n/a"))
+  add(string.format("%-12s%s", TR("Rotor speed", "转子转速"), type(rpm) == "number" and (num(rpm) .. TR(" RPM", " 转/分")) or "n/a"))
   local prod = call(p, "getPowerProduced") or call(p, "getEnergyProducedLastTick") or call(p, "getPowerOutput")
-  add(string.format("%-12s%s", "Power output", type(prod) == "number" and (num(prod) .. " RF/t") or "n/a"))
+  add(string.format("%-12s%s", TR("Power output", "功率输出"), type(prod) == "number" and (num(prod) .. TR(" RF/t", " RF/t")) or "n/a"))
   local es = call(p, "getEnergyStored") or call(p, "getEnergy")
   local ec = call(p, "getEnergyCapacity") or call(p, "getMaxEnergyStored")
   local ev, eb = amount(es, ec)
-  add(string.format("%-12s%s  %s", "Energy", ev, eb))
+  add(string.format("%-12s%s  %s", TR("Energy", "能量"), ev, eb))
   local fa = call(p, "getFluidAmount") or call(p, "getSteamAmount")
   local fm = call(p, "getFluidAmountMax") or call(p, "getSteamAmountMax")
   local fv, fb = amount(fa, fm)
   local ftype = call(p, "getFluidType")
-  local line = string.format("%-12s%s  %s", "Fluid", fv, fb)
+  local line = string.format("%-12s%s  %s", TR("Fluid", "流体"), fv, fb)
   if type(ftype) == "string" and ftype ~= "" then line = line .. " " .. ftype end
   add(line)
   local re = call(p, "getRotorEnergy")
   if type(re) == "number" then
-    add(string.format("%-12s%s", "Rotor energy", num(re)))
+    add(string.format("%-12s%s", TR("Rotor energy", "转子能量"), num(re)))
   end
   if msg and msg ~= "" then add(msg) end
-  add("t toggle active   r refresh   q quit")
+  add(TR("t toggle active   r refresh   q quit", "t 切换开关   r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
     W(out[i]:sub(1, W0) .. "\n")
   end
@@ -127,7 +133,7 @@ end
 
 D.turbine = function(a)
   local addr, p, typ = find("turbine", a)
-  if not p then W("no turbine\n") return end
+  if not p then W(TR("no turbine\n", "未找到涡轮机\n")) return end
   clr()
   local msg = ""
   while true do
@@ -142,13 +148,13 @@ D.turbine = function(a)
         if act == nil then act = call(p, "getActive") end
         if p.setActive then
           local ok, r = pcall(p.setActive, not act)
-          msg = ok and r ~= false and "toggled" or "toggle failed"
+          msg = ok and r ~= false and TR("toggled", "已切换") or TR("toggle failed", "切换失败")
         else
-          msg = "no setActive"
+          msg = TR("no setActive", "无 setActive")
         end
       end
     end
   end
   clr()
-  W("turbine: closed\n")
+  W(TR("turbine: closed\n", "turbine: 已关闭\n"))
 end

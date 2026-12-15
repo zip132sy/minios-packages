@@ -1,4 +1,9 @@
--- todo 1.0 - simple todo list stored in /todo.txt (adds: todo; deps: ui)
+-- todo 1.1 - simple todo list stored in /todo.txt (adds: todo; deps: ui)
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 local function load()
   local d = R("/todo.txt") or ""
   local t = {}
@@ -17,25 +22,25 @@ D.todo = function(a)
   if sub == "" or sub == "list" or sub == "ls" then
     if UI and UI.line then UI.line("-") end
     if #t == 0 then
-      W("(empty)\n")
+      W(TR("(empty)\n", "(空)\n"))
       return
     end
     for i, l in ipairs(t) do W(i .. ". " .. l .. "\n") end
   elseif sub == "add" then
-    if rest == "" then W("todo add <text>\n")return end
+    if rest == "" then W(TR("todo add <text>\n", "todo add <内容>\n"))return end
     t[#t + 1] = rest
     save(t)
-    W"ok\n"
+    W(TR("ok\n", "成功\n"))
   elseif sub == "done" or sub == "rm" then
     local n = tonumber(rest:match("^(%d+)"))
-    if not n or not t[n] then W"nf\n"return end
+    if not n or not t[n] then W(TR("nf\n", "未找到\n"))return end
     table.remove(t, n)
     save(t)
-    W"ok\n"
+    W(TR("ok\n", "成功\n"))
   elseif sub == "clear" then
     save({})
-    W"ok\n"
+    W(TR("ok\n", "成功\n"))
   else
-    W("todo [list|add <text>|done <n>|clear]\n")
+    W(TR("todo [list|add <text>|done <n>|clear]\n", "todo [list|add <内容>|done <序号>|clear]\n"))
   end
 end

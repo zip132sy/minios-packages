@@ -1,8 +1,14 @@
--- tank 1.0 - tank_controller fluid tank monitor (adds: tank; deps: ui)
+-- tank 1.1 - tank_controller fluid tank monitor (adds: tank; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local tc
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local SIDES = { [0] = "down", [1] = "up", [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
 
@@ -40,7 +46,7 @@ local side, msg = 3, ""
 
 D.tank = function()
   tc = fd("tank_controller")
-  if not tc then W("no tank_controller component\n") return end
+  if not tc then W(TR("no tank_controller component\n", "未找到 tank_controller 组件\n")) return end
   clr()
   while true do
     local cap, err = call("getTankCapacity", side)
@@ -49,9 +55,9 @@ D.tank = function()
     if cap then level, lerr = call("getTankLevel", side) end
     level = tonumber(level)
     clr()
-    W(("Fluid tank side %d (%s)"):format(side, SIDES[side]):sub(1, W0) .. "\n")
+    W(TR("Fluid tank side %d (%s)", "储罐 侧面 %d (%s)", side, SIDES[side]):sub(1, W0) .. "\n")
     if not cap then
-      W(("  " .. tostring(err or "no tank")):sub(1, W0) .. "\n")
+      W(("  " .. tostring(err or TR("no tank", "无储罐"))):sub(1, W0) .. "\n")
     else
       local fl = call("getFluidInTank", side)
       local fname = type(fl) == "table" and (fl.label or fl.name) or nil
@@ -60,22 +66,22 @@ D.tank = function()
         W(string.format("  %s / %s  (%d%%)\n", tostring(level), tostring(cap), pct):sub(1, W0))
         W("  [" .. bar(level, cap, math.max(8, math.min(40, W0 - 4))) .. "]\n")
       else
-        W(("  level n/a " .. tostring(lerr or "")):sub(1, W0) .. "\n")
+        W((TR("  level n/a ", "  液位 n/a ") .. tostring(lerr or "")):sub(1, W0) .. "\n")
       end
-      W(("  fluid: " .. tostring(fname or "(empty)")):sub(1, W0) .. "\n")
+      W((TR("  fluid: ", "  流体: ") .. tostring(fname or TR("(empty)", "(空)"))):sub(1, W0) .. "\n")
     end
-    W("\n<\"> side  r refresh  q quit\n")
+    W(TR("\n<\"> side  r refresh  q quit\n", "\n<\"> 侧面  r 刷新  q 退出\n"))
     if msg ~= "" then W((" " .. msg):sub(1, W0) .. "\n") end
     msg = ""
     local c, k = pk(1)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
-      elseif k == 203 or c == 203 or ch == "," then side = (side + 5) % 6 msg = "side " .. side
-      elseif k == 205 or c == 205 or ch == "." then side = (side + 1) % 6 msg = "side " .. side
-      elseif ch == "r" then msg = "refreshed" end
+      elseif k == 203 or c == 203 or ch == "," then side = (side + 5) % 6 msg = TR("side ", "侧面 ") .. side
+      elseif k == 205 or c == 205 or ch == "." then side = (side + 1) % 6 msg = TR("side ", "侧面 ") .. side
+      elseif ch == "r" then msg = TR("refreshed", "已刷新") end
     end
   end
   clr()
-  W("tank: closed\n")
+  W(TR("tank: closed\n", "tank: 已关闭\n"))
 end

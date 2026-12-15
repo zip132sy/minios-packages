@@ -1,4 +1,4 @@
--- paint 1.0 - simple drawing app with save/load (adds: paint; deps: ui)
+-- paint 1.1 - simple drawing app with save/load (adds: paint; deps: ui)
 -- Usage: paint [file]   (default /paint.txt)
 local g = fd("gpu")
 if not g then return end
@@ -7,6 +7,11 @@ local bw = math.max(8, math.min(W0, 60))
 local bh = math.max(4, math.min(H0 - 3, 20))
 local ox = math.max(1, math.floor((W0 - bw) / 2) + 1)
 local oy = 2
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -48,10 +53,10 @@ end
 
 local function title()
   bg(0) fg(0xFFFFFF)
-  local cl = sel == 0 and "eraser" or tostring(sel)
-  local line = "paint " .. fn .. "  color " .. cl .. (msg ~= "" and ("  " .. msg) or "")
+  local cl = sel == 0 and TR("eraser", "橡皮") or tostring(sel)
+  local line = TR("paint ", "画板 ") .. fn .. TR("  color ", "  颜色 ") .. cl .. (msg ~= "" and ("  " .. msg) or "")
   g.set(1, 1, line:sub(1, W0))
-  local tip = "arrows move  space paint  1-8 color  0/e erase  c clear  s save  l load  q quit"
+  local tip = TR("arrows move  space paint  1-8 color  0/e erase  c clear  s save  l load  q quit", "方向键 移动  空格 绘制  1-8 颜色  0/e 橡皮  c 清空  s 保存  l 读取  q 退出")
   g.set(1, H0, tip:sub(1, W0))
 end
 
@@ -76,16 +81,16 @@ local function save()
   end
   local p = A(fn)
   if V(p, table.concat(rows, "\n")) then
-    msg = "saved " .. p
+    msg = TR("saved ", "已保存 ") .. p
   else
-    msg = "save failed"
+    msg = TR("save failed", "保存失败")
   end
 end
 
 local function load()
   local p = A(fn)
   local d = R(p)
-  if not d then msg = "not found" return end
+  if not d then msg = TR("not found", "未找到") return end
   for y = 1, bh do
     for x = 1, bw do canvas[y][x] = 0 end
   end
@@ -98,7 +103,7 @@ local function load()
       if v and v >= 0 and v <= 8 then canvas[y][x] = v end
     end
   end
-  msg = "loaded " .. p
+  msg = TR("loaded ", "已加载 ") .. p
 end
 
 local function move(dx, dy)
@@ -143,5 +148,5 @@ D.paint = function(a)
   end
   bg(0) fg(0xFFFFFF)
   clr()
-  W("paint: closed " .. fn .. "\n")
+  W(TR("paint: closed ", "画板: 已关闭 ") .. fn .. "\n")
 end

@@ -1,7 +1,13 @@
--- sysmon 1.0 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
+-- sysmon 1.2 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -57,7 +63,7 @@ local function fmtTime(s)
   s = math.floor(s)
   local h = math.floor(s / 3600)
   local m = math.floor(s / 60) % 60
-  return string.format("%dh %02dm %02ds", h, m, s % 60)
+  return TR("%dh %02dm %02ds", "%d时 %02d分 %02d秒", h, m, s % 60)
 end
 
 -- Same used-memory logic as sys.lua free: trust real freeMemory(), otherwise
@@ -122,17 +128,17 @@ local function draw()
   clr()
   local out = {}
   local function add(s) out[#out + 1] = s end
-  add("MiniOS system monitor")
+  add(TR("MiniOS system monitor", "MiniOS 系统监视器"))
   local up = computer.uptime and select(2, pcall(computer.uptime))
-  add("Uptime    " .. fmtTime(up or nil))
+  add(TR("Uptime    ", "运行时间  ") .. fmtTime(up or nil))
   local addr = select(2, pcall(computer.address))
-  add("Address   " .. tostring(type(addr) == "string" and addr or "n/a"))
+  add(TR("Address   ", "地址      ") .. tostring(type(addr) == "string" and addr or "n/a"))
   local arch = nil
   if computer.getArchitecture then
     local ok, a = pcall(computer.getArchitecture)
     if ok and type(a) == "string" then arch = a end
   end
-  add("Arch      " .. tostring(arch or "n/a"))
+  add(TR("Arch      ", "架构      ") .. tostring(arch or "n/a"))
 
   local t = select(2, pcall(computer.totalMemory or function() error("n/a") end))
   local f = select(2, pcall(computer.freeMemory or function() error("n/a") end))
@@ -140,23 +146,23 @@ local function draw()
     local used = memUsed(t, f, arch)
     if type(used) == "number" then
       local pct = t > 0 and math.floor(used * 100 / t) or 0
-      add(string.format("Memory    %dK / %dK (%d%%)%s", math.floor(used / 1024),
-        math.floor(t / 1024), pct, arch == "LuaJ" and " est." or ""))
+      add(TR("Memory    %dK / %dK (%d%%)%s", "内存      %dK / %dK (%d%%)%s", math.floor(used / 1024),
+        math.floor(t / 1024), pct, arch == "LuaJ" and TR(" est.", " 估算") or ""))
     else
-      add("Memory    " .. math.floor(t / 1024) .. "K total")
+      add(TR("Memory    ", "内存      ") .. math.floor(t / 1024) .. TR("K total", "K 总计"))
     end
   else
-    add("Memory    n/a")
+    add(TR("Memory    n/a", "内存      n/a"))
   end
 
   local e = select(2, pcall(computer.energy or function() error("n/a") end))
   local em = select(2, pcall(computer.maxEnergy or function() error("n/a") end))
   if type(e) == "number" then
     local pct = type(em) == "number" and em > 0 and math.floor(e * 100 / em) or nil
-    add("Energy    " .. num(e) .. (type(em) == "number" and (" / " .. num(em)) or "") ..
+    add(TR("Energy    ", "能源      ") .. num(e) .. (type(em) == "number" and (" / " .. num(em)) or "") ..
       (pct and (" (" .. pct .. "%)") or ""))
   else
-    add("Energy    n/a")
+    add(TR("Energy    n/a", "能源      n/a"))
   end
 
   -- filesystems
@@ -194,9 +200,9 @@ local function draw()
     end)
   end
   if #disks == 0 then
-    add("Disks     none")
+    add(TR("Disks     none", "磁盘      无"))
   else
-    add("Disks     " .. disks[1])
+    add(TR("Disks     ", "磁盘      ") .. disks[1])
     for i = 2, #disks do add("          " .. disks[i]) end
   end
 
@@ -219,13 +225,13 @@ local function draw()
   local parts = {}
   for _, ty in ipairs(order) do parts[#parts + 1] = ty .. ":" .. count[ty] end
   if hit == 0 then
-    add("Devices   none")
+    add(TR("Devices   none", "设备      无"))
   else
     local lines = wrap(table.concat(parts, " "), math.max(10, W0 - 10))
-    add("Devices   " .. (lines[1] or ""))
+    add(TR("Devices   ", "设备      ") .. (lines[1] or ""))
     for i = 2, #lines do add("          " .. lines[i]) end
   end
-  add("r refresh   q quit")
+  add(TR("r refresh   q quit", "r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
     W(out[i]:sub(1, W0) .. "\n")
   end
@@ -242,5 +248,5 @@ D.sysmon = function()
     end
   end
   clr()
-  W("sysmon: closed\n")
+  W(TR("sysmon: closed\n", "sysmon: 已关闭\n"))
 end

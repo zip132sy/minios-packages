@@ -1,10 +1,16 @@
--- life 1.0 - Conway's Game of Life (adds: life; deps: ui)
+-- life 1.1 - Conway's Game of Life (adds: life; deps: ui)
 -- Keys: space pause/resume, n step, r random, c clear, q quit
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local cols = W0
 local rows = math.max(4, H0 - 2)
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -62,7 +68,7 @@ end
 local function draw(cells, gen, auto)
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
-  local title = "Game of Life  gen " .. tostring(gen) .. "  " .. (auto and "running" or "paused")
+  local title = TR("Game of Life  gen %s  %s", "生命游戏  第 %s 代  %s", tostring(gen), auto and TR("running", "运行中") or TR("paused", "已暂停"))
   g.set(1, 1, title:sub(1, cols))
   for y = 1, rows do
     local line = {}
@@ -70,7 +76,8 @@ local function draw(cells, gen, auto)
     for x = 1, cols do line[x] = row[x] and "#" or "." end
     g.set(1, y + 1, table.concat(line))
   end
-  local help = "space pause  n step  r random  c clear  q quit"
+  local help = TR("space pause  n step  r random  c clear  q quit",
+    "空格 暂停  n 单步  r 随机  c 清空  q 退出")
   g.set(1, H0, help:sub(1, cols))
 end
 
@@ -118,5 +125,5 @@ D.life = function()
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
   clr()
-  W("life: closed\n")
+  W(TR("life: closed\n", "life: 已关闭\n"))
 end

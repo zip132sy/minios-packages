@@ -1,8 +1,14 @@
--- inv 1.0 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
+-- inv 1.1 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local ic
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local SIDES = { [0] = "down", [1] = "up", [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
 
@@ -42,13 +48,13 @@ local side, sel, msg = 3, 1, ""
 local function scan()
   local n, err = call("getInventorySize", side)
   n = tonumber(n)
-  if not n or n < 0 then return nil, err or "no inventory" end
+  if not n or n < 0 then return nil, err or TR("no inventory", "无库存") end
   return math.floor(n)
 end
 
 D.inv = function()
   ic = fd("inventory_controller")
-  if not ic then W("no inventory_controller component\n") return end
+  if not ic then W(TR("no inventory_controller component\n", "未找到 inventory_controller 组件\n")) return end
   clr()
   while true do
     local n, err = scan()
@@ -66,50 +72,50 @@ D.inv = function()
     end
     local name = call("getInventoryName", side)
     clr()
-    W(("Inventory side %d (%s)%s"):format(side, SIDES[side], name and ("  " .. tostring(name)) or ""):sub(1, W0) .. "\n")
+    W(TR("Inventory side %d (%s)%s", "物品栏 侧面 %d (%s)%s", side, SIDES[side], name and ("  " .. tostring(name)) or ""):sub(1, W0) .. "\n")
     if not n then
-      W(("  " .. tostring(err or "no inventory")):sub(1, W0) .. "\n")
+      W(("  " .. tostring(err or TR("no inventory", "无库存"))):sub(1, W0) .. "\n")
     else
-      W(("  slots: %d  used: %d"):format(n, used):sub(1, W0) .. "\n")
+      W(TR("  slots: %d  used: %d", "  槽位: %d  已用: %d", n, used):sub(1, W0) .. "\n")
       local rows = math.max(1, H0 - 5)
       local first = math.floor((sel - 1) / rows) * rows + 1
       for i = first, math.min(n, first + rows - 1) do
         local st = slots[i]
         local pre = i == sel and "> " or "  "
-        local txt = st and itemLine(st) or "(empty)"
+        local txt = st and itemLine(st) or TR("(empty)", "(空)")
         W((pre .. string.format("%2d. ", i) .. txt):sub(1, W0) .. "\n")
       end
     end
-    W("<\"> side  up/down slot  g pull stack  p put 1  r refresh  q quit\n")
+    W(TR("<\"> side  up/down slot  g pull stack  p put 1  r refresh  q quit\n", "<\"> 侧面  上/下 槽位  g 取出整组  p 放入 1 个  r 刷新  q 退出\n"))
     W((msg ~= "" and msg or ""):sub(1, W0) .. "\n")
     msg = ""
     local c, k = pk(1)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
-      elseif k == 203 or c == 203 or ch == "," then side = (side + 5) % 6 sel = 1 msg = "side " .. side
-      elseif k == 205 or c == 205 or ch == "." then side = (side + 1) % 6 sel = 1 msg = "side " .. side
+      elseif k == 203 or c == 203 or ch == "," then side = (side + 5) % 6 sel = 1 msg = TR("side ", "侧面 ") .. side
+      elseif k == 205 or c == 205 or ch == "." then side = (side + 1) % 6 sel = 1 msg = TR("side ", "侧面 ") .. side
       elseif k == 200 or c == 200 or ch == "k" then if n and n > 0 then sel = math.max(1, sel - 1) end
       elseif k == 208 or c == 208 or ch == "j" then if n and n > 0 then sel = math.min(n, sel + 1) end
-      elseif ch == "r" then msg = "refreshed"
+      elseif ch == "r" then msg = TR("refreshed", "已刷新")
       elseif ch == "g" then
         local st = slots[sel]
-        if not n then msg = "no inventory"
-        elseif not st then msg = "empty slot"
+        if not n then msg = TR("no inventory", "无库存")
+        elseif not st then msg = TR("empty slot", "空槽位")
         else
           local desc = itemLine(st)
           local ok, v, e = call("suckFromSlot", side, sel, tonumber(st.size) or 64)
-          if v == false or (v == nil and e) then msg = "pull failed: " .. tostring(e or v) else msg = "pulled " .. desc end
+          if v == false or (v == nil and e) then msg = TR("pull failed: ", "提取失败: ") .. tostring(e or v) else msg = TR("pulled ", "已提取 ") .. desc end
         end
       elseif ch == "p" then
-        if not n then msg = "no inventory"
+        if not n then msg = TR("no inventory", "无库存")
         else
           local ok, v, e = call("dropIntoSlot", side, sel, 1)
-          if v == false or (v == nil and e) then msg = "put failed: " .. tostring(e or v) else msg = "put 1 into slot " .. sel end
+          if v == false or (v == nil and e) then msg = TR("put failed: ", "放入失败: ") .. tostring(e or v) else msg = TR("put 1 into slot ", "已放入 1 个到槽位 ") .. sel end
         end
       end
     end
   end
   clr()
-  W("inv: closed\n")
+  W(TR("inv: closed\n", "inv: 已关闭\n"))
 end

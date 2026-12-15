@@ -1,4 +1,4 @@
--- chat 1.4 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.5 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -15,6 +15,12 @@ local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local DEFAULT_BASE = "https://m.zip132sy.asia/chat"
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 -- ---------- tiny JSON ----------
 local function utf8char(code)
@@ -222,13 +228,13 @@ end
 
 local function api(method, path, body)
   local it = fd("internet")
-  if not it then return nil, "no internet" end
+  if not it then return nil, TR("no internet", "无网络") end
   local headers = { ["Content-Type"] = "application/json" }
   if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
   local post = nil
   if method == "POST" then post = jenc(body or {}) end
   local h, e = it.request(ST.base .. path, post, headers)
-  if not h then return nil, tostring(e or "request failed") end
+  if not h then return nil, tostring(e or TR("request failed", "请求失败")) end
   local code = 200
   if h.response then
     local ok, c = pcall(h.response)
@@ -247,7 +253,7 @@ local function api(method, path, body)
   local ok, data = pcall(jdec, raw)
   if not ok or type(data) ~= "table" then data = {} end
   if code == 0 or code ~= 200 or data.ok == false then
-    return nil, tostring(data.error or (code == 0 and "request failed" or ("HTTP " .. tostring(code)))), code, data
+    return nil, tostring(data.error or (code == 0 and TR("request failed", "请求失败") or ("HTTP " .. tostring(code)))), code, data
   end
   return data
 end
@@ -387,13 +393,13 @@ local function mdRender(md, width)
 end
 
 local function visLabel(v)
-  if v == "friends" then return "friends" end
-  if v == "selected" then return "selected" end
-  return "public"
+  if v == "friends" then return TR("friends", "好友") end
+  if v == "selected" then return TR("selected", "指定") end
+  return TR("public", "公开")
 end
 local function acctLine()
   if isLogin() then return tostring(ST.username) .. " (" .. ST.uid .. ")" end
-  return "Guest"
+  return TR("Guest", "访客")
 end
 
 -- ---------- key helpers ----------
@@ -421,12 +427,12 @@ end
 
 local function pause(msg)
   if msg and msg ~= "" then W(msg .. "\n") end
-  W("press any key...")
+  W(TR("press any key...", "按任意键继续..."))
   pk()
 end
 
 local function showErr(prefix, err)
-  return (prefix or "err") .. ": " .. tostring(err)
+  return TR(prefix or "err", "错误") .. ": " .. tostring(err)
 end
 
 local function clampSel(sel, n)
@@ -442,10 +448,10 @@ local function firstToken(s)
 end
 
 local function printPost(p, full)
-  W(string.format("#%d [%s] %s (%s) %s  L:%d C:%d%s\n",
+  W(TR("#%d [%s] %s (%s) %s  L:%d C:%d%s\n", "#%d [%s] %s (%s) %s  赞:%d 评:%d%s\n",
     tonumber(p.id) or 0, visLabel(p.visibility), tostring(p.username), tostring(p.uid),
     fdate(p.created_at), tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0,
-    p.liked and " *liked" or ""))
+    p.liked and TR(" *liked", " *已赞") or ""))
   if full then
     for _, line in ipairs(mdRender(p.content, W0)) do W(line .. "\n") end
   else
@@ -454,9 +460,9 @@ local function printPost(p, full)
 end
 
 local function printMessages(list, prefix)
-  if not list or #list == 0 then W("(no messages)\n") return end
+  if not list or #list == 0 then W(TR("(no messages)\n", "(暂无消息)\n")) return end
   for _, m in ipairs(list) do
-    local who = (m.mine and "me" or firstToken(m.username or m.from_uid or m.uid))
+    local who = (m.mine and TR("me", "我") or firstToken(m.username or m.from_uid or m.uid))
     W(string.format("[%s] %s: %s\n", fdate(m.created_at), who, oneLine(mdInline(m.content))))
   end
 end
@@ -483,13 +489,13 @@ local function postDetailScreen(id)
     post, comments = d.post, d.comments or {}
     lines = {}
     local function add(s) lines[#lines + 1] = s end
-    add(string.format("by %s (%s)  [%s]  %s", tostring(post.username), tostring(post.uid), visLabel(post.visibility), fdate(post.created_at)))
-    add(string.format("Likes: %d  Comments: %d%s", tonumber(post.like_count) or 0, tonumber(post.comment_count) or 0, post.liked and "  (liked)" or ""))
+    add(TR("by %s (%s)  [%s]  %s", "作者 %s (%s)  [%s]  %s", tostring(post.username), tostring(post.uid), visLabel(post.visibility), fdate(post.created_at)))
+    add(TR("Likes: %d  Comments: %d%s", "赞: %d  评论: %d%s", tonumber(post.like_count) or 0, tonumber(post.comment_count) or 0, post.liked and TR("  (liked)", "  (已赞)") or ""))
     add("")
     for _, l in ipairs(mdRender(post.content, W0)) do add(l) end
     add("")
-    add("Comments (" .. #comments .. "):")
-    if #comments == 0 then add("  (no comments)") end
+    add(TR("Comments (", "评论 (") .. #comments .. "):")
+    if #comments == 0 then add(TR("  (no comments)", "  (暂无评论)")) end
     for _, c in ipairs(comments) do
       local head = "  " .. tostring(c.username) .. " (" .. tostring(c.uid) .. "): "
       local wl = wrap(oneLine(mdInline(c.content)), math.max(8, W0 - #head))
@@ -505,10 +511,10 @@ local function postDetailScreen(id)
   while true do
     clr()
     local p = post
-    W((("Post #" .. tostring(id) .. (p and ("  [" .. visLabel(p.visibility) .. "]") or ""))):sub(1, W0) .. "\n")
-    W("l like  c comment  d delete  r refresh  up/down scroll  q back\n")
+    W(((TR("Post #", "帖子 #") .. tostring(id) .. (p and ("  [" .. visLabel(p.visibility) .. "]") or ""))):sub(1, W0) .. "\n")
+    W(TR("l like  c comment  d delete  r refresh  up/down scroll  q back\n", "l 赞  c 评论  d 删除  r 刷新  上下滚动  q 返回\n"))
     if not p then
-      W((msg ~= "" and msg or "not loaded"):sub(1, W0) .. "\n")
+      W((msg ~= "" and msg or TR("not loaded", "未加载")):sub(1, W0) .. "\n")
     else
       for i = scroll + 1, math.min(#lines, scroll + rows) do
         W((lines[i] or ""):sub(1, W0) .. "\n")
@@ -525,37 +531,37 @@ local function postDetailScreen(id)
         if scroll + rows < #lines then scroll = scroll + 1 end
       elseif ch == "r" then msg = "" load()
       elseif ch == "l" then
-        if not isLogin() then msg = "guest mode: login required"
-        elseif not p then msg = "no post"
+        if not isLogin() then msg = TR("guest mode: login required", "访客模式: 请先登录")
+        elseif not p then msg = TR("no post", "帖子不存在")
         else
           local d, err = api("POST", "/posts/" .. tostring(id) .. "/like", {})
           if not d then msg = showErr("err", err)
-          else msg = (d.liked and "liked" or "unliked") .. " (" .. tostring(d.like_count) .. ")" load() end
+          else msg = (d.liked and TR("liked", "已赞") or TR("unliked", "取消赞")) .. " (" .. tostring(d.like_count) .. ")" load() end
         end
       elseif ch == "c" then
-        if not isLogin() then msg = "guest mode: cannot comment"
-        elseif not p then msg = "no post"
+        if not isLogin() then msg = TR("guest mode: cannot comment", "访客模式: 无法评论")
+        elseif not p then msg = TR("no post", "帖子不存在")
         else
-          local txt = ask("Comment: ")
-          if not txt then msg = "cancelled"
-          elseif trim(txt) == "" then msg = "empty comment"
+          local txt = ask(TR("Comment: ", "评论: "))
+          if not txt then msg = TR("cancelled", "已取消")
+          elseif trim(txt) == "" then msg = TR("empty comment", "评论为空")
           else
             local d, err = api("POST", "/posts/" .. tostring(id) .. "/comments", { content = txt })
             if not d then msg = showErr("err", err)
-            else msg = "comment added" load() end
+            else msg = TR("comment added", "评论已发布") load() end
           end
         end
       elseif ch == "d" then
-        if not p then msg = "no post"
-        elseif not isLogin() then msg = "guest mode: login required"
-        elseif not p.mine then msg = "only author can delete"
+        if not p then msg = TR("no post", "帖子不存在")
+        elseif not isLogin() then msg = TR("guest mode: login required", "访客模式: 请先登录")
+        elseif not p.mine then msg = TR("only author can delete", "仅作者可删除")
         else
-          local yn = ask("Delete this post? (y/n): ")
+          local yn = ask(TR("Delete this post? (y/n): ", "删除这条帖子? (y/n): "))
           if yn and yn:lower():match("^%s*y") then
             local d, err = api("POST", "/posts/" .. tostring(id) .. "/delete", {})
             if not d then msg = showErr("err", err)
             else return true end
-          else msg = "cancelled" end
+          else msg = TR("cancelled", "已取消") end
         end
       end
     end
@@ -577,22 +583,22 @@ local function feedScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W(("Feed [" .. scope .. "]  " .. acctLine()):sub(1, W0) .. "\n")
-    W("n new  l like  enter view  f scope  r refresh  q back\n")
+    W((TR("Feed [", "动态 [") .. scope .. "]  " .. acctLine()):sub(1, W0) .. "\n")
+    W(TR("n new  l like  enter view  f scope  r refresh  q back\n", "n 发帖  l 赞  回车查看  f 范围  r 刷新  q 返回\n"))
     if #posts == 0 then
-      W("(no posts)  n: write a post\n")
+      W(TR("(no posts)  n: write a post\n", "(暂无帖子)  n: 发帖\n"))
     end
     local first = math.floor((sel - 1) / listRows) * listRows + 1
     for i = first, math.min(#posts, first + listRows - 1) do
       local p = posts[i]
       local pre = i == sel and "> " or "  "
-      local head = string.format("%s%s (%s) [%s] L:%d C:%d%s",
+      local head = TR("%s%s (%s) [%s] L:%d C:%d%s", "%s%s (%s) [%s] 赞:%d 评:%d%s",
         pre, tostring(p.username), tostring(p.uid), visLabel(p.visibility),
         tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0, p.liked and " *" or "")
       W(head:sub(1, W0) .. "\n")
       W(("  " .. oneLine(mdInline(p.content))):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("guest view: public posts only"):sub(1, W0)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or TR("guest view: public posts only", "访客仅可浏览公开帖子"):sub(1, W0)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -608,33 +614,33 @@ local function feedScreen()
         elseif scope == "friends" then scope = "mine"
         else scope = "all" end
         sel = 1
-        msg = "scope: " .. scope
+        msg = TR("scope: ", "范围: ") .. scope
         if not isLogin() and (scope == "friends" or scope == "mine") then
-          msg = "login required for " .. scope .. " scope"
+          msg = TR("login required for ", "访客无法使用 ") .. scope .. TR(" scope", " 范围")
           scope = "public"
         end
         load()
       elseif ch == "n" then
-        if not isLogin() then msg = "guest mode: login required to post"
+        if not isLogin() then msg = TR("guest mode: login required to post", "访客模式: 请先登录后发帖")
         else
-          local v = ask("Visibility [1=public 2=friends] (1): ") or ""
+          local v = ask(TR("Visibility [1=public 2=friends] (1): ", "可见范围 [1=公开 2=好友] (1): ")) or ""
           local vis = (v:match("^%s*2") or v:lower():find("friend", 1, true)) and "friends" or "public"
-          local txt = ask("Post: ")
-          if not txt or trim(txt) == "" then msg = "cancelled"
+          local txt = ask(TR("Post: ", "发布: "))
+          if not txt or trim(txt) == "" then msg = TR("cancelled", "已取消")
           else
             local d, err = api("POST", "/posts", { content = txt, visibility = vis })
             if not d then msg = showErr("err", err)
-            else msg = "posted #" .. tostring(d.id) sel = 1 off = 1 load() end
+            else msg = TR("posted #", "已发布 #") .. tostring(d.id) sel = 1 off = 1 load() end
           end
         end
       elseif ch == "l" then
         local p = posts[sel]
-        if not p then msg = "no post"
-        elseif not isLogin() then msg = "guest mode: cannot like"
+        if not p then msg = TR("no post", "帖子不存在")
+        elseif not isLogin() then msg = TR("guest mode: cannot like", "访客模式: 无法点赞")
         else
           local d, err = api("POST", "/posts/" .. tostring(p.id) .. "/like", {})
           if not d then msg = showErr("err", err)
-          else msg = (d.liked and "liked" or "unliked") .. " (" .. tostring(d.like_count) .. ")" load() end
+          else msg = (d.liked and TR("liked", "已赞") or TR("unliked", "取消赞")) .. " (" .. tostring(d.like_count) .. ")" load() end
         end
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
         local p = posts[sel]
@@ -653,13 +659,13 @@ local function chatLines(msgs)
   local lines = {}
   for _, m in ipairs(msgs) do
     local who = tostring(m.username or m.uid or "?")
-    if m.mine then who = who .. " (me)" end
+    if m.mine then who = who .. TR(" (me)", " (我)") end
     local head = "[" .. fdate(m.created_at) .. "] " .. who .. ": "
     local wl = wrap(oneLine(mdInline(m.content)), math.max(8, W0 - 2))
     lines[#lines + 1] = ("  " .. head .. wl[1])
     for i = 2, #wl do lines[#lines + 1] = "    " .. wl[i] end
   end
-  if #lines == 0 then lines[1] = "(no messages)" end
+  if #lines == 0 then lines[1] = TR("(no messages)", "(暂无消息)") end
   return lines
 end
 
@@ -718,8 +724,8 @@ local function privateChatScreen(peerUid, peerName)
   poll(0)
   local rows = math.max(2, H0 - 3)
   while true do
-    local title = "PM " .. (peerName or "user") .. " (" .. peerUid .. ")"
-    drawMsgScreen(title, "s send  up/down scroll  r refresh  q back", chatLines(msgs), scroll, msg)
+    local title = TR("PM ", "私聊 ") .. (peerName or TR("user", "用户")) .. " (" .. peerUid .. ")"
+    drawMsgScreen(title, TR("s send  up/down scroll  r refresh  q back", "s 发送  上下滚动  r 刷新  q 返回"), chatLines(msgs), scroll, msg)
     local ev, _, c, k = computer.pullSignal(1)
     if ev == "key_down" then
       local ch = chof(c)
@@ -728,13 +734,13 @@ local function privateChatScreen(peerUid, peerName)
       elseif k == 208 or c == 208 or ch == "j" then scroll = math.max(0, scroll - 1)
       elseif ch == "r" then msg = "" poll(lastId)
       elseif ch == "s" then
-        local txt = ask("Message: ")
-        if not txt or trim(txt) == "" then msg = "cancelled"
+        local txt = ask(TR("Message: ", "消息: "))
+        if not txt or trim(txt) == "" then msg = TR("cancelled", "已取消")
         else
           local d, err = api("POST", "/private/" .. urlq(peerUid) .. "/messages", { content = txt })
           if not d then msg = showErr("err", err)
           else
-            msg = "sent"
+            msg = TR("sent", "已发送")
             poll(lastId)
             scroll = 0
           end
@@ -772,8 +778,8 @@ local function groupChatScreen(id, gname)
   poll(0)
   local rows = math.max(2, H0 - 3)
   while true do
-    local title = "Group " .. tostring(gname or "?") .. " #" .. tostring(id)
-    drawMsgScreen(title, "s send  a add  x remove  l leave  up/down  q back", chatLines(msgs), scroll, msg)
+    local title = TR("Group ", "群组 ") .. tostring(gname or "?") .. " #" .. tostring(id)
+    drawMsgScreen(title, TR("s send  a add  x remove  l leave  up/down  q back", "s 发送  a 加人  x 移出  l 退群  上下  q 返回"), chatLines(msgs), scroll, msg)
     local ev, _, c, k = computer.pullSignal(1)
     if ev == "key_down" then
       local ch = chof(c)
@@ -782,33 +788,33 @@ local function groupChatScreen(id, gname)
       elseif k == 208 or c == 208 or ch == "j" then scroll = math.max(0, scroll - 1)
       elseif ch == "r" then msg = "" poll(lastId)
       elseif ch == "s" then
-        local txt = ask("Message: ")
-        if not txt or trim(txt) == "" then msg = "cancelled"
+        local txt = ask(TR("Message: ", "消息: "))
+        if not txt or trim(txt) == "" then msg = TR("cancelled", "已取消")
         else
           local d, err = api("POST", "/groups/" .. tostring(id) .. "/messages", { content = txt })
           if not d then msg = showErr("err", err)
-          else msg = "sent" poll(lastId) scroll = 0 end
+          else msg = TR("sent", "已发送") poll(lastId) scroll = 0 end
         end
       elseif ch == "a" then
-        local u = ask("Add member UID: ")
-        if not u or trim(u) == "" then msg = "cancelled"
+        local u = ask(TR("Add member UID: ", "添加成员 UID: "))
+        if not u or trim(u) == "" then msg = TR("cancelled", "已取消")
         else
           local d, err = api("POST", "/groups/" .. tostring(id) .. "/members/add", { uid = trim(u):upper() })
-          if not d then msg = showErr("err", err) else msg = "member added" end
+          if not d then msg = showErr("err", err) else msg = TR("member added", "成员已添加") end
         end
       elseif ch == "x" then
-        local u = ask("Remove member UID: ")
-        if not u or trim(u) == "" then msg = "cancelled"
+        local u = ask(TR("Remove member UID: ", "移除成员 UID: "))
+        if not u or trim(u) == "" then msg = TR("cancelled", "已取消")
         else
           local d, err = api("POST", "/groups/" .. tostring(id) .. "/members/remove", { uid = trim(u):upper() })
-          if not d then msg = showErr("err", err) else msg = "member removed" end
+          if not d then msg = showErr("err", err) else msg = TR("member removed", "成员已移除") end
         end
       elseif ch == "l" then
-        local yn = ask("Leave group? (y/n): ")
+        local yn = ask(TR("Leave group? (y/n): ", "退出群组? (y/n): "))
         if yn and yn:lower():match("^%s*y") then
           local d, err = api("POST", "/groups/" .. tostring(id) .. "/leave", {})
           if not d then msg = showErr("err", err) else break end
-        else msg = "cancelled" end
+        else msg = TR("cancelled", "已取消") end
       end
     elseif ev == nil then
       local _, added = poll(lastId)
@@ -831,18 +837,18 @@ local function inboxScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W(("Private chats  " .. acctLine()):sub(1, W0) .. "\n")
-    W("enter open  n new chat  r refresh  q back\n")
-    if #chats == 0 then W("(no chats)  n: message a UID\n") end
+    W((TR("Private chats  ", "私聊  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(TR("enter open  n new chat  r refresh  q back\n", "回车打开  n 新会话  r 刷新  q 返回\n"))
+    if #chats == 0 then W(TR("(no chats)  n: message a UID\n", "(暂无会话)  n: 给某个 UID 发消息\n")) end
     local first = math.floor((sel - 1) / listRows) * listRows + 1
     for i = first, math.min(#chats, first + listRows - 1) do
       local c = chats[i]
       local pre = i == sel and "> " or "  "
-      local un = (tonumber(c.unread) or 0) > 0 and ("  [" .. tostring(c.unread) .. " new]") or ""
+      local un = (tonumber(c.unread) or 0) > 0 and ("  [" .. tostring(c.unread) .. TR(" new]", " 条新消息]")) or ""
       W(string.format("%s%s (%s)%s", pre, tostring(c.username), tostring(c.uid), un):sub(1, W0) .. "\n")
       W(("  " .. oneLine(c.last_message or "")):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("chats: " .. #chats)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or (TR("chats: ", "会话: ") .. #chats)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -853,7 +859,7 @@ local function inboxScreen()
         if sel < #chats then sel = sel + 1 end
       elseif ch == "r" then msg = "" load()
       elseif ch == "n" then
-        local u = ask("User UID: ")
+        local u = ask(TR("User UID: ", "用户 UID: "))
         if u and trim(u) ~= "" then
           privateChatScreen(trim(u):upper())
           clr()
@@ -885,18 +891,18 @@ local function groupsScreen()
   local listRows = math.max(2, math.floor((H0 - 3) / 2))
   while true do
     clr()
-    W(("Groups  " .. acctLine()):sub(1, W0) .. "\n")
-    W("enter open  n create group  r refresh  q back\n")
-    if #groups == 0 then W("(no groups)  n: create group\n") end
+    W((TR("Groups  ", "群组  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(TR("enter open  n create group  r refresh  q back\n", "回车打开  n 创建群组  r 刷新  q 返回\n"))
+    if #groups == 0 then W(TR("(no groups)  n: create group\n", "(暂无群组)  n: 创建群组\n")) end
     local first = math.floor((sel - 1) / listRows) * listRows + 1
     for i = first, math.min(#groups, first + listRows - 1) do
       local gr = groups[i]
       local pre = i == sel and "> " or "  "
-      W(string.format("%s#%d %s  members:%d", pre, tonumber(gr.id) or 0,
+      W(TR("%s#%d %s  members:%d", "%s#%d %s  成员:%d", pre, tonumber(gr.id) or 0,
         tostring(gr.name), tonumber(gr.member_count) or 0):sub(1, W0) .. "\n")
-      W(("  " .. oneLine(gr.last_message or "(no messages)")):sub(1, W0) .. "\n")
+      W(("  " .. oneLine(gr.last_message or TR("(no messages)", "(暂无消息)"))):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("groups: " .. #groups)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or (TR("groups: ", "群组: ") .. #groups)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -907,12 +913,12 @@ local function groupsScreen()
         if sel < #groups then sel = sel + 1 end
       elseif ch == "r" then msg = "" load()
       elseif ch == "n" then
-        local name = ask("Group name: ")
-        if not name or trim(name) == "" then msg = "cancelled"
+        local name = ask(TR("Group name: ", "群组名称: "))
+        if not name or trim(name) == "" then msg = TR("cancelled", "已取消")
         else
           local d, err = api("POST", "/groups", { name = name })
           if not d then msg = showErr("err", err)
-          else msg = "group created #" .. tostring(d.id) sel = 1 load() end
+          else msg = TR("group created #", "已创建群组 #") .. tostring(d.id) sel = 1 load() end
         end
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
         local gr = groups[sel]
@@ -930,10 +936,10 @@ local function chatMenu()
   local sel, msg = 1, ""
   while true do
     clr()
-    W(("Chat  " .. acctLine()):sub(1, W0) .. "\n\n")
-    W((sel == 1 and "> " or "  ") .. "1. Private chats (inbox)\n")
-    W((sel == 2 and "> " or "  ") .. "2. Groups\n\n")
-    W("arrows select  enter open  q back\n")
+    W((TR("Chat  ", "聊天  ") .. acctLine()):sub(1, W0) .. "\n\n")
+    W((sel == 1 and "> " or "  ") .. TR("1. Private chats (inbox)\n", "1. 私聊 (收件箱)\n"))
+    W((sel == 2 and "> " or "  ") .. TR("2. Groups\n\n", "2. 群组\n\n"))
+    W(TR("arrows select  enter open  q back\n", "方向键选择  回车打开  q 返回\n"))
     if msg ~= "" then W((msg .. "\n"):sub(1, W0)) end
     local c, k = pk()
     if c or k then
@@ -956,18 +962,18 @@ local function pickUserScreen(query, title)
   local d, err = api("GET", "/users?q=" .. urlq(query))
   if not d then pause(showErr("err", err)) return nil end
   users = d.users or {}
-  if #users == 0 then pause("no users found") return nil end
+  if #users == 0 then pause(TR("no users found", "未找到用户")) return nil end
   while true do
     clr()
-    W((title or "Select user"):sub(1, W0) .. "\n")
-    W("arrows select  enter choose  q cancel\n")
+    W((title or TR("Select user", "选择用户")):sub(1, W0) .. "\n")
+    W(TR("arrows select  enter choose  q cancel\n", "方向键选择  回车确认  q 取消\n"))
     local rows = math.max(1, H0 - 3)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#users, first + rows - 1) do
       local u = users[i]
       W(((i == sel and "> " or "  ") .. tostring(u.username) .. " (" .. tostring(u.uid) .. ")"):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("results: " .. #users)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or (TR("results: ", "结果: ") .. #users)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1001,17 +1007,17 @@ local function friendsScreen()
   load()
   while true do
     clr()
-    W(("Friends  " .. acctLine()):sub(1, W0) .. "\n")
-    W("n add  a accept  x reject/remove/cancel  r refresh  q back\n")
-    if #items == 0 then W("(no friends or requests)  n: add friend\n") end
+    W((TR("Friends  ", "好友  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(TR("n add  a accept  x reject/remove/cancel  r refresh  q back\n", "n 添加  a 接受  x 拒绝/删除/取消  r 刷新  q 返回\n"))
+    if #items == 0 then W(TR("(no friends or requests)  n: add friend\n", "(暂无好友或请求)  n: 添加好友\n")) end
     local rows = math.max(1, H0 - 3)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#items, first + rows - 1) do
       local it = items[i]
-      local tag = it.kind == "in" and "[REQ]" or (it.kind == "out" and "[SENT]" or "[FR]")
+      local tag = it.kind == "in" and TR("[REQ]", "[请求]") or (it.kind == "out" and TR("[SENT]", "[已发]") or TR("[FR]", "[好友]"))
       W(((i == sel and "> " or "  ") .. tag .. " " .. tostring(it.username) .. " (" .. tostring(it.uid) .. ")"):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("entries: " .. #items)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or (TR("entries: ", "条目: ") .. #items)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1020,38 +1026,38 @@ local function friendsScreen()
       elseif k == 208 or c == 208 or ch == "j" then sel = clampSel(sel + 1, #items)
       elseif ch == "r" then msg = "" load()
       elseif ch == "n" then
-        local q = ask("Search username or UID: ")
-        if not q or trim(q) == "" then msg = "cancelled"
+        local q = ask(TR("Search username or UID: ", "搜索用户名或 UID: "))
+        if not q or trim(q) == "" then msg = TR("cancelled", "已取消")
         else
-          local u = pickUserScreen(trim(q), "Add friend")
-          if not u then msg = "cancelled"
+          local u = pickUserScreen(trim(q), TR("Add friend", "添加好友"))
+          if not u then msg = TR("cancelled", "已取消")
           else
             local d, err = api("POST", "/friends/request", { uid = u.uid })
             if not d then msg = showErr("err", err)
-            else msg = (d.status == "accepted" and "now friends" or (d.status == "friends" and "already friends" or "request sent")) load() end
+            else msg = (d.status == "accepted" and TR("now friends", "已成为好友") or (d.status == "friends" and TR("already friends", "已是好友") or TR("request sent", "好友请求已发送"))) load() end
           end
         end
       elseif ch == "a" then
         local it = items[sel]
-        if not it or it.kind ~= "in" then msg = "select an incoming request"
+        if not it or it.kind ~= "in" then msg = TR("select an incoming request", "请选择一条收到的请求")
         else
           local d, err = api("POST", "/friends/accept", { uid = it.uid })
-          if not d then msg = showErr("err", err) else msg = "accepted" load() end
+          if not d then msg = showErr("err", err) else msg = TR("accepted", "已接受") load() end
         end
       elseif ch == "x" then
         local it = items[sel]
-        if not it then msg = "nothing selected"
+        if not it then msg = TR("nothing selected", "未选择任何项")
         else
           local path = it.kind == "in" and "/friends/reject" or (it.kind == "out" and "/friends/cancel" or "/friends/remove")
           local d, err = api("POST", path, { uid = it.uid })
           if not d then msg = showErr("err", err)
-          else msg = (it.kind == "friend" and "friend removed" or (it.kind == "in" and "rejected" or "cancelled")) load() end
+          else msg = (it.kind == "friend" and TR("friend removed", "已删除好友") or (it.kind == "in" and TR("rejected", "已拒绝") or TR("cancelled", "已取消"))) load() end
         end
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
         local it = items[sel]
         if it and it.kind == "in" then
           local d, err = api("POST", "/friends/accept", { uid = it.uid })
-          if not d then msg = showErr("err", err) else msg = "accepted" load() end
+          if not d then msg = showErr("err", err) else msg = TR("accepted", "已接受") load() end
         end
       end
     end
@@ -1071,16 +1077,16 @@ local function blocksScreen()
   load()
   while true do
     clr()
-    W(("Blacklist  " .. acctLine()):sub(1, W0) .. "\n")
-    W("n block user  x unblock selected  r refresh  q back\n")
-    if #blocks == 0 then W("(blacklist empty)\n") end
+    W((TR("Blacklist  ", "黑名单  ") .. acctLine()):sub(1, W0) .. "\n")
+    W(TR("n block user  x unblock selected  r refresh  q back\n", "n 屏蔽用户  x 取消屏蔽选中项  r 刷新  q 返回\n"))
+    if #blocks == 0 then W(TR("(blacklist empty)\n", "(黑名单为空)\n")) end
     local rows = math.max(1, H0 - 3)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#blocks, first + rows - 1) do
       local b = blocks[i]
       W(((i == sel and "> " or "  ") .. tostring(b.username) .. " (" .. tostring(b.uid) .. ")"):sub(1, W0) .. "\n")
     end
-    W((msg ~= "" and msg or ("blocked: " .. #blocks)):sub(1, W0) .. "\n")
+    W((msg ~= "" and msg or (TR("blocked: ", "已屏蔽: ") .. #blocks)):sub(1, W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -1089,22 +1095,22 @@ local function blocksScreen()
       elseif k == 208 or c == 208 or ch == "j" then sel = clampSel(sel + 1, #blocks)
       elseif ch == "r" then msg = "" load()
       elseif ch == "n" then
-        local q = ask("Search username or UID: ")
-        if not q or trim(q) == "" then msg = "cancelled"
+        local q = ask(TR("Search username or UID: ", "搜索用户名或 UID: "))
+        if not q or trim(q) == "" then msg = TR("cancelled", "已取消")
         else
-          local u = pickUserScreen(trim(q), "Block user")
-          if not u then msg = "cancelled"
+          local u = pickUserScreen(trim(q), TR("Block user", "屏蔽用户"))
+          if not u then msg = TR("cancelled", "已取消")
           else
             local d, err = api("POST", "/blocks/add", { uid = u.uid })
-            if not d then msg = showErr("err", err) else msg = "blocked " .. u.username load() end
+            if not d then msg = showErr("err", err) else msg = TR("blocked ", "已屏蔽 ") .. u.username load() end
           end
         end
       elseif ch == "x" then
         local b = blocks[sel]
-        if not b then msg = "nothing selected"
+        if not b then msg = TR("nothing selected", "未选择任何项")
         else
           local d, err = api("POST", "/blocks/remove", { uid = b.uid })
-          if not d then msg = showErr("err", err) else msg = "unblocked" load() end
+          if not d then msg = showErr("err", err) else msg = TR("unblocked", "已取消屏蔽") load() end
         end
       end
     end
@@ -1123,63 +1129,63 @@ local function accountScreen()
   loadMe()
   while true do
     clr()
-    W("Account\n\n")
+    W(TR("Account\n\n", "账户\n\n"))
     if not isLogin() then
-      W("Status: Guest (not registered)\n")
-      W("Guests can read public posts, but cannot post, comment, like or chat.\n\n")
-      W("r register   l login   q back\n")
+      W(TR("Status: Guest (not registered)\n", "状态: 访客 (未注册)\n"))
+      W(TR("Guests can read public posts, but cannot post, comment, like or chat.\n\n", "访客可浏览公开帖子，但不能发帖、评论、点赞或聊天。\n\n"))
+      W(TR("r register   l login   q back\n", "r 注册   l 登录   q 返回\n"))
     else
-      W("UID: " .. tostring(ST.uid) .. "\n")
-      W("Username: " .. tostring(ST.username) .. "\n")
+      W(TR("UID: ", "UID: ") .. tostring(ST.uid) .. "\n")
+      W(TR("Username: ", "用户名: ") .. tostring(ST.username) .. "\n")
       if me then
-        W(string.format("Friends: %d  Pending: %d  Blocks: %d\n",
+        W(TR("Friends: %d  Pending: %d  Blocks: %d\n", "好友: %d  待处理: %d  黑名单: %d\n",
           tonumber(me.friends) or 0, tonumber(me.pending_friends) or 0, tonumber(me.blocks) or 0))
       end
-      W("\nn rename   o logout   r refresh   q back\n")
+      W(TR("\nn rename   o logout   r refresh   q back\n", "\nn 改名   o 退出登录   r 刷新   q 返回\n"))
     end
     if msg ~= "" then W("\n" .. msg:sub(1, W0) .. "\n") end
-    W("\nAccount names are unique; UID can be used as a login fallback.\n")
+    W(TR("\nAccount names are unique; UID can be used as a login fallback.\n", "\n账户名唯一；可用 UID 作为登录备用方式。\n"))
     local c, k = pk()
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
       elseif not isLogin() then
         if ch == "r" then
-          local name = ask("Account name (unique): ")
-          if not name or trim(name) == "" then msg = "cancelled"
+          local name = ask(TR("Account name (unique): ", "账户名 (唯一): "))
+          if not name or trim(name) == "" then msg = TR("cancelled", "已取消")
           else
-            local pw = ask("Password (4-64 chars): ") or ""
-            local pw2 = ask("Confirm password: ") or ""
-            if pw ~= pw2 then msg = "passwords do not match"
+            local pw = ask(TR("Password (4-64 chars): ", "密码 (4-64 位): ")) or ""
+            local pw2 = ask(TR("Confirm password: ", "确认密码: ")) or ""
+            if pw ~= pw2 then msg = TR("passwords do not match", "两次密码不一致")
             else
               local d, err = api("POST", "/register", { username = trim(name), password = pw })
               if not d then msg = showErr("err", err)
-              else applyAuth(d) msg = "registered. Your UID: " .. tostring(d.uid) loadMe() end
+              else applyAuth(d) msg = TR("registered. Your UID: ", "注册成功。你的 UID: ") .. tostring(d.uid) loadMe() end
             end
           end
         elseif ch == "l" then
-          local acct = ask("Account name (or UID): ")
-          if not acct or trim(acct) == "" then msg = "cancelled"
+          local acct = ask(TR("Account name (or UID): ", "账户名 (或 UID): "))
+          if not acct or trim(acct) == "" then msg = TR("cancelled", "已取消")
           else
-            local pw = ask("Password: ") or ""
+            local pw = ask(TR("Password: ", "密码: ")) or ""
             local d, err = api("POST", "/login", { account = trim(acct), password = pw })
             if not d then msg = showErr("err", err)
-            else applyAuth(d) msg = "logged in as " .. tostring(d.username) loadMe() end
+            else applyAuth(d) msg = TR("logged in as ", "已登录为 ") .. tostring(d.username) loadMe() end
           end
         end
       else
         if ch == "r" then msg = "" loadMe()
         elseif ch == "n" then
-          local name = ask("New username: ")
-          if not name or trim(name) == "" then msg = "cancelled"
+          local name = ask(TR("New username: ", "新用户名: "))
+          if not name or trim(name) == "" then msg = TR("cancelled", "已取消")
           else
             local d, err = api("POST", "/me/rename", { username = trim(name) })
             if not d then msg = showErr("err", err)
-            else ST.username = d.username saveSession() msg = "renamed" loadMe() end
+            else ST.username = d.username saveSession() msg = TR("renamed", "已改名") loadMe() end
           end
         elseif ch == "o" then
-          local yn = ask("Logout? (y/n): ")
-          if yn and yn:lower():match("^%s*y") then clearAuth() me = nil msg = "logged out" end
+          local yn = ask(TR("Logout? (y/n): ", "退出登录? (y/n): "))
+          if yn and yn:lower():match("^%s*y") then clearAuth() me = nil msg = TR("logged out", "已退出登录") end
         end
       end
     end
@@ -1189,14 +1195,14 @@ end
 -- ---------- main menu ----------
 local function menuItems()
   local items = {
-    { key = "feed", label = "Feed / Posts" },
-    { key = "chat", label = "Chats (private & groups)" },
+    { key = "feed", label = TR("Feed / Posts", "动态 / 帖子") },
+    { key = "chat", label = TR("Chats (private & groups)", "聊天 (私聊与群组)") },
   }
   if isLogin() then
-    items[#items + 1] = { key = "friends", label = "Friends" }
-    items[#items + 1] = { key = "blocks", label = "Blacklist" }
+    items[#items + 1] = { key = "friends", label = TR("Friends", "好友") }
+    items[#items + 1] = { key = "blocks", label = TR("Blacklist", "黑名单") }
   end
-  items[#items + 1] = { key = "account", label = "Account (register / login)" }
+  items[#items + 1] = { key = "account", label = TR("Account (register / login)", "账户 (注册/登录)") }
   return items
 end
 
@@ -1206,13 +1212,13 @@ local function mainMenu()
     local items = menuItems()
     sel = clampSel(sel, #items)
     clr()
-    W(("MiniOS Social  |  " .. acctLine()):sub(1, W0) .. "\n\n")
+    W((TR("MiniOS Social  |  ", "MiniOS 社交  |  ") .. acctLine()):sub(1, W0) .. "\n\n")
     for i, it in ipairs(items) do
       W(((i == sel and "> " or "  ") .. i .. ". " .. it.label):sub(1, W0) .. "\n")
     end
     W("\n")
-    if not isLogin() then W("Guest mode: public posts only. Register in Account to post/chat.\n") end
-    W("arrows select  enter open  q quit\n")
+    if not isLogin() then W(TR("Guest mode: public posts only. Register in Account to post/chat.\n", "访客模式: 仅可浏览公开帖子。请在账户中注册后发帖/聊天。\n")) end
+    W(TR("arrows select  enter open  q quit\n", "方向键选择  回车打开  q 退出\n"))
     if msg ~= "" then W((" " .. msg):sub(1, W0) .. "\n") end
     local c, k = pk()
     if c or k then
@@ -1229,7 +1235,7 @@ local function mainMenu()
           msg = ""
           accountScreen()
         elseif not isLogin() then
-          msg = "login required: use Account to register or login"
+          msg = TR("login required: use Account to register or login", "需要登录: 请在账户中注册或登录")
         else
           msg = ""
           if key == "chat" then chatMenu()
@@ -1240,36 +1246,36 @@ local function mainMenu()
     end
   end
   clr()
-  W("chat: closed\n")
+  W(TR("chat: closed\n", "chat: 已关闭\n"))
 end
 
 -- ---------- CLI commands ----------
 local function cliRegister(rest)
   local name, pw = splitTwo(rest)
-  if name == "" or pw == "" then W("usage: chat register <account> <password>\n") return end
+  if name == "" or pw == "" then W(TR("usage: chat register <account> <password>\n", "用法: chat register <account> <password>\n")) return end
   local d, err = api("POST", "/register", { username = name, password = pw })
-  if not d then W("reg err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("reg err: ", "注册失败: ") .. tostring(err) .. "\n") return end
   applyAuth(d)
-  W("registered uid=" .. tostring(d.uid) .. " username=" .. tostring(d.username) .. "\n")
-  W("session saved. Account names are unique; keep your UID as login fallback.\n")
+  W(TR("registered uid=", "注册成功 uid=") .. tostring(d.uid) .. TR(" username=", " 用户名=") .. tostring(d.username) .. "\n")
+  W(TR("session saved. Account names are unique; keep your UID as login fallback.\n", "会话已保存。账户名唯一；请保留 UID 作为登录备用方式。\n"))
 end
 
 local function cliLogin(rest)
   local acct, pw = splitTwo(rest)
-  if acct == "" or pw == "" then W("usage: chat login <account|uid> <password>\n") return end
+  if acct == "" or pw == "" then W(TR("usage: chat login <account|uid> <password>\n", "用法: chat login <account|uid> <password>\n")) return end
   local d, err = api("POST", "/login", { account = acct, password = pw })
-  if not d then W("login err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("login err: ", "登录失败: ") .. tostring(err) .. "\n") return end
   applyAuth(d)
-  W("logged in uid=" .. tostring(d.uid) .. " username=" .. tostring(d.username) .. "\n")
+  W(TR("logged in uid=", "已登录 uid=") .. tostring(d.uid) .. TR(" username=", " 用户名=") .. tostring(d.username) .. "\n")
 end
 
 local function cliFeed(rest)
   local scope = trim(rest):lower()
   if scope == "" then scope = "all" end
   local d, err = api("GET", "/posts?scope=" .. urlq(scope) .. "&limit=50")
-  if not d then W("feed err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("feed err: ", "动态加载失败: ") .. tostring(err) .. "\n") return end
   local posts = d.posts or {}
-  if #posts == 0 then W("(no posts)\n") return end
+  if #posts == 0 then W(TR("(no posts)\n", "(暂无帖子)\n")) return end
   for _, p in ipairs(posts) do printPost(p, false) end
 end
 
@@ -1279,20 +1285,20 @@ local function cliPost(rest)
   if first:lower() == "public" then txt = trim(txt)
   elseif first:lower() == "friends" then vis = "friends" txt = trim(txt)
   else txt = trim(rest) end
-  if txt == "" then W("usage: chat post [public|friends] <text>\n") return end
+  if txt == "" then W(TR("usage: chat post [public|friends] <text>\n", "用法: chat post [public|friends] <text>\n")) return end
   local d, err = api("POST", "/posts", { content = txt, visibility = vis })
-  if not d then W("post err: " .. tostring(err) .. "\n") return end
-  W("ok #" .. tostring(d.id) .. " [" .. vis .. "]\n")
+  if not d then W(TR("post err: ", "发帖失败: ") .. tostring(err) .. "\n") return end
+  W(TR("ok #", "成功 #") .. tostring(d.id) .. " [" .. vis .. "]\n")
 end
 
 local function cliView(rest)
   local id = tonumber(firstToken(rest))
-  if not id then W("usage: chat view <id>\n") return end
+  if not id then W(TR("usage: chat view <id>\n", "用法: chat view <id>\n")) return end
   local d, err = api("GET", "/posts/" .. tostring(math.floor(id)))
-  if not d then W("view err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("view err: ", "查看失败: ") .. tostring(err) .. "\n") return end
   printPost(d.post, true)
   local cs = d.comments or {}
-  W("comments: " .. #cs .. "\n")
+  W(TR("comments: ", "评论: ") .. #cs .. "\n")
   for _, c in ipairs(cs) do
     W(string.format("  %s (%s): %s\n", tostring(c.username), tostring(c.uid), oneLine(mdInline(c.content))))
   end
@@ -1300,47 +1306,47 @@ end
 
 local function cliLike(rest)
   local id = tonumber(firstToken(rest))
-  if not id then W("usage: chat like <post-id>\n") return end
+  if not id then W(TR("usage: chat like <post-id>\n", "用法: chat like <post-id>\n")) return end
   local d, err = api("POST", "/posts/" .. tostring(math.floor(id)) .. "/like", {})
-  if not d then W("like err: " .. tostring(err) .. "\n") return end
-  W((d.liked and "liked" or "unliked") .. " count=" .. tostring(d.like_count) .. "\n")
+  if not d then W(TR("like err: ", "点赞失败: ") .. tostring(err) .. "\n") return end
+  W((d.liked and TR("liked", "已赞") or TR("unliked", "取消赞")) .. TR(" count=", " 总数=") .. tostring(d.like_count) .. "\n")
 end
 
 local function cliComment(rest)
   local idtxt, txt = splitTwo(rest)
   local id = tonumber(idtxt)
-  if not id or trim(txt) == "" then W("usage: chat comment <id> <text>\n") return end
+  if not id or trim(txt) == "" then W(TR("usage: chat comment <id> <text>\n", "用法: chat comment <id> <text>\n")) return end
   local d, err = api("POST", "/posts/" .. tostring(math.floor(id)) .. "/comments", { content = txt })
-  if not d then W("comment err: " .. tostring(err) .. "\n") return end
-  W("ok comment #" .. tostring(d.id) .. "\n")
+  if not d then W(TR("comment err: ", "评论失败: ") .. tostring(err) .. "\n") return end
+  W(TR("ok comment #", "评论成功 #") .. tostring(d.id) .. "\n")
 end
 
 local function cliUsers(rest)
   local q = trim(rest)
-  if q == "" then W("usage: chat users <query>\n") return end
+  if q == "" then W(TR("usage: chat users <query>\n", "用法: chat users <query>\n")) return end
   local d, err = api("GET", "/users?q=" .. urlq(q))
-  if not d then W("users err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("users err: ", "用户查询失败: ") .. tostring(err) .. "\n") return end
   local us = d.users or {}
-  if #us == 0 then W("(none)\n") return end
+  if #us == 0 then W(TR("(none)\n", "(无)\n")) return end
   for _, u in ipairs(us) do W(tostring(u.username) .. " (" .. tostring(u.uid) .. ")\n") end
 end
 
 local function cliFriends()
   local d, err = api("GET", "/friends")
-  if not d then W("friends err: " .. tostring(err) .. "\n") return end
-  W("friends:\n")
+  if not d then W(TR("friends err: ", "好友查询失败: ") .. tostring(err) .. "\n") return end
+  W(TR("friends:\n", "好友:\n"))
   for _, f in ipairs(d.friends or {}) do W("  " .. tostring(f.username) .. " (" .. tostring(f.uid) .. ")\n") end
-  W("incoming:\n")
+  W(TR("incoming:\n", "收到的请求:\n"))
   for _, f in ipairs(d.incoming or {}) do W("  " .. tostring(f.username) .. " (" .. tostring(f.uid) .. ")\n") end
-  W("outgoing:\n")
+  W(TR("outgoing:\n", "发出的请求:\n"))
   for _, f in ipairs(d.outgoing or {}) do W("  " .. tostring(f.username) .. " (" .. tostring(f.uid) .. ")\n") end
 end
 
 local function cliBlocks()
   local d, err = api("GET", "/blocks")
-  if not d then W("blocks err: " .. tostring(err) .. "\n") return end
+  if not d then W(TR("blocks err: ", "黑名单查询失败: ") .. tostring(err) .. "\n") return end
   local bs = d.blocks or {}
-  if #bs == 0 then W("(blacklist empty)\n") return end
+  if #bs == 0 then W(TR("(blacklist empty)\n", "(黑名单为空)\n")) return end
   for _, b in ipairs(bs) do W(tostring(b.username) .. " (" .. tostring(b.uid) .. ")\n") end
 end
 
@@ -1350,27 +1356,27 @@ local function cliGroups(rest)
   rest2 = rest2 or ""
   if sub == "" or sub == "groups" then
     local d, err = api("GET", "/groups")
-    if not d then W("groups err: " .. tostring(err) .. "\n") return end
+    if not d then W(TR("groups err: ", "群组查询失败: ") .. tostring(err) .. "\n") return end
     for _, gr in ipairs(d.groups or {}) do
-      W(string.format("#%d %s members:%d last:%s\n", tonumber(gr.id) or 0,
+      W(TR("#%d %s members:%d last:%s\n", "#%d %s 成员:%d 最新:%s\n", tonumber(gr.id) or 0,
         tostring(gr.name), tonumber(gr.member_count) or 0, oneLine(gr.last_message or "")))
     end
     return
   end
   if sub == "gnew" or sub == "create" then
     local name = trim(rest2)
-    if name == "" then W("usage: chat gnew <name>\n") return end
+    if name == "" then W(TR("usage: chat gnew <name>\n", "用法: chat gnew <name>\n")) return end
     local d, err = api("POST", "/groups", { name = name })
-    if not d then W("gnew err: " .. tostring(err) .. "\n") else W("ok group #" .. tostring(d.id) .. "\n") end
+    if not d then W(TR("gnew err: ", "创建群组失败: ") .. tostring(err) .. "\n") else W(TR("ok group #", "已创建群组 #") .. tostring(d.id) .. "\n") end
     return
   end
   if sub == "ginfo" then
     local id = tonumber(firstToken(rest2))
-    if not id then W("usage: chat ginfo <id>\n") return end
+    if not id then W(TR("usage: chat ginfo <id>\n", "用法: chat ginfo <id>\n")) return end
     local d, err = api("GET", "/groups/" .. tostring(math.floor(id)))
-    if not d then W("ginfo err: " .. tostring(err) .. "\n") return end
+    if not d then W(TR("ginfo err: ", "群组信息查询失败: ") .. tostring(err) .. "\n") return end
     local gr = d.group
-    W("#" .. tostring(gr.id) .. " " .. tostring(gr.name) .. " owner=" .. tostring(gr.owner_uid) .. "\n")
+    W("#" .. tostring(gr.id) .. " " .. tostring(gr.name) .. TR(" owner=", " 群主=") .. tostring(gr.owner_uid) .. "\n")
     for _, m in ipairs(gr.members or {}) do
       W(string.format("  %s [%s] (%s)\n", tostring(m.username), tostring(m.role), tostring(m.uid)))
     end
@@ -1379,39 +1385,39 @@ local function cliGroups(rest)
   if sub == "gadd" or sub == "gremove" then
     local idtxt, uid = splitTwo(rest2)
     local id = tonumber(idtxt)
-    if not id or trim(uid) == "" then W("usage: chat " .. sub .. " <id> <uid>\n") return end
+    if not id or trim(uid) == "" then W(TR("usage: chat ", "用法: chat ") .. sub .. " <id> <uid>\n") return end
     local path = "/groups/" .. tostring(math.floor(id)) .. (sub == "gadd" and "/members/add" or "/members/remove")
     local d, err = api("POST", path, { uid = trim(uid):upper() })
-    if not d then W(sub .. " err: " .. tostring(err) .. "\n") else W("ok\n") end
+    if not d then W(sub .. TR(" err: ", " 失败: ") .. tostring(err) .. "\n") else W(TR("ok\n", "成功\n")) end
     return
   end
   if sub == "gleave" then
     local id = tonumber(firstToken(rest2))
-    if not id then W("usage: chat gleave <id>\n") return end
+    if not id then W(TR("usage: chat gleave <id>\n", "用法: chat gleave <id>\n")) return end
     local d, err = api("POST", "/groups/" .. tostring(math.floor(id)) .. "/leave", {})
-    if not d then W("gleave err: " .. tostring(err) .. "\n") else W("ok\n") end
+    if not d then W(TR("gleave err: ", "退出群组失败: ") .. tostring(err) .. "\n") else W(TR("ok\n", "成功\n")) end
     return
   end
   if sub == "gmsgs" then
     local idtxt, after = splitTwo(rest2)
     local id = tonumber(idtxt)
-    if not id then W("usage: chat gmsgs <id> [after-id]\n") return end
+    if not id then W(TR("usage: chat gmsgs <id> [after-id]\n", "用法: chat gmsgs <id> [after-id]\n")) return end
     local path = "/groups/" .. tostring(math.floor(id)) .. "/messages"
     if tonumber(after) and tonumber(after) > 0 then path = path .. "?after=" .. tostring(math.floor(tonumber(after))) end
     local d, err = api("GET", path)
-    if not d then W("gmsgs err: " .. tostring(err) .. "\n") return end
+    if not d then W(TR("gmsgs err: ", "群消息查询失败: ") .. tostring(err) .. "\n") return end
     printMessages(d.messages)
     return
   end
   if sub == "gsend" then
     local idtxt, txt = splitTwo(rest2)
     local id = tonumber(idtxt)
-    if not id or trim(txt) == "" then W("usage: chat gsend <id> <text>\n") return end
+    if not id or trim(txt) == "" then W(TR("usage: chat gsend <id> <text>\n", "用法: chat gsend <id> <text>\n")) return end
     local d, err = api("POST", "/groups/" .. tostring(math.floor(id)) .. "/messages", { content = txt })
-    if not d then W("gsend err: " .. tostring(err) .. "\n") else W("ok #" .. tostring(d.id) .. "\n") end
+    if not d then W(TR("gsend err: ", "发送群消息失败: ") .. tostring(err) .. "\n") else W(TR("ok #", "成功 #") .. tostring(d.id) .. "\n") end
     return
   end
-  W("usage: chat groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n")
+  W(TR("usage: chat groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n", "用法: chat groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n"))
 end
 
 local function cliChats(rest)
@@ -1420,42 +1426,42 @@ local function cliChats(rest)
   rest2 = rest2 or ""
   if sub == "chats" then
     local d, err = api("GET", "/chats")
-    if not d then W("chats err: " .. tostring(err) .. "\n") return end
+    if not d then W(TR("chats err: ", "会话查询失败: ") .. tostring(err) .. "\n") return end
     for _, c in ipairs(d.chats or {}) do
-      W(string.format("%s (%s) unread:%d last:%s\n", tostring(c.username), tostring(c.uid),
+      W(TR("%s (%s) unread:%d last:%s\n", "%s (%s) 未读:%d 最新:%s\n", tostring(c.username), tostring(c.uid),
         tonumber(c.unread) or 0, oneLine(c.last_message or "")))
     end
     return
   end
   if sub == "pm" then
     local uid, txt = splitTwo(rest2)
-    if uid == "" or trim(txt) == "" then W("usage: chat pm <uid> <text>\n") return end
+    if uid == "" or trim(txt) == "" then W(TR("usage: chat pm <uid> <text>\n", "用法: chat pm <uid> <text>\n")) return end
     local d, err = api("POST", "/private/" .. urlq(uid:upper()) .. "/messages", { content = txt })
-    if not d then W("pm err: " .. tostring(err) .. "\n") else W("ok #" .. tostring(d.id) .. "\n") end
+    if not d then W(TR("pm err: ", "私信发送失败: ") .. tostring(err) .. "\n") else W(TR("ok #", "成功 #") .. tostring(d.id) .. "\n") end
     return
   end
   if sub == "msgs" then
     local uid, after = splitTwo(rest2)
-    if uid == "" then W("usage: chat msgs <uid> [after-id]\n") return end
+    if uid == "" then W(TR("usage: chat msgs <uid> [after-id]\n", "用法: chat msgs <uid> [after-id]\n")) return end
     local path = "/private/" .. urlq(uid:upper()) .. "/messages"
     if tonumber(after) and tonumber(after) > 0 then path = path .. "?after=" .. tostring(math.floor(tonumber(after))) end
     local d, err = api("GET", path)
-    if not d then W("msgs err: " .. tostring(err) .. "\n") return end
+    if not d then W(TR("msgs err: ", "私信查询失败: ") .. tostring(err) .. "\n") return end
     printMessages(d.messages)
     return
   end
-  W("usage: chat chats | pm <uid> <text> | msgs <uid> [after]\n")
+  W(TR("usage: chat chats | pm <uid> <text> | msgs <uid> [after]\n", "用法: chat chats | pm <uid> <text> | msgs <uid> [after]\n"))
 end
 
 local function cliHelp()
-  W("chat - MiniOS social (server: " .. ST.base .. ")\n")
-  W("markdown: **bold**, *italic*, `code`, # headings, lists, > quotes, ``` blocks, [links](url)\n")
-  W("account: register <account> <pw> | login <account|uid> <pw> | logout | whoami | server [url]\n")
-  W("feed: feed [public|friends|all|mine] | post [public|friends] <text> | view <id> | like <id> | comment <id> <text> | delete <id>\n")
-  W("users: users <query> | user <uid> | friends | addfriend <uid> | accept <uid> | reject <uid> | cancel <uid> | unfriend <uid>\n")
-  W("blocks: blocks | block <uid> | unblock <uid>\n")
-  W("groups: groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n")
-  W("chat: chats | pm <uid> <text> | msgs <uid> [after]\n")
+  W(TR("chat - MiniOS social (server: ", "chat - MiniOS 社交 (服务器: ") .. ST.base .. ")\n")
+  W(TR("markdown: **bold**, *italic*, `code`, # headings, lists, > quotes, ``` blocks, [links](url)\n", "markdown: **粗体**, *斜体*, `代码`, # 标题, 列表, > 引用, ``` 代码块, [链接](url)\n"))
+  W(TR("account: register <account> <pw> | login <account|uid> <pw> | logout | whoami | server [url]\n", "账户: register <account> <pw> | login <account|uid> <pw> | logout | whoami | server [url]\n"))
+  W(TR("feed: feed [public|friends|all|mine] | post [public|friends] <text> | view <id> | like <id> | comment <id> <text> | delete <id>\n", "动态: feed [public|friends|all|mine] | post [public|friends] <text> | view <id> | like <id> | comment <id> <text> | delete <id>\n"))
+  W(TR("users: users <query> | user <uid> | friends | addfriend <uid> | accept <uid> | reject <uid> | cancel <uid> | unfriend <uid>\n", "用户: users <query> | user <uid> | friends | addfriend <uid> | accept <uid> | reject <uid> | cancel <uid> | unfriend <uid>\n"))
+  W(TR("blocks: blocks | block <uid> | unblock <uid>\n", "黑名单: blocks | block <uid> | unblock <uid>\n"))
+  W(TR("groups: groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n", "群组: groups | gnew <name> | ginfo <id> | gadd <id> <uid> | gremove <id> <uid> | gleave <id> | gmsgs <id> [after] | gsend <id> <text>\n"))
+  W(TR("chat: chats | pm <uid> <text> | msgs <uid> [after]\n", "聊天: chats | pm <uid> <text> | msgs <uid> [after]\n"))
 end
 
 D.chat = function(a)
@@ -1467,18 +1473,18 @@ D.chat = function(a)
   elseif sub == "server" then
     local u = trim(rest)
     if u == "" then W(ST.base .. "\n")
-    elseif u == "default" then ST.base = DEFAULT_BASE saveServer() W("server=" .. ST.base .. "\n")
-    else ST.base = u:gsub("/+$", "") saveServer() W("server=" .. ST.base .. "\n") end
+    elseif u == "default" then ST.base = DEFAULT_BASE saveServer() W(TR("server=", "服务器=") .. ST.base .. "\n")
+    else ST.base = u:gsub("/+$", "") saveServer() W(TR("server=", "服务器=") .. ST.base .. "\n") end
   elseif sub == "register" or sub == "reg" then cliRegister(rest)
   elseif sub == "login" then cliLogin(rest)
-  elseif sub == "logout" then clearAuth() W("logged out (guest mode)\n")
+  elseif sub == "logout" then clearAuth() W(TR("logged out (guest mode)\n", "已退出登录 (访客模式)\n"))
   elseif sub == "whoami" or sub == "me" then
-    if not isLogin() then W("guest\n")
+    if not isLogin() then W(TR("guest\n", "访客\n"))
     else
       local d, err = api("GET", "/me")
-      if not d then W("me err: " .. tostring(err) .. "\n")
+      if not d then W(TR("me err: ", "账户信息查询失败: ") .. tostring(err) .. "\n")
       else
-        W(string.format("uid=%s username=%s friends=%d pending=%d blocks=%d\n",
+        W(TR("uid=%s username=%s friends=%d pending=%d blocks=%d\n", "uid=%s 用户名=%s 好友=%d 待处理=%d 黑名单=%d\n",
           tostring(d.uid), tostring(d.username), tonumber(d.friends) or 0,
           tonumber(d.pending_friends) or 0, tonumber(d.blocks) or 0))
       end
@@ -1490,40 +1496,40 @@ D.chat = function(a)
   elseif sub == "comment" then cliComment(rest)
   elseif sub == "delete" then
     local id = tonumber(firstToken(rest))
-    if not id then W("usage: chat delete <id>\n") return end
+    if not id then W(TR("usage: chat delete <id>\n", "用法: chat delete <id>\n")) return end
     local d, err = api("POST", "/posts/" .. tostring(math.floor(id)) .. "/delete", {})
-    if not d then W("delete err: " .. tostring(err) .. "\n") else W("ok\n") end
+    if not d then W(TR("delete err: ", "删除失败: ") .. tostring(err) .. "\n") else W(TR("ok\n", "成功\n")) end
   elseif sub == "users" then cliUsers(rest)
   elseif sub == "user" then
     local uid = firstToken(rest):upper()
-    if uid == "" then W("usage: chat user <uid>\n") return end
+    if uid == "" then W(TR("usage: chat user <uid>\n", "用法: chat user <uid>\n")) return end
     local d, err = api("GET", "/users/" .. urlq(uid))
-    if not d then W("user err: " .. tostring(err) .. "\n")
+    if not d then W(TR("user err: ", "用户查询失败: ") .. tostring(err) .. "\n")
     else
-      W(string.format("%s (%s) joined=%s", tostring(d.username), tostring(d.uid), fdate(d.created_at)))
-      if d.is_friend then W(" friend") end
-      if d.is_blocked then W(" blocked") end
+      W(TR("%s (%s) joined=%s", "%s (%s) 加入=%s", tostring(d.username), tostring(d.uid), fdate(d.created_at)))
+      if d.is_friend then W(TR(" friend", " 好友")) end
+      if d.is_blocked then W(TR(" blocked", " 已屏蔽")) end
       W("\n")
     end
   elseif sub == "friends" then cliFriends()
   elseif sub == "addfriend" or sub == "accept" or sub == "reject" or sub == "cancel" or sub == "unfriend" then
     local uid = firstToken(rest):upper()
-    if uid == "" then W("usage: chat " .. sub .. " <uid>\n") return end
+    if uid == "" then W(TR("usage: chat ", "用法: chat ") .. sub .. " <uid>\n") return end
     local map = { addfriend = "request", accept = "accept", reject = "reject", cancel = "cancel", unfriend = "remove" }
     local d, err = api("POST", "/friends/" .. map[sub], { uid = uid })
-    if not d then W(sub .. " err: " .. tostring(err) .. "\n")
-    else W("ok" .. (d.status and (" " .. d.status) or "") .. "\n") end
+    if not d then W(sub .. TR(" err: ", " 失败: ") .. tostring(err) .. "\n")
+    else W(TR("ok", "成功") .. (d.status and (" " .. d.status) or "") .. "\n") end
   elseif sub == "blocks" then cliBlocks()
   elseif sub == "block" or sub == "unblock" then
     local uid = firstToken(rest):upper()
-    if uid == "" then W("usage: chat " .. sub .. " <uid>\n") return end
+    if uid == "" then W(TR("usage: chat ", "用法: chat ") .. sub .. " <uid>\n") return end
     local d, err = api("POST", "/blocks/" .. (sub == "block" and "add" or "remove"), { uid = uid })
-    if not d then W(sub .. " err: " .. tostring(err) .. "\n") else W("ok\n") end
+    if not d then W(sub .. TR(" err: ", " 失败: ") .. tostring(err) .. "\n") else W(TR("ok\n", "成功\n")) end
   elseif sub == "groups" or sub == "gnew" or sub == "ginfo" or sub == "gadd" or sub == "gremove" or sub == "gleave" or sub == "gmsgs" or sub == "gsend" then
     cliGroups(a)
   elseif sub == "chats" or sub == "pm" or sub == "msgs" then
     cliChats(a)
   else
-    W("unknown command. try: chat help\n")
+    W(TR("unknown command. try: chat help\n", "未知命令，请尝试: chat help\n"))
   end
 end

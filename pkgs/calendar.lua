@@ -1,8 +1,13 @@
--- calendar 1.0 - month calendar viewer (adds: calendar; deps: ui)
+-- calendar 1.1 - month calendar viewer (adds: calendar; deps: ui)
 -- Usage: calendar [month year]
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -20,8 +25,10 @@ local function chof(c)
 end
 
 local MONTHS = {
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  { "January", "一月" }, { "February", "二月" }, { "March", "三月" },
+  { "April", "四月" }, { "May", "五月" }, { "June", "六月" },
+  { "July", "七月" }, { "August", "八月" }, { "September", "九月" },
+  { "October", "十月" }, { "November", "十一月" }, { "December", "十二月" },
 }
 
 local function daysIn(y, m)
@@ -61,9 +68,9 @@ D.calendar = function(a)
     local today = (ty and y == ty and m == tm) and td or nil
     local out = {}
     local function add(s) out[#out + 1] = s end
-    add(string.format("  %s %d", MONTHS[m], y))
+    add(TR("  %s %d", "  %s %d", TR(MONTHS[m][1], MONTHS[m][2]), y))
     add("")
-    add(" Su Mo Tu We Th Fr Sa")
+    add(TR(" Su Mo Tu We Th Fr Sa", " 日 一 二 三 四 五 六"))
     local first = weekday(y, m, 1)
     local n = daysIn(y, m)
     local line = ""
@@ -81,9 +88,9 @@ D.calendar = function(a)
     end
     add("")
     if today then
-      add(string.format("Today: %04d-%02d-%02d", ty, tm, td))
+      add(TR("Today: %04d-%02d-%02d", "今天: %04d-%02d-%02d", ty, tm, td))
     end
-    add("arrows month/year   t today   q quit")
+    add(TR("arrows month/year   t today   q quit", "方向键 切换月份/年份   t 今天   q 退出"))
     for i = 1, math.min(#out, H0) do
       W(out[i]:sub(1, W0) .. "\n")
     end
@@ -106,5 +113,5 @@ D.calendar = function(a)
     end
   end
   clr()
-  W("calendar: closed\n")
+  W(TR("calendar: closed\n", "日历: 已关闭\n"))
 end

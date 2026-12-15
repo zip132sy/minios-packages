@@ -1,10 +1,16 @@
--- reactor 1.0 - reactor monitor and control (adds: reactor; deps: ui)
+-- reactor 1.2 - reactor monitor and control (adds: reactor; deps: ui)
 -- Usage: reactor [component-address]
 -- Works with Big Reactors / Extreme Reactors (br_reactor) and other OC reactor
 -- components exposing the same getter methods.
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -95,36 +101,36 @@ local function draw(p, addr, typ, msg)
   clr()
   local act = call(p, "isActive")
   if act == nil then act = call(p, "getActive") end
-  local state = act == true and "ACTIVE" or (act == false and "OFF" or "n/a")
+  local state = act == true and TR("ACTIVE", "运行中") or (act == false and TR("OFF", "关闭") or "n/a")
   local out = {}
   local function add(s) out[#out + 1] = s end
-  add("Reactor " .. tostring(typ) .. " @" .. tostring(addr) .. "  [" .. state .. "]")
+  add(TR("Reactor ", "反应堆 ") .. tostring(typ) .. " @" .. tostring(addr) .. "  [" .. state .. "]")
   local es = call(p, "getEnergyStored") or call(p, "getEnergy")
   local ec = call(p, "getEnergyCapacity") or call(p, "getMaxEnergyStored")
   local ev, eb = amount(es, ec)
-  add(string.format("%-11s%s  %s", "Energy", ev, eb))
+  add(string.format("%-11s%s  %s", TR("Energy", "能量"), ev, eb))
   local fuel = call(p, "getFuelAmount") or call(p, "getFuel")
   local fmax = call(p, "getFuelAmountMax") or call(p, "getFuelMax")
   local fv, fb = amount(fuel, fmax)
-  add(string.format("%-11s%s  %s", "Fuel", fv, fb))
+  add(string.format("%-11s%s  %s", TR("Fuel", "燃料"), fv, fb))
   local waste = call(p, "getWasteAmount")
   local wmax = call(p, "getWasteAmountMax")
   if waste ~= nil or wmax ~= nil then
     local wv, wb = amount(waste, wmax)
-    add(string.format("%-11s%s  %s", "Waste", wv, wb))
+    add(string.format("%-11s%s  %s", TR("Waste", "废料"), wv, wb))
   end
   local ft = call(p, "getFuelTemperature") or call(p, "getTemperature")
   local ct = call(p, "getCasingTemperature")
-  add(string.format("%-11s%s", "Fuel temp", type(ft) == "number" and (num(ft) .. " C") or "n/a"))
-  add(string.format("%-11s%s", "Casing temp", type(ct) == "number" and (num(ct) .. " C") or "n/a"))
+  add(string.format("%-11s%s", TR("Fuel temp", "燃料温度"), type(ft) == "number" and (num(ft) .. TR(" C", " °C")) or "n/a"))
+  add(string.format("%-11s%s", TR("Casing temp", "外壳温度"), type(ct) == "number" and (num(ct) .. TR(" C", " °C")) or "n/a"))
   local heat = call(p, "getReactorHeat") or call(p, "getHeat")
   local hmax = call(p, "getMaxHeat") or call(p, "getReactorHeatMax") or call(p, "getHeatMax")
   if heat ~= nil or hmax ~= nil then
     local hv, hb = amount(heat, hmax)
-    add(string.format("%-11s%s  %s", "Heat", hv, hb))
+    add(string.format("%-11s%s  %s", TR("Heat", "热量"), hv, hb))
   end
   local prod = call(p, "getEnergyProducedLastTick") or call(p, "getPowerOutput") or call(p, "getOutput")
-  add(string.format("%-11s%s", "Output", type(prod) == "number" and (num(prod) .. " RF/t") or "n/a"))
+  add(string.format("%-11s%s", TR("Output", "输出"), type(prod) == "number" and (num(prod) .. TR(" RF/t", " RF/t")) or "n/a"))
   local rods = call(p, "getNumberOfControlRods") or call(p, "getControlRodCount")
   if type(rods) == "number" then
     local sum, n = 0, 0
@@ -132,12 +138,12 @@ local function draw(p, addr, typ, msg)
       local v = call(p, "getControlRodLevel", i)
       if type(v) == "number" then sum = sum + v n = n + 1 end
     end
-    local s = "rods " .. num(rods)
-    if n > 0 then s = s .. string.format("  avg %s%%", num(sum / n)) end
+    local s = TR("rods ", "控制棒 ") .. num(rods)
+    if n > 0 then s = s .. TR("  avg %s%%", "  平均 %s%%", num(sum / n)) end
     add(s)
   end
   if msg and msg ~= "" then add(msg) end
-  add("t toggle active   r refresh   q quit")
+  add(TR("t toggle active   r refresh   q quit", "t 切换开关   r 刷新   q 退出"))
   for i = 1, math.min(#out, H0) do
     W(out[i]:sub(1, W0) .. "\n")
   end
@@ -145,7 +151,7 @@ end
 
 D.reactor = function(a)
   local addr, p, typ = find("reactor", a)
-  if not p then W("no reactor\n") return end
+  if not p then W(TR("no reactor\n", "未找到反应堆\n")) return end
   clr()
   local msg = ""
   while true do
@@ -160,13 +166,13 @@ D.reactor = function(a)
         if act == nil then act = call(p, "getActive") end
         if p.setActive then
           local ok, r = pcall(p.setActive, not act)
-          msg = ok and r ~= false and "toggled" or "toggle failed"
+          msg = ok and r ~= false and TR("toggled", "已切换") or TR("toggle failed", "切换失败")
         else
-          msg = "no setActive"
+          msg = TR("no setActive", "无 setActive")
         end
       end
     end
   end
   clr()
-  W("reactor: closed\n")
+  W(TR("reactor: closed\n", "reactor: 已关闭\n"))
 end

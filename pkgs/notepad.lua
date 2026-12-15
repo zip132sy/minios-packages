@@ -1,4 +1,4 @@
--- notepad 1.0 - full-screen notepad with open/save (adds: notepad; deps: ui)
+-- notepad 1.1 - full-screen notepad with open/save (adds: notepad; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local u = unicode or {
@@ -7,6 +7,11 @@ local u = unicode or {
   char = function(c) return string.char(c) end,
 }
 local W0, H0 = g.getResolution()
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 local rows = math.max(1, H0 - 2)
 local T = { "" }
 local cy, cx, top, hoff = 1, 1, 1, 0
@@ -70,15 +75,15 @@ local function redraw()
     local l = T[n]
     if l and #l > 0 then g.set(1, i + 1, u.sub(l, hoff + 1, hoff + W0)) end
   end
-  local name = fn == "" and "[No Name]" or fn
-  local left = " " .. name .. (dirty and " [Modified]" or "")
+  local name = fn == "" and TR("[No Name]", "[未命名]") or fn
+  local left = " " .. name .. (dirty and TR(" [Modified]", " [已修改]") or "")
   local right = cy .. "," .. cx .. " "
   local pad = W0 - #left - #right
   if pad < 0 then pad = 0 end
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, (left .. string.rep(" ", pad) .. right):sub(1, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, (msg ~= "" and msg or " Esc: menu   arrows/enter/backspace edit"):sub(1, W0))
+  g.set(1, H0, (msg ~= "" and msg or TR(" Esc: menu   arrows/enter/backspace edit", " Esc: 菜单   方向键/回车/退格 编辑")):sub(1, W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff
@@ -111,7 +116,7 @@ local function ask(label, init)
 end
 
 local function confirm()
-  bar(" Save changes? (y/n/c) ")
+  bar(TR(" Save changes? (y/n/c) ", " 保存更改? (y/n/c) "))
   while true do
     local c, k = pk()
     local ch = chof(c)
@@ -136,10 +141,10 @@ local function saveAs(name)
   mkdirp(p)
   local d = table.concat(T, "\n")
   if V(p, d) then
-    fn = p dirty = false msg = "saved " .. p .. " (" .. #d .. "B)"
+    fn = p dirty = false msg = TR("saved ", "已保存 ") .. p .. " (" .. #d .. TR("B", "字节") .. ")"
     return true
   end
-  msg = "save failed: " .. p
+  msg = TR("save failed: ", "保存失败: ") .. p
   return false
 end
 
@@ -150,33 +155,33 @@ local function loadFile(name)
   msg = ""
   if d then
     T = split(d)
-    msg = "opened " .. p .. " (" .. #d .. "B)"
+    msg = TR("opened ", "已打开 ") .. p .. " (" .. #d .. TR("B", "字节") .. ")"
   else
     T = { "" }
-    msg = "new file: " .. p
+    msg = TR("new file: ", "新文件: ") .. p
   end
 end
 
 local function newBuf()
   T = { "" } fn = "" dirty = false
   cy, cx, top, hoff = 1, 1, 1, 0
-  msg = "new buffer"
+  msg = TR("new buffer", "新缓冲区")
 end
 
 local function manage()
-  bar(" Esc menu: s save  a save as  o open  n new  q quit  c cancel")
+  bar(TR(" Esc menu: s save  a save as  o open  n new  q quit  c cancel", " Esc 菜单: s 保存  a 另存为  o 打开  n 新建  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
     if k == 1 or c == 1 or c == 27 or ch == "c" then return "stay" end
     if ch == "s" then
       if fn == "" then
-        local n = ask("Save as: ", "")
+        local n = ask(TR("Save as: ", "另存为: "), "")
         if n and n ~= "" then saveAs(n) end
       else saveAs(fn) end
       return "stay"
     elseif ch == "a" then
-      local n = ask("Save as: ", fn)
+      local n = ask(TR("Save as: ", "另存为: "), fn)
       if n and n ~= "" then saveAs(n) end
       return "stay"
     elseif ch == "o" then
@@ -185,7 +190,7 @@ local function manage()
       if r == "y" then
         if not saveAs(fn) then return "stay" end
       elseif r == "c" then return "stay" end
-      local n = ask("Open: ", fn)
+      local n = ask(TR("Open: ", "打开: "), fn)
       if n and n ~= "" then loadFile(n) end
       return "stay"
     elseif ch == "n" then
@@ -201,7 +206,7 @@ local function manage()
       local r = confirm()
       if r == "y" then
         if fn == "" then
-          local n = ask("Save as: ", "")
+          local n = ask(TR("Save as: ", "另存为: "), "")
           if n and n ~= "" and saveAs(n) then return "quit" end
           return "stay"
         end
@@ -295,5 +300,5 @@ D.notepad = function(a)
   end
   g.setBackground(BLACK) g.setForeground(WHITE)
   if UI and UI.clear then UI.clear() else L() end
-  W("notepad: closed " .. (fn == "" and "buffer" or fn) .. "\n")
+  W(TR("notepad: closed ", "记事本: 已关闭 ") .. (fn == "" and TR("buffer", "缓冲区") or fn) .. "\n")
 end

@@ -1,10 +1,16 @@
--- snake 1.1 - small snake game, arrow keys move, q quits (adds: snake; deps: ui)
+-- snake 1.2 - small snake game, arrow keys move, q quits (adds: snake; deps: ui)
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
+
 D.snake = function()
   local g = fd("gpu")
   local w, h = g.getResolution()
   local bw = math.min(w - 4, 40)
   local bh = math.min(h - 5, 16)
-  if bw < 8 or bh < 6 then W("scr small\n")return end
+  if bw < 8 or bh < 6 then W(TR("scr small\n", "屏幕太小\n"))return end
   local ox = math.floor((w - bw) / 2) + 1
   local oy = math.floor((h - bh) / 2) + 1
 
@@ -52,7 +58,7 @@ D.snake = function()
       g.set(ox + p.x - 1, oy + p.y - 1, i == 1 and "@" or "o")
     end
     local sy = math.min(h, oy + bh + 1)
-    g.set(1, sy, "snake: arrows move, q quits   score " .. score .. "   ")
+    g.set(1, sy, TR("snake: arrows move, q quits   score ", "贪吃蛇: 方向键移动, q 退出   得分 ") .. score .. "   ")
   end
 
   -- Fixed-step loop: key events (key_up, auto-repeat, ...) never shorten the
@@ -98,5 +104,5 @@ D.snake = function()
     end
   end
   if UI and UI.clear then UI.clear() end
-  W("score " .. score .. "\n")
+  W(TR("score ", "得分 ") .. score .. "\n")
 end

@@ -1,8 +1,14 @@
--- mines 1.0 - minesweeper game (adds: mines; deps: ui)
+-- mines 1.1 - minesweeper game (adds: mines; deps: ui)
 -- Usage: mines [easy|medium|hard]   (default easy)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -147,7 +153,7 @@ local function draw()
   bg(0) fg(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
   if header then
-    g.set(1, 1, ("Mines " .. nm .. "   flags " .. flagCount() .. "/" .. nm):sub(1, W0))
+    g.set(1, 1, (TR("Mines ", "扫雷 ") .. nm .. TR("   flags ", "   旗子 ") .. flagCount() .. "/" .. nm):sub(1, W0))
   end
   for y = 1, ny do
     for x = 1, nx do
@@ -179,11 +185,11 @@ local function draw()
   bg(0) fg(0xFFFFFF)
   local help
   if exploded then
-    help = "BOOM! r restart  q quit"
+    help = TR("BOOM! r restart  q quit", "爆炸! r 重新开始  q 退出")
   elseif won then
-    help = "You win! r restart  q quit"
+    help = TR("You win! r restart  q quit", "你赢了! r 重新开始  q 退出")
   else
-    help = "arrows move  enter open  f flag  r restart  q quit"
+    help = TR("arrows move  enter open  f flag  r restart  q quit", "方向键 移动  回车 打开  f 插旗  r 重新开始  q 退出")
   end
   local hy = oy + ny
   if hy > H0 then hy = H0 end
@@ -195,7 +201,7 @@ D.mines = function(a)
   if not LEVELS[name] then name = "easy" end
   local lv = LEVELS[name]
   if lv[1] * 2 > W0 or lv[2] + 2 > H0 then
-    W("scr small\n")
+    W(TR("scr small\n", "屏幕太小\n"))
     return
   end
   clr()
@@ -231,7 +237,7 @@ D.mines = function(a)
   end
   bg(0) fg(0xFFFFFF)
   clr()
-  if exploded then W("mines: boom\n")
-  elseif won then W("mines: win\n")
-  else W("mines: closed\n") end
+  if exploded then W(TR("mines: boom\n", "mines: 爆炸\n"))
+  elseif won then W(TR("mines: win\n", "mines: 胜利\n"))
+  else W(TR("mines: closed\n", "mines: 已关闭\n")) end
 end

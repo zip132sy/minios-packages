@@ -1,7 +1,13 @@
--- 2048 1.0 - slide and merge number tiles (adds: 2048; deps: ui)
+-- 2048 1.1 - slide and merge number tiles (adds: 2048; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -141,7 +147,7 @@ end
 local function draw()
   g.setBackground(0) g.setForeground(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
-  g.set(ox, 1, ("2048   score " .. score .. "   best " .. best):sub(1, W0))
+  g.set(ox, 1, (TR("2048   score ", "2048   得分 ") .. score .. TR("   best ", "   最高 ") .. best):sub(1, W0))
   local sep = "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+" .. string.rep("-", CW) .. "+"
   for y = 1, 4 do
     local ry = oy + (y - 1) * 2
@@ -171,7 +177,7 @@ local function draw()
   g.setBackground(0) g.setForeground(0xFFFFFF)
   local my = oy + 9
   if msg ~= "" then g.set(ox, my, msg:sub(1, W0)) end
-  g.set(ox, my + 1, "arrows/WASD move  r restart  q quit")
+  g.set(ox, my + 1, TR("arrows/WASD move  r restart  q quit", "方向键/WASD 移动  r 重新开始  q 退出"))
 end
 
 local function newgame()
@@ -205,12 +211,12 @@ D["2048"] = function(a)
             for y = 1, 4 do
               for x = 1, 4 do
                 if grid[y][x] >= 2048 then
-                  won = true msg = "2048! keep going"
+                  won = true msg = TR("2048! keep going", "2048! 继续加油")
                 end
               end
             end
           end
-          if not canMove() then over = true msg = "game over - r restart  q quit" end
+          if not canMove() then over = true msg = TR("game over - r restart  q quit", "游戏结束 - r 重新开始  q 退出") end
           draw()
         end
       end
@@ -218,5 +224,5 @@ D["2048"] = function(a)
   end
   g.setBackground(0) g.setForeground(0xFFFFFF)
   clr()
-  W("2048: score " .. score .. "\n")
+  W(TR("2048: score ", "2048: 得分 ") .. score .. "\n")
 end

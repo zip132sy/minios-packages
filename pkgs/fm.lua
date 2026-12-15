@@ -1,8 +1,13 @@
--- fm 1.0 - simple file manager (adds: fm; deps: ui)
+-- fm 1.1 - simple file manager (adds: fm; deps: ui)
 -- Usage: fm [path]
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -75,12 +80,12 @@ local function viewFile(path)
   local off = 0
   while true do
     clr()
-    W(("fm: " .. path):sub(1, W0) .. "\n")
+    W((TR("fm: ", "文件管理: ") .. path):sub(1, W0) .. "\n")
     for i = 1, rows do
       local l = lines[off + i]
       W(l and (l:sub(1, W0) .. "\n") or "\n")
     end
-    local tip = string.format("-- %d-%d/%d  up/down scroll  q back", off + 1,
+    local tip = TR("-- %d-%d/%d  up/down scroll  q back", "-- %d-%d/%d  上下滚动  q 返回", off + 1,
       math.min(#lines, off + rows), #lines)
     W(tip:sub(1, W0) .. "\n")
     local c, k = pk()
@@ -114,7 +119,7 @@ D.fm = function(a)
   reload()
   local function draw()
     clr()
-    W(("fm " .. cwd):sub(1, W0) .. "\n")
+    W((TR("fm ", "文件管理 ") .. cwd):sub(1, W0) .. "\n")
     local rows = math.max(1, H0 - 2)
     local top = 1
     if cursor > rows then top = cursor - rows + 1 end
@@ -124,7 +129,7 @@ D.fm = function(a)
       local prefix = i == cursor and "> " or "  "
       W((prefix .. e.name .. (e.dir and "/" or "")):sub(1, W0) .. "\n")
     end
-    local tip = string.format("%d/%d  arrows move  enter open  backspace up  r reload  q quit",
+    local tip = TR("%d/%d  arrows move  enter open  backspace up  r reload  q quit", "%d/%d  方向键 移动  回车 打开  退格 上级  r 刷新  q 退出",
       cursor, #entries)
     W(tip:sub(1, W0) .. "\n")
   end
@@ -164,5 +169,5 @@ D.fm = function(a)
     end
   end
   clr()
-  W("fm: closed\n")
+  W(TR("fm: closed\n", "文件管理: 已关闭\n"))
 end

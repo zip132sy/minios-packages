@@ -1,4 +1,4 @@
--- robot 1.4 - robot center: install EFI, control local/remote robots and drones,
+-- robot 1.5 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
 -- (adds: robot; deps: ui)
 -- Main menu:
@@ -7,6 +7,12 @@
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
 
 local REMOTE_PORT = 7788
 
@@ -182,26 +188,26 @@ end
 
 local function run(p, label, name, ...)
   local m = p[name]
-  if not m then return label .. ": n/a" end
+  if not m then return label .. TR(": n/a", ": 无") end
   local r = { pcall(m, ...) }
-  if not r[1] then return label .. ": err" end
+  if not r[1] then return label .. TR(": err", ": 错误") end
   local v = r[2]
-  if v == false then return label .. ": fail" end
+  if v == false then return label .. TR(": fail", ": 失败") end
   if v == nil then
     local e = r[3]
     if e then return label .. ": " .. tostring(e) end
-    return label .. ": ok"
+    return label .. TR(": ok", ": 成功")
   end
   return label .. ": " .. tostring(v)
 end
 
 local function hex(v)
-  if type(v) ~= "number" then return "n/a" end
+  if type(v) ~= "number" then return TR("n/a", "无") end
   return string.format("0x%06X", math.floor(v) % 0x1000000)
 end
 
 local function fnum(v, fmt)
-  if type(v) ~= "number" then return "n/a" end
+  if type(v) ~= "number" then return TR("n/a", "无") end
   return string.format(fmt or "%.1f", v)
 end
 
@@ -248,9 +254,13 @@ local RIGHT_OF = { [2] = 5, [5] = 3, [3] = 4, [4] = 2 }
 local LEFT_OF = { [2] = 4, [4] = 3, [3] = 5, [5] = 2 }
 local MODS_FACING = { [1] = 3, [2] = 4, [3] = 2, [4] = 5 }
 
+local FACING_ZH = { north = "北", south = "南", west = "西", east = "东" }
+
 local function facingName(f)
   if type(f) ~= "number" then return "-" end
-  return FACING_NAMES[math.floor(f)] or tostring(math.floor(f))
+  local n = FACING_NAMES[math.floor(f)]
+  if not n then return tostring(math.floor(f)) end
+  return TR(n, FACING_ZH[n] or n)
 end
 
 local function trimstr(s)
@@ -306,9 +316,9 @@ end
 
 local function faceDirection(io, want)
   local f = io.getFacing()
-  if not f then return false, "no facing" end
+  if not f then return false, TR("no facing", "无朝向") end
   local cur, target = FACING_IDX[f], FACING_IDX[want]
-  if not cur or not target then return false, "facing n/a" end
+  if not cur or not target then return false, TR("facing n/a", "朝向不可用") end
   local diff = (target - cur) % 4
   if diff == 1 then return io.turn(true)
   elseif diff == 2 then
@@ -321,14 +331,14 @@ end
 
 local function gotoCoord(io, tx, ty, tz)
   tx, ty, tz = tonumber(tx), tonumber(ty), tonumber(tz)
-  if not tx or not ty or not tz then return false, "usage: goto <x> <y> <z>" end
+  if not tx or not ty or not tz then return false, TR("usage: goto <x> <y> <z>", "用法: goto <x> <y> <z>") end
   tx, ty, tz = math.floor(tx), math.floor(ty), math.floor(tz)
   if io.kind == "drone" then
     if io.refresh then io.refresh() end
     local x, y, z = io.getPos()
-    if not x then return false, "no navigation" end
+    if not x then return false, TR("no navigation", "无导航") end
     local dx, dy, dz = tx - math.floor(x), ty - math.floor(y), tz - math.floor(z)
-    if dx == 0 and dy == 0 and dz == 0 then return true, "already there" end
+    if dx == 0 and dy == 0 and dz == 0 then return true, TR("already there", "已在此处") end
     return io.moveDelta(dx, dy, dz)
   end
   if io.refresh then io.refresh() end
@@ -336,8 +346,8 @@ local function gotoCoord(io, tx, ty, tz)
   while guard < 512 do
     guard = guard + 1
     local x, y, z = io.getPos()
-    if not x then return false, "no navigation" end
-    if x == tx and y == ty and z == tz then return true, "arrived" end
+    if not x then return false, TR("no navigation", "无导航") end
+    if x == tx and y == ty and z == tz then return true, TR("arrived", "已到达") end
     local ok, err
     if y < ty then
       ok, err = io.moveSide(1, 1)
@@ -353,10 +363,10 @@ local function gotoCoord(io, tx, ty, tz)
     end
     if not ok then
       if io.refresh then io.refresh() end
-      return false, tostring(err or "move failed")
+      return false, tostring(err or TR("move failed", "移动失败"))
     end
   end
-  return false, "too many moves"
+  return false, TR("too many moves", "移动次数过多")
 end
 
 local function pickWaypoint(io, spec, range)
@@ -392,41 +402,41 @@ local function makeLocalIO(kind, addr, p)
     return e, em
   end
   function io.moveSide(side, count)
-    if kind ~= "robot" then return false, "not a robot" end
-    if not p.move then return false, "no move" end
+    if kind ~= "robot" then return false, TR("not a robot", "不是机器人") end
+    if not p.move then return false, TR("no move", "不可移动") end
     count = tonumber(count) or 1
     for _ = 1, count do
       local r = { pcall(p.move, side) }
       if not r[1] then return false, tostring(r[2]) end
-      if r[2] == false then return false, tostring(r[3] or "move failed") end
+      if r[2] == false then return false, tostring(r[3] or TR("move failed", "移动失败")) end
     end
     return true
   end
   function io.moveDelta(dx, dy, dz)
     if kind ~= "drone" then return io.moveSide(3, 1) end
-    if not p.move then return false, "no move" end
+    if not p.move then return false, TR("no move", "不可移动") end
     local r = { pcall(p.move, dx, dy, dz) }
     if not r[1] then return false, tostring(r[2]) end
-    if r[2] == false then return false, tostring(r[3] or "move failed") end
-    return true, "moving"
+    if r[2] == false then return false, tostring(r[3] or TR("move failed", "移动失败")) end
+    return true, TR("moving", "移动中")
   end
   function io.turn(cw, count)
-    if kind ~= "robot" then return false, "not a robot" end
-    if not p.turn then return false, "no turn" end
+    if kind ~= "robot" then return false, TR("not a robot", "不是机器人") end
+    if not p.turn then return false, TR("no turn", "不可转向") end
     count = tonumber(count) or 1
     for _ = 1, count do
       local r = { pcall(p.turn, cw and true or false) }
       if not r[1] then return false, tostring(r[2]) end
-      if r[2] == false then return false, tostring(r[3] or "turn failed") end
+      if r[2] == false then return false, tostring(r[3] or TR("turn failed", "转向失败")) end
     end
     return true
   end
   function io.action(name, ...)
     local m = p[name]
-    if not m then return false, "n/a" end
+    if not m then return false, TR("n/a", "无") end
     local r = { pcall(m, ...) }
     if not r[1] then return false, tostring(r[2]) end
-    if r[2] == false then return false, tostring(r[3] or "fail") end
+    if r[2] == false then return false, tostring(r[3] or TR("fail", "失败")) end
     if r[2] == nil and r[3] ~= nil then return false, tostring(r[3]) end
     return true, r[2]
   end
@@ -437,9 +447,9 @@ local function makeLocalIO(kind, addr, p)
     return gotoCoord(io, tx, ty, tz)
   end
   function io.gotoWaypoint(wp, range)
-    if not wp then return false, "waypoint not found" end
+    if not wp then return false, TR("waypoint not found", "未找到路径点") end
     local x, y, z = io.getPos()
-    if not x then return false, "no navigation" end
+    if not x then return false, TR("no navigation", "无导航") end
     return io.gotoCoord(x + (tonumber(wp.dx) or 0), y + (tonumber(wp.dy) or 0), z + (tonumber(wp.dz) or 0))
   end
   return io
@@ -457,7 +467,7 @@ local function runScript(io, path, log, width)
   local src = R(path)
   if not src and path:sub(1, 1) ~= "/" then src = R("/" .. path) end
   if not src then
-    addLogLine(log, "err: file not found: " .. tostring(path), width)
+    addLogLine(log, TR("err: file not found: ", "错误: 未找到文件: ") .. tostring(path), width)
     return false
   end
   local function emit(...)
@@ -499,10 +509,10 @@ local function runScript(io, path, log, width)
   }
   env.robot = env
   local fn, err = load(src, "@" .. tostring(path), "t", env)
-  if not fn then addLogLine(log, "err: " .. tostring(err), width); return false end
+  if not fn then addLogLine(log, TR("err: ", "错误: ") .. tostring(err), width); return false end
   local ok, r = pcall(fn)
-  if not ok then addLogLine(log, "err: " .. tostring(r), width); return false end
-  addLogLine(log, "script ok: " .. tostring(path), width)
+  if not ok then addLogLine(log, TR("err: ", "错误: ") .. tostring(r), width); return false end
+  addLogLine(log, TR("script ok: ", "脚本成功: ") .. tostring(path), width)
   return true
 end
 
@@ -520,18 +530,21 @@ local function executeCommand(io, line, log, width)
     return
   end
   if cmd == "help" or cmd == "?" then
-    out("fwd/back/up/down [n]  left/right or turn left|right [n]  strafe left|right [n]")
-    out("goto <x> <y> <z>   pos   energy   wp [list [range] | goto <idx|label> [range]]")
-    out("run <script.lua>   dig   use   place   suck   drop [n]   light 0xRRGGBB   clear   q")
+    out(TR("fwd/back/up/down [n]  left/right or turn left|right [n]  strafe left|right [n]",
+      "fwd/back/up/down [n]  left/right 或 turn left|right [n]  strafe left|right [n]"))
+    out(TR("goto <x> <y> <z>   pos   energy   wp [list [range] | goto <idx|label> [range]]",
+      "goto <x> <y> <z>   pos 位置   energy 能量   wp [list [范围] | goto <序号|标签> [范围]]"))
+    out(TR("run <script.lua>   dig   use   place   suck   drop [n]   light 0xRRGGBB   clear   q",
+      "run <script.lua> 运行脚本   dig 挖掘  use 使用  place 放置  suck 吸取  drop [n] 丢弃   light 0xRRGGBB 灯光   clear 清屏   q 退出"))
     return
   end
   if cmd == "pos" or cmd == "where" or cmd == "position" then
     if io.refresh then io.refresh() end
     local x, y, z, f = io.getPos()
     if type(x) == "number" then
-      out(string.format("Position: %d, %d, %d  facing %s", x, y, z, facingName(f)))
+      out(string.format(TR("Position: %d, %d, %d  facing %s", "位置: %d, %d, %d  朝向 %s"), x, y, z, facingName(f)))
     else
-      out("Position: n/a (no navigation upgrade)")
+      out(TR("Position: n/a (no navigation upgrade)", "位置: 无 (未安装导航升级)"))
     end
     return
   end
@@ -540,21 +553,21 @@ local function executeCommand(io, line, log, width)
     local e, em = io.getEnergy()
     if type(e) == "number" then
       local pct = type(em) == "number" and em > 0 and math.floor(e * 100 / em) or nil
-      out(string.format("Energy: %d / %d%s", math.floor(e), math.floor(em or 0), pct and (" (" .. pct .. "%)") or ""))
+      out(string.format(TR("Energy: %d / %d%s", "能量: %d / %d%s"), math.floor(e), math.floor(em or 0), pct and (" (" .. pct .. "%)") or ""))
     else
-      out("Energy: n/a")
+      out(TR("Energy: n/a", "能量: 无"))
     end
     return
   end
   if cmd == "goto" or cmd == "moveto" then
     local x, y, z = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
-    if not x then out("usage: goto <x> <y> <z>"); return end
-    out("Moving to " .. x .. ", " .. y .. ", " .. z .. " ...")
+    if not x then out(TR("usage: goto <x> <y> <z>", "用法: goto <x> <y> <z>")); return end
+    out(TR("Moving to ", "正在前往 ") .. x .. ", " .. y .. ", " .. z .. " ...")
     local ok, err = io.gotoCoord(tonumber(x), tonumber(y), tonumber(z))
     local nx, ny, nz = io.getPos()
-    local now = type(nx) == "number" and string.format(" (now %d,%d,%d)", nx, ny, nz) or ""
-    if ok then out("Arrived" .. now)
-    else out("Failed: " .. tostring(err or "move failed") .. now) end
+    local now = type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""
+    if ok then out(TR("Arrived", "已到达") .. now)
+    else out(TR("Failed: ", "失败: ") .. tostring(err or TR("move failed", "移动失败")) .. now) end
     return
   end
   if cmd == "wp" or cmd == "waypoints" or cmd == "waypoint" then
@@ -567,40 +580,40 @@ local function executeCommand(io, line, log, width)
       if io.refresh then io.refresh() end
       local wps = io.getWaypoints(range) or {}
       if #wps == 0 then
-        out("No waypoints found within " .. range .. " blocks.")
+        out(TR("No waypoints found within ", "在 ") .. range .. TR(" blocks.", " 格内未找到路径点。"))
       else
-        out("Waypoints within " .. range .. " blocks:")
+        out(TR("Waypoints within ", "在 ") .. range .. TR(" blocks:", " 格内的路径点:"))
         for i, wp in ipairs(wps) do
           out(string.format("%d. %s  d=(%d,%d,%d)", i, wp.label, wp.dx, wp.dy, wp.dz))
         end
-        out("Use: wp goto <index|label>")
+        out(TR("Use: wp goto <index|label>", "用法: wp goto <序号|标签>"))
       end
     elseif sub == "goto" or sub == "go" or sub == "tp" then
       local spec, r = subrest:match("^%s*(.-)%s+(%d+)%s*$")
       if not spec or spec == "" then spec = trimstr(subrest) end
       local wp = pickWaypoint(io, spec, tonumber(r) or 64)
       if not wp then
-        out("Waypoint not found: " .. tostring(spec))
+        out(TR("Waypoint not found: ", "未找到路径点: ") .. tostring(spec))
       else
-        out("Going to waypoint: " .. wp.label .. " ...")
+        out(TR("Going to waypoint: ", "正在前往路径点: ") .. wp.label .. " ...")
         local ok, err = io.gotoWaypoint(wp)
         local nx, ny, nz = io.getPos()
-        out((ok and "Arrived at " or "Failed: ") .. wp.label .. (type(nx) == "number" and string.format(" (now %d,%d,%d)", nx, ny, nz) or ""))
+        out((ok and TR("Arrived at ", "已到达 ") or TR("Failed: ", "失败: ")) .. wp.label .. (type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""))
       end
     else
-      out("usage: wp [list [range] | goto <index|label> [range]]")
+      out(TR("usage: wp [list [range] | goto <index|label> [range]]", "用法: wp [list [范围] | goto <序号|标签> [范围]]"))
     end
     return
   end
   if cmd == "run" or cmd == "load" or cmd == "exec" or cmd == "source" then
     local path = trimstr(rest)
-    if path == "" then out("usage: run <script.lua>") else runScript(io, path, log, width) end
+    if path == "" then out(TR("usage: run <script.lua>", "用法: run <script.lua>")) else runScript(io, path, log, width) end
     return
   end
   if cmd == "fwd" or cmd == "forward" or cmd == "f" or cmd == "back" or cmd == "b" or cmd == "up" or cmd == "u" or cmd == "down" or cmd == "dn" then
     local sides = { fwd = 3, forward = 3, f = 3, back = 2, b = 2, up = 1, u = 1, down = 0, dn = 0 }
     local ok, err = io.moveSide(sides[cmd], tonumber(rest:match("^(%d+)")) or 1)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "left" or cmd == "right" or cmd == "turn" then
@@ -612,78 +625,78 @@ local function executeCommand(io, line, log, width)
     else
       local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
       dir = (dir or ""):lower()
-      if dir ~= "left" and dir ~= "right" then out("usage: turn <left|right> [n]"); return end
+      if dir ~= "left" and dir ~= "right" then out(TR("usage: turn <left|right> [n]", "用法: turn <left|right> [n]")); return end
       cw, count = dir == "right", tonumber(n) or 1
     end
     local ok, err = io.turn(cw, count)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "strafe" then
     local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
     dir = (dir or ""):lower()
     local side = dir == "left" and 5 or dir == "right" and 4 or nil
-    if not side then out("usage: strafe <left|right> [n]"); return end
+    if not side then out(TR("usage: strafe <left|right> [n]", "用法: strafe <left|right> [n]")); return end
     local ok, err = io.moveSide(side, tonumber(n) or 1)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "move" then
     local ax, ay, az = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)")
     if ax then
       local ok, err = io.moveDelta(tonumber(ax), tonumber(ay), tonumber(az))
-      out(ok and "ok" or ("err: " .. tostring(err)))
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     else
       local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
       local sides = { fwd = 3, forward = 3, front = 3, back = 2, up = 1, down = 0, right = 4, left = 5 }
       local side = dir and sides[dir:lower()]
-      if not side then out("usage: move <fwd|back|up|down|left|right> [n] or move <dx> <dy> <dz>"); return end
+      if not side then out(TR("usage: move <fwd|back|up|down|left|right> [n] or move <dx> <dy> <dz>", "用法: move <fwd|back|up|down|left|right> [n] 或 move <dx> <dy> <dz>")); return end
       local ok, err = io.moveSide(side, tonumber(n) or 1)
-      out(ok and "ok" or ("err: " .. tostring(err)))
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     end
     return
   end
   if cmd == "dig" or cmd == "swing" or cmd == "use" or cmd == "place" or cmd == "suck" then
     local methods = { dig = "swing", swing = "swing", use = "use", place = "place", suck = "suck" }
     local ok, err = io.action(methods[cmd], 3)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "drop" then
     local ok, err = io.action("drop", 3, tonumber(rest:match("^(%d+)")) or 64)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "light" then
     local hex = rest:match("0x(%x+)") or rest:match("^(%x+)")
-    if not hex then out("usage: light 0xRRGGBB"); return end
+    if not hex then out(TR("usage: light 0xRRGGBB", "用法: light 0xRRGGBB")); return end
     local ok, err = io.action("setLightColor", tonumber(hex, 16))
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
   if cmd == "status" or cmd == "say" then
     local txt = trimstr(rest)
-    if txt == "" then out("usage: status <text>"); return end
+    if txt == "" then out(TR("usage: status <text>", "用法: status <文本>")); return end
     local ok, err = io.action("setStatusText", txt)
-    out(ok and "ok" or ("err: " .. tostring(err)))
+    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
     return
   end
-  out("err: unknown command. Type help.")
+  out(TR("err: unknown command. Type help.", "错误: 未知命令。输入 help 查看帮助。"))
 end
 
 local function commandConsole(io)
   local log = {}
-  addLogLine(log, "Type 'help' for commands.", W0)
+  addLogLine(log, TR("Type 'help' for commands.", "输入 'help' 查看命令。"), W0)
   while true do
     if io.refresh then pcall(io.refresh) end
     local x, y, z, f = io.getPos()
     local e, em = io.getEnergy()
-    local posTxt = type(x) == "number" and string.format("%d,%d,%d %s", x, y, z, facingName(f)) or "n/a"
-    local enTxt = type(e) == "number" and string.format("%d/%d", math.floor(e), math.floor(em or 0)) or "n/a"
+    local posTxt = type(x) == "number" and string.format("%d,%d,%d %s", x, y, z, facingName(f)) or TR("n/a", "无")
+    local enTxt = type(e) == "number" and string.format("%d/%d", math.floor(e), math.floor(em or 0)) or TR("n/a", "无")
     clr()
-    W(("Command Console - " .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
-    W(("Pos " .. posTxt .. "  Energy " .. enTxt):sub(1, W0) .. "\n")
-    W("goto x y z | wp | run <file> | help | q back\n")
+    W((TR("Command Console - ", "命令控制台 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
+    W((TR("Pos ", "位置 ") .. posTxt .. TR("  Energy ", "  能量 ") .. enTxt):sub(1, W0) .. "\n")
+    W(TR("goto x y z | wp | run <file> | help | q back\n", "goto x y z | wp | run <文件> | help | q 返回\n"))
     local rows = math.max(3, H0 - 4)
     local start = math.max(1, #log - rows + 1)
     for i = start, #log do W((log[i] or ""):sub(1, W0) .. "\n") end
@@ -708,11 +721,11 @@ local function waypointScreen(io, range)
   while true do
     clr()
     local x, y, z, f = io.getPos()
-    W(("Waypoints - " .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
-    local posTxt = type(x) == "number" and string.format("Pos %d, %d, %d  facing %s  range %d", x, y, z, facingName(f), range) or ("Pos n/a  range " .. range)
+    W((TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr):sub(1, W0) .. "\n")
+    local posTxt = type(x) == "number" and string.format(TR("Pos %d, %d, %d  facing %s  range %d", "位置 %d, %d, %d  朝向 %s  范围 %d"), x, y, z, facingName(f), range) or (TR("Pos n/a  range ", "位置 无  范围 ") .. range)
     W(posTxt:sub(1, W0) .. "\n")
-    W("arrows select   enter go to waypoint   r refresh   q back\n")
-    if #wps == 0 then W("(no waypoints found within " .. range .. " blocks)\n") end
+    W(TR("arrows select   enter go to waypoint   r refresh   q back\n", "方向键选择   回车前往路径点   r 刷新   q 返回\n"))
+    if #wps == 0 then W(TR("(no waypoints found within ", "(在 ") .. range .. TR(" blocks)\n", " 格内未找到路径点)\n")) end
     local rows = math.max(1, H0 - 5)
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#wps, first + rows - 1) do
@@ -733,13 +746,13 @@ local function waypointScreen(io, range)
         if sel < #wps then sel = sel + 1 end
       elseif ch == "r" then
         reload()
-        msg = "refreshed"
+        msg = TR("refreshed", "已刷新")
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
         local wp = wps[sel]
         if wp then
           local ok, err = io.gotoWaypoint(wp, range)
           local nx, ny, nz = io.getPos()
-          local base = ok and ("Arrived: " .. wp.label) or ("Failed: " .. wp.label .. " - " .. tostring(err or "failed"))
+          local base = ok and (TR("Arrived: ", "已到达: ") .. wp.label) or (TR("Failed: ", "失败: ") .. wp.label .. " - " .. tostring(err or TR("failed", "失败")))
           msg = base .. (type(nx) == "number" and string.format(" (%d,%d,%d)", nx, ny, nz) or "")
           reload()
         end
@@ -755,40 +768,40 @@ local function drawLocalRobot(p, addr, msg)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
-  add("Robot " .. tostring(type(name) == "string" and name or "robot") .. " @" .. tostring(addr))
+  add(TR("Robot ", "机器人 ") .. tostring(type(name) == "string" and name or "robot") .. " @" .. tostring(addr))
   local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
-    add(string.format("%-10s%d / %d%s", "Energy", math.floor(e),
+    add(string.format("%-10s%d / %d%s", TR("Energy", "能量"), math.floor(e),
       type(em) == "number" and math.floor(em) or 0,
       pct and (" (" .. pct .. "%)") or ""))
   else
-    add(string.format("%-10s%s", "Energy", "n/a"))
+    add(string.format("%-10s%s", TR("Energy", "能量"), TR("n/a", "无")))
   end
   local px, py, pz, pf = readNavPos()
   if type(px) == "number" then
-    add(string.format("%-10s%d, %d, %d  %s", "Position", px, py, pz, facingName(pf)))
+    add(string.format(TR("%-10s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), px, py, pz, facingName(pf)))
   else
-    add(string.format("%-10s%s", "Position", "n/a"))
+    add(string.format("%-10s%s", TR("Position", "位置"), TR("n/a", "无")))
   end
   local inv = call(p, "inventorySize")
   local slot = call(p, "selectedSlot")
-  local slots = type(inv) == "number" and tostring(math.floor(inv)) or "n/a"
-  if type(slot) == "number" then slots = slots .. " (slot " .. math.floor(slot) .. ")" end
-  add(string.format("%-10s%s", "Slots", slots))
-  local dur = "n/a"
+  local slots = type(inv) == "number" and tostring(math.floor(inv)) or TR("n/a", "无")
+  if type(slot) == "number" then slots = slots .. TR(" (slot ", " (槽位 ") .. math.floor(slot) .. ")" end
+  add(string.format(TR("%-10s%s", "%-12s%s"), TR("Slots", "槽位"), slots))
+  local dur = TR("n/a", "无")
   if p.durability then
     local ok, d, err = pcall(p.durability)
     if ok and type(d) == "number" then dur = tostring(d)
     elseif ok and err then dur = tostring(err) end
   end
-  add(string.format("%-10s%s", "Tool", dur))
-  add(string.format("%-10s%s", "Light", hex(call(p, "getLightColor"))))
-  if msg and msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
-  add("arrows/wasd move and turn   u up   j down")
-  add("e dig   t use   p place   k suck   g drop")
-  add("c command console   n waypoints")
-  add("r refresh   q back")
+  add(string.format(TR("%-10s%s", "%-12s%s"), TR("Tool", "工具"), dur))
+  add(string.format(TR("%-10s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
+  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+  add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
+  add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
+  add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
+  add(TR("r refresh   q back", "r 刷新   q 返回"))
   for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
 end
 
@@ -826,33 +839,33 @@ local function drawLocalDrone(p, addr, msg)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
-  add("Drone " .. tostring(type(name) == "string" and name or "drone") .. " @" .. tostring(addr))
+  add(TR("Drone ", "无人机 ") .. tostring(type(name) == "string" and name or "drone") .. " @" .. tostring(addr))
   local st = call(p, "getStatusText")
-  if type(st) == "string" and st ~= "" then add(string.format("%-9s%s", "Status", st)) end
+  if type(st) == "string" and st ~= "" then add(string.format(TR("%-9s%s", "%-12s%s"), TR("Status", "状态"), st)) end
   local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
-    add(string.format("%-9s%d / %d%s", "Energy", math.floor(e),
+    add(string.format("%-9s%d / %d%s", TR("Energy", "能量"), math.floor(e),
       type(em) == "number" and math.floor(em) or 0,
       pct and (" (" .. pct .. "%)") or ""))
   else
-    add(string.format("%-9s%s", "Energy", "n/a"))
+    add(string.format("%-9s%s", TR("Energy", "能量"), TR("n/a", "无")))
   end
   local px, py, pz, pf = readNavPos()
   if type(px) == "number" then
-    add(string.format("%-9s%d, %d, %d  %s", "Position", px, py, pz, facingName(pf)))
+    add(string.format(TR("%-9s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), px, py, pz, facingName(pf)))
   else
-    add(string.format("%-9s%s", "Position", "n/a"))
+    add(string.format("%-9s%s", TR("Position", "位置"), TR("n/a", "无")))
   end
-  add(string.format("%-9s%s / %s m/s", "Velocity", fnum(call(p, "getVelocity")), fnum(call(p, "getMaxVelocity"))))
-  add(string.format("%-9s%s m", "Offset", fnum(call(p, "getOffset"))))
-  add(string.format("%-9s%s m/s2", "Accel", fnum(call(p, "getAcceleration"))))
-  add(string.format("%-9s%s", "Light", hex(call(p, "getLightColor"))))
-  if msg and msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
-  add("arrows/wasd move   u up   j down   +/- accel")
-  add("e dig   t use   p place   k suck   g drop")
-  add("c command console   n waypoints")
-  add("r refresh   q back")
+  add(string.format(TR("%-9s%s / %s m/s", "%-12s%s / %s 米/秒"), TR("Velocity", "速度"), fnum(call(p, "getVelocity")), fnum(call(p, "getMaxVelocity"))))
+  add(string.format(TR("%-9s%s m", "%-12s%s 米"), TR("Offset", "偏移"), fnum(call(p, "getOffset"))))
+  add(string.format(TR("%-9s%s m/s2", "%-12s%s 米/秒2"), TR("Accel", "加速度"), fnum(call(p, "getAcceleration"))))
+  add(string.format(TR("%-9s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
+  if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
+  add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速"))
+  add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
+  add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
+  add(TR("r refresh   q back", "r 刷新   q 返回"))
   for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
 end
 
@@ -869,20 +882,20 @@ local function controlLocalDrone(addr, p)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
       if ch == "c" then commandConsole(io)
       elseif ch == "n" then waypointScreen(io)
-      elseif k == 200 or c == 200 or ch == "w" then msg = run(p, "north", "move", 0, 0, -1)
-      elseif k == 208 or c == 208 or ch == "s" then msg = run(p, "south", "move", 0, 0, 1)
-      elseif k == 203 or c == 203 or ch == "a" then msg = run(p, "west", "move", -1, 0, 0)
-      elseif k == 205 or c == 205 or ch == "d" then msg = run(p, "east", "move", 1, 0, 0)
+      elseif k == 200 or c == 200 or ch == "w" then msg = run(p, TR("north", "北"), "move", 0, 0, -1)
+      elseif k == 208 or c == 208 or ch == "s" then msg = run(p, TR("south", "南"), "move", 0, 0, 1)
+      elseif k == 203 or c == 203 or ch == "a" then msg = run(p, TR("west", "西"), "move", -1, 0, 0)
+      elseif k == 205 or c == 205 or ch == "d" then msg = run(p, TR("east", "东"), "move", 1, 0, 0)
       elseif ch == "u" then msg = run(p, "up", "move", 0, 1, 0)
       elseif ch == "j" then msg = run(p, "down", "move", 0, -1, 0)
       elseif ch == "=" or ch == "+" then
         local a0 = call(p, "getAcceleration")
         if type(a0) == "number" then msg = run(p, "accel", "setAcceleration", a0 + 1)
-        else msg = "accel: n/a" end
+        else msg = TR("accel: n/a", "加速: 无") end
       elseif ch == "-" then
         local a0 = call(p, "getAcceleration")
         if type(a0) == "number" then msg = run(p, "accel", "setAcceleration", math.max(0, a0 - 1))
-        else msg = "accel: n/a" end
+        else msg = TR("accel: n/a", "加速: 无") end
       elseif ch == "e" then msg = run(p, "dig", "swing", 3)
       elseif ch == "t" then msg = run(p, "use", "use", 3)
       elseif ch == "p" then msg = run(p, "place", "place", 3)
@@ -899,15 +912,15 @@ local function installEFI()
   clr()
   local path = "/robot-efi.lua"
   local saved = V(path, FW)
-  W("Install Robot/Drone EFI (MR1)\n\n")
-  W("Firmware size: " .. #FW .. " / 4096 bytes\n")
-  if saved then W("Saved to: " .. path .. "\n") else W("Save failed: " .. path .. "\n") end
+  W(TR("Install Robot/Drone EFI (MR1)\n\n", "安装机器人/无人机 EFI (MR1)\n\n"))
+  W(TR("Firmware size: ", "固件大小: ") .. #FW .. TR(" / 4096 bytes\n", " / 4096 字节\n"))
+  if saved then W(TR("Saved to: ", "已保存到: ") .. path .. "\n") else W(TR("Save failed: ", "保存失败: ") .. path .. "\n") end
   local ea = component.list and component.list("eeprom") and component.list("eeprom")()
   local e = ea and component.proxy and component.proxy(ea)
   if not e then
-    W("\nNo EEPROM component found.\n")
-    W("Copy the file to a computer with an EEPROM and use flash.\n")
-    W("\npress any key...")
+    W(TR("\nNo EEPROM component found.\n", "\n未找到 EEPROM 组件。\n"))
+    W(TR("Copy the file to a computer with an EEPROM and use flash.\n", "请将文件复制到带 EEPROM 的电脑并使用 flash。\n"))
+    W(TR("\npress any key...", "\n按任意键..."))
     pk()
     return
   end
@@ -921,30 +934,30 @@ local function installEFI()
     local ok, l = pcall(e.getLabel)
     if ok and type(l) == "string" and l ~= "" then lab = l end
   end
-  W("\nEEPROM: " .. lab .. " (" .. #cur .. " bytes)\n")
+  W(TR("\nEEPROM: ", "\nEEPROM: ") .. lab .. TR(" (", " (") .. #cur .. TR(" bytes)\n", " 字节)\n"))
   if cur:sub(1, 8) == "--MiniOS" then
-    W("Warning: this EEPROM contains MiniOS!\n")
+    W(TR("Warning: this EEPROM contains MiniOS!\n", "警告: 此 EEPROM 包含 MiniOS!\n"))
   end
-  W("Flash this EFI to the EEPROM? (y/n) ")
+  W(TR("Flash this EFI to the EEPROM? (y/n) ", "是否将此 EFI 刷入 EEPROM? (y/n) "))
   local ans = (I() or ""):match("^%s*(%a)")
   if not ans or ans:lower() ~= "y" then
-    W("Cancelled. Firmware file saved as " .. path .. "\n")
-    W("\npress any key...")
+    W(TR("Cancelled. Firmware file saved as ", "已取消。固件文件保存为 ") .. path .. "\n")
+    W(TR("\npress any key...", "\n按任意键..."))
     pk()
     return
   end
   if #FW > 4096 then
-    W("Firmware too large for EEPROM.\n")
-    W("\npress any key...")
+    W(TR("Firmware too large for EEPROM.\n", "固件过大，无法写入 EEPROM。\n"))
+    W(TR("\npress any key...", "\n按任意键..."))
     pk()
     return
   end
   if cur:sub(1, 8) == "--MiniOS" then
-    if V("/minios.lua", cur) then W("Backup saved: /minios.lua\n") end
+    if V("/minios.lua", cur) then W(TR("Backup saved: /minios.lua\n", "备份已保存: /minios.lua\n")) end
   end
   if not e.set then
-    W("This EEPROM cannot be written (no set method).\n")
-    W("\npress any key...")
+    W(TR("This EEPROM cannot be written (no set method).\n", "此 EEPROM 无法写入 (无 set 方法)。\n"))
+    W(TR("\npress any key...", "\n按任意键..."))
     pk()
     return
   end
@@ -954,23 +967,24 @@ local function installEFI()
     if e.setLabel then
       local lo, lr, le = pcall(e.setLabel, label)
       if lo and lr ~= false and lr ~= nil then
-        W("Flash ok. Label: " .. tostring(lr) .. ". Put this EEPROM into the robot or drone.\n")
+        W(TR("Flash ok. Label: ", "刷写成功。标签: ") .. tostring(lr) .. TR(". Put this EEPROM into the robot or drone.\n", "。请将此 EEPROM 装入机器人或无人机。\n"))
       else
-        W("Flash ok. Label failed: " .. tostring(lo and le or lr) .. "\n")
+        W(TR("Flash ok. Label failed: ", "刷写成功。标签设置失败: ") .. tostring(lo and le or lr) .. "\n")
       end
     else
-      W("Flash ok. Put this EEPROM into the robot or drone.\n")
+      W(TR("Flash ok. Put this EEPROM into the robot or drone.\n", "刷写成功。请将此 EEPROM 装入机器人或无人机。\n"))
     end
   else
-    W("Flash failed: " .. tostring(ok and m or r) .. "\n")
+    W(TR("Flash failed: ", "刷写失败: ") .. tostring(ok and m or r) .. "\n")
   end
-  W("\npress any key...")
+  W(TR("\npress any key...", "\n按任意键..."))
   pk()
 end
 
 -- ---------- discovery and remote control ----------
 
 local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel" }
+local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L = "放置", K = "吸取", G = "丢弃", C = "加速" }
 
 local function sendCmd(m, target, ...)
   if not m or not m.send then return false end
@@ -1059,7 +1073,7 @@ local function makeRemoteIO(m, target, info)
     return info.e, info.em
   end
   local function remoteAction(act, ...)
-    if not sendCmd(m, target, act, ...) then return false, "no modem" end
+    if not sendCmd(m, target, act, ...) then return false, TR("no modem", "无调制解调器") end
     local res = waitFor(function(a)
       if a[7] == "S" then
         applyRemoteStatus(info, a)
@@ -1069,11 +1083,11 @@ local function makeRemoteIO(m, target, info)
         return { ok = a[9] == 1, text = a[10] }
       end
     end, 4)
-    if not res then return false, "timeout" end
+    if not res then return false, TR("timeout", "超时") end
     return res.ok, res.text
   end
   function io.moveSide(side, count)
-    if info.kind ~= "robot" then return false, "not a robot" end
+    if info.kind ~= "robot" then return false, TR("not a robot", "不是机器人") end
     count = tonumber(count) or 1
     for _ = 1, count do
       local ok, text = remoteAction("M", side)
@@ -1090,12 +1104,12 @@ local function makeRemoteIO(m, target, info)
     local ok, text = remoteAction("M", dx, dy, dz)
     if ok then
       io.refresh()
-      return true, "moving"
+      return true, TR("moving", "移动中")
     end
     return false, text
   end
   function io.turn(cw, count)
-    if info.kind ~= "robot" then return false, "not a robot" end
+    if info.kind ~= "robot" then return false, TR("not a robot", "不是机器人") end
     count = tonumber(count) or 1
     for _ = 1, count do
       local ok, text = remoteAction("T", cw and 1 or 0)
@@ -1112,7 +1126,7 @@ local function makeRemoteIO(m, target, info)
   local actionMap = { swing = "E", use = "U", place = "L", suck = "K", drop = "G" }
   function io.action(name)
     local act = actionMap[name]
-    if not act then return false, "n/a" end
+    if not act then return false, TR("n/a", "无") end
     local ok, text = remoteAction(act)
     return ok, text
   end
@@ -1150,10 +1164,10 @@ local function makeRemoteIO(m, target, info)
     return ok, err
   end
   function io.gotoWaypoint(wp, range)
-    if not wp then return false, "waypoint not found" end
+    if not wp then return false, TR("waypoint not found", "未找到路径点") end
     io.refresh()
     local x, y, z = io.getPos()
-    if not x then return false, "no navigation" end
+    if not x then return false, TR("no navigation", "无导航") end
     return io.gotoCoord(x + (tonumber(wp.dx) or 0), y + (tonumber(wp.dy) or 0), z + (tonumber(wp.dz) or 0))
   end
   return io
@@ -1204,32 +1218,32 @@ local function controlRemote(m, d)
     clr()
     local out = {}
     local function add(s) out[#out + 1] = s end
-    add("Remote " .. info.kind .. " " .. tostring(info.label) .. " @" .. tostring(info.addr))
+    add(TR("Remote ", "远程 ") .. info.kind .. " " .. tostring(info.label) .. " @" .. tostring(info.addr))
     if type(info.e) == "number" and info.e >= 0 then
       local em = type(info.em) == "number" and info.em >= 0 and info.em or 0
       local pct = em > 0 and math.floor(info.e * 100 / em) or nil
-      add(string.format("%-10s%d / %d%s", "Energy", math.floor(info.e), math.floor(em),
+      add(string.format("%-10s%d / %d%s", TR("Energy", "能量"), math.floor(info.e), math.floor(em),
         pct and (" (" .. pct .. "%)") or ""))
     else
-      add(string.format("%-10s%s", "Energy", "n/a"))
+      add(string.format("%-10s%s", TR("Energy", "能量"), TR("n/a", "无")))
     end
     if type(info.light) == "number" and info.light >= 0 then
-      add(string.format("%-10s0x%06X", "Light", math.floor(info.light) % 0x1000000))
+      add(string.format("%-10s0x%06X", TR("Light", "灯光"), math.floor(info.light) % 0x1000000))
     end
     if type(info.x) == "number" then
-      add(string.format("%-10s%d, %d, %d  %s", "Position", math.floor(info.x), math.floor(info.y or 0), math.floor(info.z or 0), facingName(info.facing)))
+      add(string.format(TR("%-10s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), math.floor(info.x), math.floor(info.y or 0), math.floor(info.z or 0), facingName(info.facing)))
     else
-      add(string.format("%-10s%s", "Position", "n/a"))
+      add(string.format("%-10s%s", TR("Position", "位置"), TR("n/a", "无")))
     end
-    if msg ~= "" then add("Last  " .. msg:sub(1, math.max(1, W0 - 6))) end
+    if msg ~= "" then add(TR("Last  ", "最近  ") .. msg:sub(1, math.max(1, W0 - 6))) end
     if info.kind == "robot" then
-      add("arrows/wasd move and turn   u up   j down")
+      add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
     else
-      add("arrows/wasd move   u up   j down   +/- accel")
+      add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速"))
     end
-    add("e dig   t use   p place   k suck   g drop")
-    add("c command console   n waypoints")
-    add("r refresh   q back")
+    add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
+    add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
+    add(TR("r refresh   q back", "r 刷新   q 返回"))
     for i = 1, math.min(#out, H0) do W(out[i]:sub(1, W0) .. "\n") end
   end
   local io = makeRemoteIO(m, d.target, info)
@@ -1259,33 +1273,33 @@ local function controlRemote(m, d)
         waypointScreen(io)
         lastPoll = 0
       elseif k == 200 or c == 200 or ch == "w" then
-        if info.kind == "robot" then sendCmd(m, d.target, "M", 3) msg = "fwd sent"
-        else sendCmd(m, d.target, "M", 0, 0, -1) msg = "north sent" end
+        if info.kind == "robot" then sendCmd(m, d.target, "M", 3) msg = TR("fwd sent", "已发送前进")
+        else sendCmd(m, d.target, "M", 0, 0, -1) msg = TR("north sent", "已发送向北") end
       elseif k == 208 or c == 208 or ch == "s" then
-        if info.kind == "robot" then sendCmd(m, d.target, "M", 2) msg = "back sent"
-        else sendCmd(m, d.target, "M", 0, 0, 1) msg = "south sent" end
+        if info.kind == "robot" then sendCmd(m, d.target, "M", 2) msg = TR("back sent", "已发送后退")
+        else sendCmd(m, d.target, "M", 0, 0, 1) msg = TR("south sent", "已发送向南") end
       elseif k == 203 or c == 203 or ch == "a" then
-        if info.kind == "robot" then sendCmd(m, d.target, "T", 0) msg = "left sent"
-        else sendCmd(m, d.target, "M", -1, 0, 0) msg = "west sent" end
+        if info.kind == "robot" then sendCmd(m, d.target, "T", 0) msg = TR("left sent", "已发送左转")
+        else sendCmd(m, d.target, "M", -1, 0, 0) msg = TR("west sent", "已发送向西") end
       elseif k == 205 or c == 205 or ch == "d" then
-        if info.kind == "robot" then sendCmd(m, d.target, "T", 1) msg = "right sent"
-        else sendCmd(m, d.target, "M", 1, 0, 0) msg = "east sent" end
+        if info.kind == "robot" then sendCmd(m, d.target, "T", 1) msg = TR("right sent", "已发送右转")
+        else sendCmd(m, d.target, "M", 1, 0, 0) msg = TR("east sent", "已发送向东") end
       elseif ch == "u" then
         if info.kind == "robot" then sendCmd(m, d.target, "M", 1) else sendCmd(m, d.target, "M", 0, 1, 0) end
-        msg = "up sent"
+        msg = TR("up sent", "已发送上升")
       elseif ch == "j" then
         if info.kind == "robot" then sendCmd(m, d.target, "M", 0) else sendCmd(m, d.target, "M", 0, -1, 0) end
-        msg = "down sent"
+        msg = TR("down sent", "已发送下降")
       elseif info.kind == "drone" and (ch == "=" or ch == "+") then
-        sendCmd(m, d.target, "C", 1) msg = "accel + sent"
+        sendCmd(m, d.target, "C", 1) msg = TR("accel + sent", "已发送加速 +")
       elseif info.kind == "drone" and ch == "-" then
-        sendCmd(m, d.target, "C", -1) msg = "accel - sent"
-      elseif ch == "e" then sendCmd(m, d.target, "E") msg = "dig sent"
-      elseif ch == "t" then sendCmd(m, d.target, "U") msg = "use sent"
-      elseif ch == "p" then sendCmd(m, d.target, "L") msg = "place sent"
-      elseif ch == "k" then sendCmd(m, d.target, "K") msg = "suck sent"
-      elseif ch == "g" then sendCmd(m, d.target, "G") msg = "drop sent"
-      elseif ch == "r" then sendCmd(m, d.target, "S") msg = "status sent" lastPoll = now end
+        sendCmd(m, d.target, "C", -1) msg = TR("accel - sent", "已发送加速 -")
+      elseif ch == "e" then sendCmd(m, d.target, "E") msg = TR("dig sent", "已发送挖掘")
+      elseif ch == "t" then sendCmd(m, d.target, "U") msg = TR("use sent", "已发送使用")
+      elseif ch == "p" then sendCmd(m, d.target, "L") msg = TR("place sent", "已发送放置")
+      elseif ch == "k" then sendCmd(m, d.target, "K") msg = TR("suck sent", "已发送吸取")
+      elseif ch == "g" then sendCmd(m, d.target, "G") msg = TR("drop sent", "已发送丢弃")
+      elseif ch == "r" then sendCmd(m, d.target, "S") msg = TR("status sent", "已发送状态请求") lastPoll = now end
     elseif ev == "modem_message" then
       local from, port, tag, cmd = a[3], a[4], a[6], a[7]
       if from == d.target and port == REMOTE_PORT and tag == "MR1" then
@@ -1295,8 +1309,9 @@ local function controlRemote(m, d)
           dirty = true
         elseif cmd == "A" then
           local act, okflag, mtext = a[8], a[9], a[10]
-          msg = (ACTNAME[act] or tostring(act)) .. ": " ..
-            (okflag == 1 and "" or "fail ") .. tostring(mtext or "")
+          local an = ACTNAME[act] or tostring(act)
+          msg = TR(an, ACTNAME_ZH[act] or an) .. ": " ..
+            (okflag == 1 and "" or TR("fail ", "失败 ")) .. tostring(mtext or "")
           dirty = true
         end
       end
@@ -1309,23 +1324,23 @@ local function controlDevices()
   local quit = false
   while not quit do
     clr()
-    W("Scanning robots and drones...\n")
+    W(TR("Scanning robots and drones...\n", "正在扫描机器人和无人机...\n"))
     local list
     list, m = discover()
     local sel = 1
     while true do
       clr()
       if #list == 0 then
-        W("No robot or drone found.\n\n")
-        W("r rescan   q back\n")
+        W(TR("No robot or drone found.\n\n", "未找到机器人或无人机。\n\n"))
+        W(TR("r rescan   q back\n", "r 重新扫描   q 返回\n"))
       else
-        W("Select device\n\n")
+        W(TR("Select device\n\n", "选择设备\n\n"))
         for i, d in ipairs(list) do
           local prefix = i == sel and "> " or "  "
-          local src = d.local_ and "local" or "remote"
+          local src = d.local_ and TR("local", "本地") or TR("remote", "远程")
           W((prefix .. i .. ". " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")"):sub(1, W0) .. "\n")
         end
-        W("\narrows select   enter control   r rescan   q back\n")
+        W(TR("\narrows select   enter control   r rescan   q back\n", "\n方向键选择   回车控制   r 重新扫描   q 返回\n"))
       end
       local c, k = pk()
       if c or k then
@@ -1361,13 +1376,13 @@ end
 
 local function drawMenu(sel)
   clr()
-  W("MiniOS Robot Center\n")
+  W(TR("MiniOS Robot Center\n", "MiniOS 机器人中心\n"))
   local x, y, z, f = readNavPos()
-  local posTxt = type(x) == "number" and string.format("Position: %d, %d, %d  %s", x, y, z, facingName(f)) or "Position: n/a"
+  local posTxt = type(x) == "number" and string.format(TR("Position: %d, %d, %d  %s", "位置: %d, %d, %d  %s"), x, y, z, facingName(f)) or TR("Position: n/a", "位置: 无")
   W(posTxt:sub(1, W0) .. "\n\n")
-  W((sel == 1 and "> " or "  ") .. "1. Install EFI (robot/drone firmware)\n")
-  W((sel == 2 and "> " or "  ") .. "2. Control devices\n\n")
-  W("arrows select   enter confirm   q quit\n")
+  W((sel == 1 and "> " or "  ") .. TR("1. Install EFI (robot/drone firmware)\n", "1. 安装 EFI (机器人/无人机固件)\n"))
+  W((sel == 2 and "> " or "  ") .. TR("2. Control devices\n\n", "2. 控制设备\n\n"))
+  W(TR("arrows select   enter confirm   q quit\n", "方向键选择   回车确认   q 退出\n"))
 end
 
 D.robot = function()
@@ -1396,5 +1411,5 @@ D.robot = function()
   local m = fd("modem")
   if m and m.close then pcall(m.close, REMOTE_PORT) end
   clr()
-  W("robot: closed\n")
+  W(TR("robot: closed\n", "机器人: 已关闭\n"))
 end
