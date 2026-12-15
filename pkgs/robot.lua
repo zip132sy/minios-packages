@@ -1,4 +1,4 @@
--- robot 1.5 - robot center: install EFI, control local/remote robots and drones,
+-- robot 1.6 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
 -- (adds: robot; deps: ui)
 -- Main menu:
@@ -267,26 +267,27 @@ local function trimstr(s)
   return (tostring(s or ""):match("^%s*(.-)%s*$"))
 end
 
-local function navSource()
+local function readNavPos(p)
+  local sources = {}
   local nav = fd("navigation")
-  if nav then return nav, "navigation" end
+  if nav then sources[#sources + 1] = { nav, "navigation" } end
   local mo = fd("mods")
-  if mo then return mo, "mods" end
-end
-
-local function readNavPos()
-  local src, typ = navSource()
-  if not src then return nil end
-  local x, y, z = callRaw(src, "getPosition")
-  if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
-  local f = callRaw(src, "getFacing")
-  if typ == "mods" and type(f) == "number" then f = MODS_FACING[math.floor(f)] end
-  if type(f) == "number" and FACING_NAMES[math.floor(f)] then
-    f = math.floor(f)
-  else
-    f = nil
+  if mo then sources[#sources + 1] = { mo, "mods" } end
+  if p and p.getPosition then sources[#sources + 1] = { p, "mods" } end
+  for _, s in ipairs(sources) do
+    local src, typ = s[1], s[2]
+    local x, y, z = callRaw(src, "getPosition")
+    if type(x) == "number" and type(y) == "number" and type(z) == "number" then
+      local f = callRaw(src, "getFacing")
+      if typ == "mods" and type(f) == "number" then f = MODS_FACING[math.floor(f)] end
+      if type(f) == "number" and FACING_NAMES[math.floor(f)] then
+        f = math.floor(f)
+      else
+        f = nil
+      end
+      return math.floor(x), math.floor(y), math.floor(z), f
+    end
   end
-  return math.floor(x), math.floor(y), math.floor(z), f
 end
 
 local function normalizeWaypoints(wps)
@@ -390,11 +391,11 @@ local function makeLocalIO(kind, addr, p)
   if type(nm) == "string" and nm ~= "" then io.label = nm end
   function io.refresh() return true end
   function io.getPos()
-    local x, y, z, f = readNavPos()
+    local x, y, z, f = readNavPos(p)
     return x, y, z, f
   end
   function io.getFacing()
-    local _, _, _, f = readNavPos()
+    local _, _, _, f = readNavPos(p)
     return f
   end
   function io.getEnergy()
@@ -778,7 +779,7 @@ local function drawLocalRobot(p, addr, msg)
   else
     add(string.format("%-10s%s", TR("Energy", "能量"), TR("n/a", "无")))
   end
-  local px, py, pz, pf = readNavPos()
+  local px, py, pz, pf = readNavPos(p)
   if type(px) == "number" then
     add(string.format(TR("%-10s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), px, py, pz, facingName(pf)))
   else
@@ -851,7 +852,7 @@ local function drawLocalDrone(p, addr, msg)
   else
     add(string.format("%-9s%s", TR("Energy", "能量"), TR("n/a", "无")))
   end
-  local px, py, pz, pf = readNavPos()
+  local px, py, pz, pf = readNavPos(p)
   if type(px) == "number" then
     add(string.format(TR("%-9s%d, %d, %d  %s", "%-12s%d, %d, %d  %s"), TR("Position", "位置"), px, py, pz, facingName(pf)))
   else
@@ -999,8 +1000,10 @@ local function applyRemoteStatus(info, a)
   info.em = tonumber(a[11])
   info.light = tonumber(a[12])
   local x, y, z, f = tonumber(a[13]), tonumber(a[14]), tonumber(a[15]), tonumber(a[16])
-  if x and x >= 0 then
-    info.x, info.y, info.z = math.floor(x), math.floor(y or 0), math.floor(z or 0)
+  local noPos = not x or not y or not z
+  if not noPos and x == -1 and y == -1 and z == -1 and (not f or f < 0) then noPos = true end
+  if not noPos then
+    info.x, info.y, info.z = math.floor(x), math.floor(y), math.floor(z)
   else
     info.x, info.y, info.z = nil, nil, nil
   end
