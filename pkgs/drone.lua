@@ -1,4 +1,4 @@
--- drone 1.0 - remote control panel for OC drones (adds: drone; deps: ui)
+-- drone 1.2 - remote control panel for OC drones (adds: drone; deps: ui)
 -- Usage: drone [component-address]
 local g = fd("gpu")
 if not g then return end
@@ -87,6 +87,30 @@ local function fnum(v, fmt)
   return string.format(fmt or "%.1f", v)
 end
 
+local function energyOf(p)
+  local e = call(p, "energy")
+  if type(e) == "number" then return e, call(p, "maxEnergy") end
+  local mp = fd("mods")
+  if mp and mp.getEnergy then
+    local ok, a, b = pcall(mp.getEnergy)
+    if ok and type(a) == "number" then
+      if type(b) ~= "number" then b = call(mp, "getMaxEnergy") end
+      return a, b
+    end
+  end
+  if computer and computer.energy then
+    local ok, ce = pcall(computer.energy)
+    if ok and type(ce) == "number" then
+      local cm
+      if computer.maxEnergy then
+        local okm, v = pcall(computer.maxEnergy)
+        if okm and type(v) == "number" then cm = v end
+      end
+      return ce, cm
+    end
+  end
+end
+
 local function draw(p, addr, typ, msg)
   clr()
   local out = {}
@@ -95,8 +119,7 @@ local function draw(p, addr, typ, msg)
   add("Drone " .. tostring(type(name) == "string" and name or typ) .. " @" .. tostring(addr))
   local st = call(p, "getStatusText")
   if type(st) == "string" and st ~= "" then add(string.format("%-9s%s", "Status", st)) end
-  local e = call(p, "energy")
-  local em = call(p, "maxEnergy")
+  local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
     add(string.format("%-9s%d / %d%s", "Energy", math.floor(e),

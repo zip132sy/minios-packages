@@ -30,8 +30,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `sysmon` | 1.1 | `ui` | system dashboard: memory, disks, energy and component list |
 | `reactor` | 1.1 | `ui` | reactor monitor/control (Big Reactors `br_reactor`, etc.): `t` toggle active, `r` refresh |
 | `turbine` | 1.1 | `ui` | turbine monitor/control (Big Reactors `br_turbine`, etc.): `t` toggle active, `r` refresh |
-| `robot` | 1.2 | `ui` | robot center: menu with `1. Install EFI` (build/flash 2482-byte MR1 firmware for drone/robot EEPROM, sets label `RobotEFI`) and `2. Control` (scan local + remote robots/drones via modem, pick one, then arrows/WASD move and turn, `u`/`j` up/down, `e` dig, `t` use, `p` place, `k` suck, `g` drop); remote uses wireless modem port 7788 |
-| `drone` | 1.1 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot |
+| `robot` | 1.3 | `ui` | robot center: menu with `1. Install EFI` (build/flash 3035-byte MR1 firmware for drone/robot EEPROM, sets label `RobotEFI`) and `2. Control` (scan local + remote robots/drones via modem, pick one, then arrows/WASD move and turn, `u`/`j` up/down, `e` dig, `t` use, `p` place, `k` suck, `g` drop); remote uses wireless modem port 7788; energy via `computer.energy()`/`maxEnergy()` |
+| `drone` | 1.2 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot; energy via `computer.energy()`/`maxEnergy()` |
 | `3d` | 1.0 | `ui` | rotating 3D model viewer (`3d` or `cube`): models cube, cone, pyramid, sphere, cylinder, torus with `1`-`6`/`m`; `+`/`-` size; arrows rotate; space pause; `r` reset |
 | `life` | 1.0 | `ui` | Conway's Game of Life: space pause, `n` step, `r` random, `c` clear, `q` quit |
 | `snake` | 1.1 | `ui` | snake game (arrow keys, `q` quits) |

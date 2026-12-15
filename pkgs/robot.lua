@@ -1,4 +1,4 @@
--- robot 1.1 - robot center: install EFI and control local/remote robots and drones
+-- robot 1.3 - robot center: install EFI and control local/remote robots and drones
 -- (adds: robot; deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
@@ -32,6 +32,7 @@ local okn,n=pcall(p.name)
 if okn and type(n)=="string" and n~="" then label=n end
 local m=first("modem")
 if m and m.open then pcall(m.open,PORT) end
+local mo=first("mods")
 local function send(a,...)
   if m and m.send then pcall(m.send,a,PORT,"MR1",...) end
 end
@@ -40,9 +41,28 @@ local function get(f,...)
   local ok,r=pcall(f,...)
   if ok then return r end
 end
+local function eng(name)
+  if mo and mo.getEnergy then
+    local ok,e,me=pcall(mo.getEnergy)
+    if ok and type(e)=="number" then
+      if name=="energy" then return e end
+      if type(me)=="number" then return me end
+      if mo.getMaxEnergy then
+        local ok2,m2=pcall(mo.getMaxEnergy)
+        if ok2 and type(m2)=="number" then return m2 end
+      end
+    end
+  end
+  local f=computer and computer[name]
+  if f then
+    local ok,v=pcall(f)
+    if ok and type(v)=="number" then return v end
+  end
+  return get(p[name])
+end
 local function status()
-  local e=get(p.energy) or -1
-  local em=get(p.maxEnergy) or -1
+  local e=eng("energy") or -1
+  local em=eng("maxEnergy") or -1
   local lc=get(p.getLightColor) or -1
   return math.floor(e),math.floor(em),math.floor(lc)
 end
@@ -160,6 +180,30 @@ local function fnum(v, fmt)
   return string.format(fmt or "%.1f", v)
 end
 
+local function energyOf(p)
+  local e = call(p, "energy")
+  if type(e) == "number" then return e, call(p, "maxEnergy") end
+  local mp = fd("mods")
+  if mp and mp.getEnergy then
+    local ok, a, b = pcall(mp.getEnergy)
+    if ok and type(a) == "number" then
+      if type(b) ~= "number" then b = call(mp, "getMaxEnergy") end
+      return a, b
+    end
+  end
+  if computer and computer.energy then
+    local ok, ce = pcall(computer.energy)
+    if ok and type(ce) == "number" then
+      local cm
+      if computer.maxEnergy then
+        local okm, v = pcall(computer.maxEnergy)
+        if okm and type(v) == "number" then cm = v end
+      end
+      return ce, cm
+    end
+  end
+end
+
 -- ---------- local control pages ----------
 
 local function drawLocalRobot(p, addr, msg)
@@ -168,8 +212,7 @@ local function drawLocalRobot(p, addr, msg)
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
   add("Robot " .. tostring(type(name) == "string" and name or "robot") .. " @" .. tostring(addr))
-  local e = call(p, "energy")
-  local em = call(p, "maxEnergy")
+  local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
     add(string.format("%-10s%d / %d%s", "Energy", math.floor(e),
@@ -232,8 +275,7 @@ local function drawLocalDrone(p, addr, msg)
   add("Drone " .. tostring(type(name) == "string" and name or "drone") .. " @" .. tostring(addr))
   local st = call(p, "getStatusText")
   if type(st) == "string" and st ~= "" then add(string.format("%-9s%s", "Status", st)) end
-  local e = call(p, "energy")
-  local em = call(p, "maxEnergy")
+  local e, em = energyOf(p)
   if type(e) == "number" then
     local pct = (type(em) == "number" and em > 0) and math.floor(e * 100 / em) or nil
     add(string.format("%-9s%d / %d%s", "Energy", math.floor(e),

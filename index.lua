@@ -32,7 +32,7 @@ return {
     deps = {},
   },
   drone = {
-    ver = "1.1",
+    ver = "1.2",
     desc = "drone remote control panel (move, dig, use, drop)",
     file = "pkgs/drone.lua",
     deps = { "ui" },
@@ -92,7 +92,7 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "1.2",
+    ver = "1.3",
     desc = "robot center: install drone/robot EFI and control local or remote devices",
     file = "pkgs/robot.lua",
     deps = { "ui" },
