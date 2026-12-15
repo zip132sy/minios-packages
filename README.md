@@ -39,6 +39,10 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `tetris` | 1.0 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit) |
 | `mines` | 1.0 | `ui` | minesweeper, `mines [easy|medium|hard]` (arrows, enter open, `f` flag) |
 | `ttt` | 1.0 | `ui` | tic-tac-toe against the computer (1-9 move, `r` restart, `q` quit) |
+| `chat` | 1.0 | `ui` | MiniOS social app backed by Cloudflare Worker (`https://m.zip132sy.asia/chat`): register/login with UID (usernames may duplicate), public/friends posts, comments/likes, friends, blacklist, groups, private messages; guests can browse public posts but cannot interact; `chat` interactive or `chat help` for CLI commands |
+| `inv` | 1.0 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1 |
+| `mcu` | 1.0 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop |
+| `tank` | 1.0 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name |
 
 ## Usage (MiniOS shell)
 

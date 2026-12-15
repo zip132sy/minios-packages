@@ -25,6 +25,12 @@ return {
     file = "pkgs/calculator.lua",
     deps = {},
   },
+  chat = {
+    ver = "1.0",
+    desc = "MiniOS social: feed, comments/likes, friends, blacklist, groups, PM, guest browsing",
+    file = "pkgs/chat.lua",
+    deps = { "ui" },
+  },
   clock = {
     ver = "1.0",
     desc = "live clock until a key is pressed",
@@ -61,10 +67,22 @@ return {
     file = "pkgs/hello.lua",
     deps = {},
   },
+  inv = {
+    ver = "1.0",
+    desc = "inventory controller: browse and transfer chest/modded inventories",
+    file = "pkgs/inv.lua",
+    deps = { "ui" },
+  },
   life = {
     ver = "1.0",
     desc = "Conway's Game of Life cellular automaton",
     file = "pkgs/life.lua",
+    deps = { "ui" },
+  },
+  mcu = {
+    ver = "1.0",
+    desc = "OpenComputers microcontroller state and side control",
+    file = "pkgs/mcu.lua",
     deps = { "ui" },
   },
   mines = {
@@ -113,6 +131,12 @@ return {
     ver = "1.1",
     desc = "system dashboard: memory, disks, energy, devices",
     file = "pkgs/sysmon.lua",
+    deps = { "ui" },
+  },
+  tank = {
+    ver = "1.0",
+    desc = "tank_controller fluid tank level and fluid monitor",
+    file = "pkgs/tank.lua",
     deps = { "ui" },
   },
   tetris = {
