@@ -1,4 +1,4 @@
--- chat 1.0 - MiniOS social: feed, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.1 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <name> <password> | login <uid> <password> | logout | whoami
@@ -286,6 +286,106 @@ local function oneLine(s)
   return (tostring(s or ""):gsub("[\r\n]+", " "))
 end
 
+-- Terminal Markdown renderer: headings, lists, quotes, code blocks, inline code,
+-- bold/italic/strike, links and images.
+local function mdInline(s)
+  s = tostring(s or "")
+  local codes = {}
+  s = s:gsub("`([^`\n]+)`", function(c)
+    codes[#codes + 1] = c
+    return "\1" .. #codes .. "\1"
+  end)
+  s = s:gsub("%*%*([^*\n]+)%*%*", "%1")
+  s = s:gsub("__([^_\n]+)__", "%1")
+  s = s:gsub("~~([^~\n]+)~~", "%1")
+  s = s:gsub("%*([^*\n]+)%*", "%1")
+  s = s:gsub("_([^_\n]+)_", "%1")
+  s = s:gsub("!%[([^%]]*)%]%(([^%)]+)%)", function(alt, url)
+    if alt == "" then return url end
+    if alt == url then return alt end
+    return alt .. " (" .. url .. ")"
+  end)
+  s = s:gsub("%[([^%]]+)%]%(([^%)]+)%)", function(label, url)
+    if label == url then return label end
+    return label .. " (" .. url .. ")"
+  end)
+  s = s:gsub("\1(%d+)\1", function(i)
+    return "[" .. (codes[tonumber(i)] or "") .. "]"
+  end)
+  return s
+end
+
+local function mdRender(md, width)
+  width = math.max(8, width or W0)
+  local raw = tostring(md or ""):gsub("\r\n", "\n"):gsub("\r", "\n")
+  local parts = {}
+  for line in (raw .. "\n"):gmatch("(.-)\n") do parts[#parts + 1] = line end
+  local lines = {}
+  local function add(s) lines[#lines + 1] = s end
+  local function addWrap(text, prefix)
+    local w = math.max(4, width - #prefix)
+    for _, l in ipairs(wrap(text, w)) do add(prefix .. l) end
+  end
+  local i = 1
+  while i <= #parts do
+    local line = parts[i]
+    if line:match("^%s*```") then
+      i = i + 1
+      local any = false
+      while i <= #parts and not parts[i]:match("^%s*```") do
+        any = true
+        local sub = parts[i]
+        if sub == "" then
+          add("  |")
+        else
+          for _, l in ipairs(wrap(sub, math.max(4, width - 4))) do add("  | " .. l) end
+        end
+        i = i + 1
+      end
+      if i <= #parts then i = i + 1 end
+      if not any then add("  |") end
+    elseif line:match("^%s*#+%s+") then
+      local hashes, title = line:match("^%s*(#+)%s+(.*)$")
+      local txt = mdInline(title)
+      addWrap(txt, "")
+      if #hashes <= 2 then
+        local t = txt:gsub("^%s+", ""):gsub("%s+$", "")
+        add(string.rep(#hashes == 1 and "=" or "-", math.min(#t, width)))
+      end
+      i = i + 1
+    elseif line:match("^%s*%-%-%-+%s*$") or line:match("^%s*%*%*%*+%s*$") or line:match("^%s*___+%s*$") then
+      add(string.rep("-", math.min(width, 40)))
+      i = i + 1
+    elseif line:match("^%s*>") then
+      local inner = line:gsub("^%s*>%s?", "")
+      addWrap(mdInline(inner), "| ")
+      i = i + 1
+    elseif line:match("^%s*[-%*+]%s+") then
+      local item = line:gsub("^%s*[-%*+]%s+", "")
+      if item:match("^%[ %]%s+") then
+        item = "[ ] " .. (item:gsub("^%[ %]%s+", ""))
+      elseif item:match("^%[[xX]%]%s+") then
+        item = "[x] " .. (item:gsub("^%[[xX]%]%s+", ""))
+      end
+      addWrap(mdInline(item), "  * ")
+      i = i + 1
+    elseif line:match("^%s*%d+%.%s+") then
+      local num, item = line:match("^%s*(%d+)%.%s+(.*)$")
+      addWrap(mdInline(item), "  " .. num .. ". ")
+      i = i + 1
+    elseif line:match("^%s*$") then
+      if #lines > 0 and lines[#lines] ~= "" then add("") end
+      i = i + 1
+    else
+      addWrap(mdInline(line), "")
+      i = i + 1
+    end
+  end
+  while #lines > 0 and lines[#lines] == "" do table.remove(lines) end
+  if #lines == 0 then lines[1] = "" end
+  return lines
+end
+
 local function visLabel(v) return v == "friends" and "friends" or "public" end
 local function acctLine()
   if isLogin() then return tostring(ST.username) .. " (" .. ST.uid .. ")" end
@@ -342,15 +442,18 @@ local function printPost(p, full)
     tonumber(p.id) or 0, visLabel(p.visibility), tostring(p.username), tostring(p.uid),
     fdate(p.created_at), tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0,
     p.liked and " *liked" or ""))
-  local text = full and tostring(p.content) or oneLine(p.content):sub(1, 100)
-  for _, line in ipairs(wrap(text, W0)) do W(line .. "\n") end
+  if full then
+    for _, line in ipairs(mdRender(p.content, W0)) do W(line .. "\n") end
+  else
+    for _, line in ipairs(wrap(oneLine(mdInline(p.content)):sub(1, 100), W0)) do W(line .. "\n") end
+  end
 end
 
 local function printMessages(list, prefix)
   if not list or #list == 0 then W("(no messages)\n") return end
   for _, m in ipairs(list) do
     local who = (m.mine and "me" or firstToken(m.username or m.from_uid or m.uid))
-    W(string.format("[%s] %s: %s\n", fdate(m.created_at), who, oneLine(m.content)))
+    W(string.format("[%s] %s: %s\n", fdate(m.created_at), who, oneLine(mdInline(m.content))))
   end
 end
 
@@ -379,13 +482,13 @@ local function postDetailScreen(id)
     add(string.format("by %s (%s)  [%s]  %s", tostring(post.username), tostring(post.uid), visLabel(post.visibility), fdate(post.created_at)))
     add(string.format("Likes: %d  Comments: %d%s", tonumber(post.like_count) or 0, tonumber(post.comment_count) or 0, post.liked and "  (liked)" or ""))
     add("")
-    for _, l in ipairs(wrap(post.content, W0)) do add(l) end
+    for _, l in ipairs(mdRender(post.content, W0)) do add(l) end
     add("")
     add("Comments (" .. #comments .. "):")
     if #comments == 0 then add("  (no comments)") end
     for _, c in ipairs(comments) do
       local head = "  " .. tostring(c.username) .. " (" .. tostring(c.uid) .. "): "
-      local wl = wrap(oneLine(c.content), math.max(8, W0 - #head))
+      local wl = wrap(oneLine(mdInline(c.content)), math.max(8, W0 - #head))
       add(head .. wl[1])
       for i = 2, #wl do add(string.rep(" ", math.min(#head, W0 - 4)) .. wl[i]) end
     end
@@ -483,7 +586,7 @@ local function feedScreen()
         pre, tostring(p.username), tostring(p.uid), visLabel(p.visibility),
         tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0, p.liked and " *" or "")
       W(head:sub(1, W0) .. "\n")
-      W(("  " .. oneLine(p.content)):sub(1, W0) .. "\n")
+      W(("  " .. oneLine(mdInline(p.content))):sub(1, W0) .. "\n")
     end
     W((msg ~= "" and msg or ("guest view: public posts only"):sub(1, W0)):sub(1, W0) .. "\n")
     local c, k = pk()
@@ -548,7 +651,7 @@ local function chatLines(msgs)
     local who = tostring(m.username or m.uid or "?")
     if m.mine then who = who .. " (me)" end
     local head = "[" .. fdate(m.created_at) .. "] " .. who .. ": "
-    local wl = wrap(oneLine(m.content), math.max(8, W0 - 2))
+    local wl = wrap(oneLine(mdInline(m.content)), math.max(8, W0 - 2))
     lines[#lines + 1] = ("  " .. head .. wl[1])
     for i = 2, #wl do lines[#lines + 1] = "    " .. wl[i] end
   end
@@ -1180,7 +1283,7 @@ local function cliView(rest)
   local cs = d.comments or {}
   W("comments: " .. #cs .. "\n")
   for _, c in ipairs(cs) do
-    W(string.format("  %s (%s): %s\n", tostring(c.username), tostring(c.uid), oneLine(c.content)))
+    W(string.format("  %s (%s): %s\n", tostring(c.username), tostring(c.uid), oneLine(mdInline(c.content))))
   end
 end
 
@@ -1335,6 +1438,7 @@ end
 
 local function cliHelp()
   W("chat - MiniOS social (server: " .. ST.base .. ")\n")
+  W("markdown: **bold**, *italic*, `code`, # headings, lists, > quotes, ``` blocks, [links](url)\n")
   W("account: register <name> <pw> | login <uid> <pw> | logout | whoami | server [url]\n")
   W("feed: feed [public|friends|all|mine] | post [public|friends] <text> | view <id> | like <id> | comment <id> <text> | delete <id>\n")
   W("users: users <query> | user <uid> | friends | addfriend <uid> | accept <uid> | reject <uid> | cancel <uid> | unfriend <uid>\n")

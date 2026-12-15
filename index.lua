@@ -26,8 +26,8 @@ return {
     deps = {},
   },
   chat = {
-    ver = "1.0",
-    desc = "MiniOS social: feed, comments/likes, friends, blacklist, groups, PM, guest browsing",
+    ver = "1.1",
+    desc = "MiniOS social: Markdown feed, comments/likes, friends, blacklist, groups, PM, guest browsing",
     file = "pkgs/chat.lua",
     deps = { "ui" },
   },
