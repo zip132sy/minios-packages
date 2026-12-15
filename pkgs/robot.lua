@@ -1,6 +1,6 @@
--- robot 1.8 - robot center: install EFI, control local/remote robots and drones,
+-- robot 1.9 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates, command console, goto, Lua scripts and waypoints
--- (adds: robot; deps: ui)
+-- (waypoints: scan upgrade/mods/proxy, add at current position; deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -23,7 +23,7 @@ local REMOTE_PORT = 7788
 
 -- MR1 firmware: runs from the EEPROM of a robot or drone, listens on a
 -- wireless modem and executes remote control commands.
-local FW = [[local P=7788 local T=tostring local K=pcall local Y=type local N=tonumber local J=math.floor local C=component local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local lb=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then lb=n end local m=F("modem")if m and m.open then K(m.open,P)end local mo=F("mods")local nav=F("navigation")local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)if mo and mo.getEnergy then local o,e,x=K(mo.getEnergy)if o and Y(e)=="number"then if n=="energy"then return e end if Y(x)=="number"then return x end if mo.getMaxEnergy then local o2,v=K(mo.getMaxEnergy)if o2 and Y(v)=="number"then return v end end end end local f=computer[n]if f then local o,v=K(f)if o and Y(v)=="number"then return v end end return G(p[n])end local function H(x,y,z,f)return J(x),J(y or 0),J(z or 0),f and Y(f)=="number"and J(f)or-1 end local function Q()local s=nav local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or Y(x)~="number"then if not(mo and mo.getPosition)then return-1,-1,-1,-1 end s=mo o,x,y,z=K(mo.getPosition)if not o or Y(x)~="number"then return-1,-1,-1,-1 end local of,f=K(mo.getFacing)if of and Y(f)=="number"then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local of,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local function R(t,a,ok,v,e)local s if not ok then s=v elseif v==false then s="fail"elseif v==nil then s=e or"ok"else s=v end S(t,"A",a,ok and 1 or 0,T(s))end local A={E="swing",U="use",L="place",K="suck"}while true do local ev,_,fr,po,_,tg,cm,a1,a2,a3=computer.pullSignal()if ev=="modem_message"and po==P and tg=="MR1"then if cm=="P"then S(fr,"H",k,lb)elseif cm=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local x,y,z,f=Q()S(fr,"S",k,lb,J(e),J(em),J(l),x,y,z,f)elseif cm=="W"then local w=nav and nav.findWaypoints and G(nav.findWaypoints,N(a1)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(fr,"W",k,0,0)else for i,wp in ipairs(w)do local q=Y(wp)=="table"and Y(wp.position)=="table"and wp.position or{}local dx,dy,dz=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(wp)=="table"and wp.label or("wp"..i)S(fr,"W",k,i,n,T(b or("wp"..i)),dx,dy,dz)end end elseif cm=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,a1)else o,v,e=K(p.move,a1,a2,a3)end R(fr,"M",o,v,e)elseif cm=="T"then local o,v,e=K(p.turn,a1==1 or a1==true)R(fr,"T",o,v,e)elseif A[cm]then local q=A[cm]local o,v,e=K(p[q],3)R(fr,cm,o,v,e)elseif cm=="G"then local o,v,e=K(p.drop,3,64)R(fr,"G",o,v,e)elseif cm=="C"then local c=G(p.getAcceleration)local o,v,e if Y(c)=="number"then local x=c+(N(a1)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,"no accel"end R(fr,"C",o,v,e)elseif cm=="R"then local f=(mo and mo.craft)or p.craft if not f then R(fr,"R",false,"no craft")else local r={K(f,a1,N(a2)or 1)}if not r[1]then R(fr,"R",false,r[2])elseif r[2]==true then R(fr,"R",true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(fr,"R",false,T(r[3]or"fail"))end end elseif cm=="Q"or cm=="I"then local f if cm=="Q"then f=(mo and(mo.recipeText or(mo.crafting and mo.crafting.text)))or p.recipeText else f=(mo and mo.inventoryText)or p.inventoryText end if not f then R(fr,cm,false,"n/a")else local o,v=K(f)R(fr,cm,o,Y(v)=="string"and v or T(v))end elseif cm=="D"or cm=="F"then local f=cm=="D"and(p.detect or(mo and mo.detect))or(p.compare or(mo and mo.compare))if not f then R(fr,cm,false,"n/a")else local o,v,e=K(f,N(a1)or 3)if not o then R(fr,cm,false,v)else R(fr,cm,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
+local FW = [[local P=7788 local T=tostring local K=pcall local Y=type local N=tonumber local J=math.floor local C=component local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local lb=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then lb=n end local m=F("modem")if m and m.open then K(m.open,P)end local mo=F("mods")local nav=F("navigation")or mo and mo.navigation local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)if mo and mo.getEnergy then local o,e,x=K(mo.getEnergy)if o and Y(e)=="number"then if n=="energy"then return e end if Y(x)=="number"then return x end if mo.getMaxEnergy then local o2,v=K(mo.getMaxEnergy)if o2 and Y(v)=="number"then return v end end end end local f=computer[n]if f then local o,v=K(f)if o and Y(v)=="number"then return v end end return G(p[n])end local function Q()local s=nav local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or Y(x)~="number"then if not(mo and mo.getPosition)then return-1,-1,-1,-1 end s=mo o,x,y,z=K(mo.getPosition)if not o or Y(x)~="number"then return-1,-1,-1,-1 end local of,f=K(mo.getFacing)if of and Y(f)=="number"then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local of,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local function R(t,a,ok,v,e)local s if not ok then s=v elseif v==false then s="fail"elseif v==nil then s=e or"ok"else s=v end S(t,"A",a,ok and 1 or 0,T(s))end local A={E="swing",U="use",L="place",K="suck"}while true do local ev,_,fr,po,_,tg,cm,a1,a2,a3=computer.pullSignal()if ev=="modem_message"and po==P and tg=="MR1"then if cm=="P"then S(fr,"H",k,lb)elseif cm=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local x,y,z,f=Q()S(fr,"S",k,lb,J(e),J(em),J(l),x,y,z,f)elseif cm=="W"then local w=nav and nav.findWaypoints and G(nav.findWaypoints,N(a1)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(fr,"W",k,0,0)else for i,wp in ipairs(w)do local q=Y(wp)=="table"and Y(wp.position)=="table"and wp.position or{}local dx,dy,dz=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(wp)=="table"and wp.label or("wp"..i)S(fr,"W",k,i,n,T(b),dx,dy,dz)end end elseif cm=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,a1)else o,v,e=K(p.move,a1,a2,a3)end R(fr,"M",o,v,e)elseif cm=="T"then local o,v,e=K(p.turn,a1==1 or a1==true)R(fr,"T",o,v,e)elseif A[cm]then local q=A[cm]local o,v,e=K(p[q],3)R(fr,cm,o,v,e)elseif cm=="G"then local o,v,e=K(p.drop,3,64)R(fr,"G",o,v,e)elseif cm=="C"then local c=G(p.getAcceleration)local o,v,e if Y(c)=="number"then local x=c+(N(a1)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,"n/a"end R(fr,"C",o,v,e)elseif cm=="R"then local f=(mo and mo.craft)or p.craft if not f then R(fr,"R",false,"n/a")else local r={K(f,a1,N(a2)or 1)}if not r[1]then R(fr,"R",false,r[2])elseif r[2]==true then R(fr,"R",true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(fr,"R",false,T(r[3]or"fail"))end end elseif cm=="Q"or cm=="I"then local f if cm=="Q"then f=(mo and(mo.recipeText or(mo.crafting and mo.crafting.text)))or p.recipeText else f=(mo and mo.inventoryText)or p.inventoryText end if not f then R(fr,cm,false,"n/a")else local o,v=K(f)R(fr,cm,o,Y(v)=="string"and v or T(v))end elseif cm=="V"then local f=mo and(mo.addWaypoint or(mo.world and mo.world.addWaypoint))if not f then R(fr,"V",false,"n/a")else local x,y,z=Q()R(fr,"V",K(f,x,y,z,T(a1 or"wp")))end elseif cm=="D"or cm=="F"then local f=cm=="D"and(p.detect or(mo and mo.detect))or(p.compare or(mo and mo.compare))if not f then R(fr,cm,false,"n/a")else local o,v,e=K(f,N(a1)or 3)if not o then R(fr,cm,false,v)else R(fr,cm,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -227,12 +227,57 @@ local function normalizeWaypoints(wps)
   return out
 end
 
-local function localWaypoints(range)
+local function localWaypoints(range, p)
+  range = tonumber(range) or 32
+  -- Waypoints may come from the standalone navigation upgrade, from the merged
+  -- mods component (navigation namespace) or from the robot proxy itself.
+  local sources = {}
   local nav = fd("navigation")
-  if not nav then return {} end
-  local w = callRaw(nav, "findWaypoints", tonumber(range) or 32)
-  if type(w) ~= "table" then return {} end
-  return normalizeWaypoints(w)
+  if nav then sources[#sources + 1] = nav end
+  local mo = modsProxy()
+  if mo then
+    if mo.findWaypoints then sources[#sources + 1] = mo end
+    if mo.navigation then sources[#sources + 1] = mo.navigation end
+  end
+  if p and p.findWaypoints then sources[#sources + 1] = p end
+  local empty = nil
+  for _, src in ipairs(sources) do
+    local w = callRaw(src, "findWaypoints", range)
+    if type(w) == "table" then
+      local wps = normalizeWaypoints(w)
+      if #wps > 0 then return wps end
+      empty = empty or wps
+    end
+  end
+  return empty or {}
+end
+
+local function addWaypointTo(p, x, y, z, label)
+  local function try(src)
+    if not src then return nil end
+    local fn, raw = nil, false
+    if src.addWaypoint then
+      fn = src.addWaypoint
+    elseif src.world and src.world.addWaypoint then
+      fn = src.world.addWaypoint
+    elseif src.world and src.world.setBlock then
+      fn, raw = src.world.setBlock, true
+    end
+    if not fn then return nil end
+    local r
+    if raw then r = { pcall(fn, x, y, z, "waypoint") } else r = { pcall(fn, x, y, z, label) } end
+    if not r[1] then return false, tostring(r[2]) end
+    if r[2] then return true end
+    return false, tostring(r[3] or TR("fail", "失败"))
+  end
+  local ok, err = try(p)
+  if ok ~= nil then return ok, err end
+  local mo = modsProxy()
+  if mo and mo ~= p then
+    ok, err = try(mo)
+    if ok ~= nil then return ok, err end
+  end
+  return false, TR("waypoints not available", "路径点不可用")
 end
 
 local function faceDirection(io, want)
@@ -370,7 +415,11 @@ local function makeLocalIO(kind, addr, p)
     return true, r[2]
   end
   function io.getWaypoints(range)
-    return localWaypoints(range)
+    return localWaypoints(range, p)
+  end
+  function io.addWaypoint(x, y, z, label)
+    if type(x) ~= "number" then return false, TR("no position", "无位置") end
+    return addWaypointTo(p, math.floor(x), math.floor(y), math.floor(z), label)
   end
   function io.gotoCoord(tx, ty, tz)
     return gotoCoord(io, tx, ty, tz)
@@ -489,6 +538,7 @@ local function runScript(io, path, log, width)
     goTo = function(x, y, z) return io.gotoCoord(x, y, z) end,
     moveTo = function(x, y, z) return io.gotoCoord(x, y, z) end,
     waypoints = function(range) if io.refresh then io.refresh() end return io.getWaypoints(range or 64) end,
+    addWaypoint = function(x, y, z, label) return io.addWaypoint(x, y, z, label) end,
     gotoWaypoint = function(wp, range) if io.refresh then io.refresh() end return io.gotoWaypoint(wp, range) end,
     detect = function(side) return io.detect(tonumber(side) or 3) end,
     compare = function(side) return io.compare(tonumber(side) or 3) end,
@@ -521,8 +571,8 @@ local function executeCommand(io, line, log, width)
   if cmd == "help" or cmd == "?" then
     out(TR("fwd/back/up/down [n]  left/right or turn left|right [n]  strafe left|right [n]",
       "fwd/back/up/down [n]  left/right 或 turn left|right [n]  strafe left|right [n]"))
-    out(TR("goto <x> <y> <z>   pos   energy   wp [list [range] | goto <idx|label> [range]]",
-      "goto <x> <y> <z>   pos 位置   energy 能量   wp [list [范围] | goto <序号|标签> [范围]]"))
+    out(TR("goto <x> <y> <z>   pos   energy   wp [list [range] | add [label] | goto <idx|label>]",
+      "goto <x> <y> <z>   pos 位置   energy 能量   wp [list [范围] | add [标签] | goto <序号|标签>]"))
     out(TR("run <script.lua>   dig   use   place   suck   drop [n]   clear   q",
       "run <script.lua> 运行脚本   dig 挖掘  use 使用  place 放置  suck 吸取  drop [n] 丢弃   clear 清屏   q 退出"))
     out(TR("light 0xRRGGBB   detect [side]   compare [side]   inv",
@@ -578,7 +628,22 @@ local function executeCommand(io, line, log, width)
         for i, wp in ipairs(wps) do
           out(string.format("%d. %s  d=(%d,%d,%d)", i, wp.label, wp.dx, wp.dy, wp.dz))
         end
-        out(TR("Use: wp goto <index|label>", "用法: wp goto <序号|标签>"))
+        out(TR("Use: wp goto <index|label>   wp add [label]", "用法: wp goto <序号|标签>   wp add [标签]"))
+      end
+    elseif sub == "add" or sub == "new" or sub == "mark" then
+      if io.refresh then io.refresh() end
+      local x, y, z = io.getPos()
+      if type(x) ~= "number" then
+        out(TR("Position: n/a (no navigation upgrade)", "位置: 无 (未安装导航升级)"))
+      else
+        local label = trimstr(subrest)
+        if label == "" then label = "wp" .. (#(io.getWaypoints(64) or {}) + 1) end
+        local ok, err = io.addWaypoint(x, y, z, label)
+        if ok then
+          out(TR("Waypoint added: ", "已添加路径点: ") .. label .. string.format(" (%d,%d,%d)", x, y, z))
+        else
+          out(TR("Failed: ", "失败: ") .. tostring(err or TR("fail", "失败")))
+        end
       end
     elseif sub == "goto" or sub == "go" or sub == "tp" then
       local spec, r = subrest:match("^%s*(.-)%s+(%d+)%s*$")
@@ -593,7 +658,8 @@ local function executeCommand(io, line, log, width)
         out((ok and TR("Arrived at ", "已到达 ") or TR("Failed: ", "失败: ")) .. wp.label .. (type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""))
       end
     else
-      out(TR("usage: wp [list [range] | goto <index|label> [range]]", "用法: wp [list [范围] | goto <序号|标签> [范围]]"))
+      out(TR("usage: wp [list [range] | add [label] | goto <index|label> [range]]",
+        "用法: wp [list [范围] | add [标签] | goto <序号|标签> [范围]]"))
     end
     return
   end
@@ -773,7 +839,8 @@ local function waypointScreen(io, range)
     W(cut(TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr, W0) .. "\n")
     local posTxt = type(x) == "number" and string.format(TR("Pos %d, %d, %d  facing %s  range %d", "位置 %d, %d, %d  朝向 %s  范围 %d"), x, y, z, facingName(f), range) or (TR("Pos n/a  range ", "位置 无  范围 ") .. range)
     W(cut(posTxt, W0) .. "\n")
-    W(TR("arrows select   enter go to waypoint   r refresh   q back\n", "方向键选择   回车前往路径点   r 刷新   q 返回\n"))
+    W(TR("arrows select   enter go to waypoint   a add here   r refresh   q back\n",
+      "方向键选择   回车前往路径点   a 添加路径点   r 刷新   q 返回\n"))
     if #wps == 0 then W(TR("(no waypoints found within ", "(在 ") .. range .. TR(" blocks)\n", " 格内未找到路径点)\n")) end
     local rows = math.max(1, H0 - 5)
     local first = math.floor((sel - 1) / rows) * rows + 1
@@ -796,6 +863,19 @@ local function waypointScreen(io, range)
       elseif ch == "r" then
         reload()
         msg = TR("refreshed", "已刷新")
+      elseif ch == "a" then
+        local ax, ay, az = io.getPos()
+        if type(ax) ~= "number" then
+          msg = TR("position n/a", "位置不可用")
+        else
+          W(cut(TR("label (empty = auto): ", "标签(留空自动命名): "), W0))
+          local label = trimstr(I())
+          if label == "" then label = "wp" .. (#wps + 1) end
+          local ok, err = io.addWaypoint(ax, ay, az, label)
+          msg = ok and (TR("Added: ", "已添加: ") .. label .. string.format(" (%d,%d,%d)", ax, ay, az))
+            or (TR("Failed: ", "失败: ") .. tostring(err or TR("fail", "失败")))
+          reload()
+        end
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
         local wp = wps[sel]
         if wp then
@@ -1038,8 +1118,8 @@ end
 
 -- ---------- discovery and remote control ----------
 
-local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel", R = "craft", Q = "recipes", I = "inventory", D = "detect", F = "compare" }
-local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L = "放置", K = "吸取", G = "丢弃", C = "加速", R = "合成", Q = "配方", I = "物品栏", D = "检测", F = "比较" }
+local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel", R = "craft", Q = "recipes", I = "inventory", D = "detect", F = "compare", V = "waypoint" }
+local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L = "放置", K = "吸取", G = "丢弃", C = "加速", R = "合成", Q = "配方", I = "物品栏", D = "检测", F = "比较", V = "路径点" }
 
 local function sendCmd(m, target, ...)
   if not m or not m.send then return false end
@@ -1231,6 +1311,11 @@ local function makeRemoteIO(m, target, info)
     end
     table.sort(list, function(a, b) return a.idx < b.idx end)
     return list
+  end
+  function io.addWaypoint(x, y, z, label)
+    -- The firmware places the waypoint at the robot's own position.
+    local ok, text = remoteAction("V", tostring(label or "wp"))
+    return ok, text
   end
   function io.gotoCoord(tx, ty, tz)
     local ok, err = gotoCoord(io, tx, ty, tz)
