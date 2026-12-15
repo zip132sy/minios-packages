@@ -1,6 +1,7 @@
--- robot 2.4 - robot center: install EFI, control local/remote robots and drones,
--- realtime energy/coordinates/light/speed, online status, command console,
--- goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
+-- robot 2.5 - robot center: install EFI, control local/remote robots and drones,
+-- realtime energy/coordinates/light/speed, online status, direct control keys
+-- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
+-- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -982,6 +983,141 @@ local function waypointScreen(io, range)
   end
 end
 
+-- ---------- control page helpers ----------
+
+local function ctrlPrompt(label)
+  W(cut(label, W0))
+  return trimstr(I())
+end
+
+local function showTextView(title, text)
+  local lines = {}
+  for line in (tostring(text or "") .. "\n"):gmatch("(.-)\n") do
+    lines[#lines + 1] = line
+  end
+  if #lines == 0 then lines[1] = "" end
+  local rows = math.max(1, H0 - 2)
+  local off = 0
+  while true do
+    clr()
+    local out = { title }
+    for i = off + 1, math.min(#lines, off + rows) do
+      out[#out + 1] = lines[i]
+    end
+    out[#out + 1] = TR("up/down scroll   q back", "上下键滚动   q 返回")
+    for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
+    local c, k = pk()
+    local ch = chof(c)
+    if k == 1 or c == 1 or c == 27 or ch == "q" then break end
+    if k == 200 or c == 200 or ch == "w" then
+      if off > 0 then off = off - 1 end
+    elseif k == 208 or c == 208 or ch == "s" then
+      if off < math.max(0, #lines - rows) then off = off + 1 end
+    elseif k == 28 or c == 13 then
+      break
+    end
+  end
+end
+
+-- Runs a key-triggered operation through the device io abstraction so local and
+-- remote devices share the same code. Returns nil when the key is not handled.
+local function controlOp(io, ch, remote)
+  if ch == "x" then
+    local ok, res = io.detect(3)
+    return ok and (TR("Detect: ", "检测: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res))
+  elseif ch == "v" then
+    local ok, res = io.compare(3)
+    return ok and (TR("Compare: ", "比较: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res))
+  elseif ch == "i" then
+    local ok, txt = io.inventory()
+    if not ok then return TR("err: ", "错误: ") .. tostring(txt) end
+    showTextView(TR("Inventory - ", "物品栏 - ") .. io.kind .. " " .. io.label, txt)
+    return ""
+  elseif ch == "o" then
+    local ok, txt = io.recipes()
+    if not ok then return TR("err: ", "错误: ") .. tostring(txt) end
+    showTextView(TR("Recipes", "配方列表"), txt)
+    return ""
+  elseif ch == "m" then
+    local s = ctrlPrompt(TR("craft recipe [n]: ", "合成 配方 [数量]: "))
+    if s == "" then return "" end
+    local name, cnt = s:match("^(%S+)%s*(%d*)$")
+    if not name then return TR("usage: craft <recipe> [n]", "用法: craft <配方> [数量]") end
+    local ok, res = io.craft(name, tonumber(cnt) or 1)
+    return ok and (TR("Crafted: ", "已合成: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res))
+  elseif ch == "l" then
+    if remote then return TR("light: not supported remotely", "灯光: 远程不支持") end
+    local s = ctrlPrompt(TR("light 0xRRGGBB: ", "灯光 0xRRGGBB: "))
+    if s == "" then return "" end
+    local hexs = s:match("0x(%x+)") or s:match("^(%x+)$")
+    if not hexs then return TR("usage: light 0xRRGGBB", "用法: light 0xRRGGBB") end
+    local v = tonumber(hexs, 16)
+    local ok, err = io.action("setLightColor", v)
+    return ok and (TR("Light: ", "灯光: ") .. hex(v)) or (TR("err: ", "错误: ") .. tostring(err))
+  elseif ch == "y" and io.kind == "drone" then
+    if remote then return TR("status: not supported remotely", "状态文本: 远程不支持") end
+    local s = ctrlPrompt(TR("status text: ", "状态文本: "))
+    if s == "" then return "" end
+    local ok, err = io.action("setStatusText", s)
+    return ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err))
+  elseif (ch == "," or ch == ".") and io.kind == "robot" then
+    local left = ch == ","
+    local ok, err = io.moveSide(left and 5 or 4, 1)
+    if not ok then return TR("err: ", "错误: ") .. tostring(err) end
+    return left and TR("strafe left", "左移") or TR("strafe right", "右移")
+  elseif ch == "b" and io.kind == "robot" then
+    local s = ctrlPrompt(TR("facing n/e/s/w: ", "朝向 n/e/s/w: "))
+    if s == "" then return "" end
+    local want = ({
+      n = 2, north = 2, ["北"] = 2,
+      e = 5, east = 5, ["东"] = 5,
+      s = 3, south = 3, ["南"] = 3,
+      w = 4, west = 4, ["西"] = 4,
+      ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5,
+    })[s:lower()]
+    if not want then return TR("usage: facing n/e/s/w", "用法: 朝向 n/e/s/w") end
+    local ok, err = faceDirection(io, want)
+    return ok and (TR("Facing: ", "朝向: ") .. facingName(want)) or (TR("err: ", "错误: ") .. tostring(err))
+  elseif ch == "h" then
+    local s = ctrlPrompt(TR("goto x y z: ", "goto x y z: "))
+    if s == "" then return "" end
+    local gx, gy, gz = s:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
+    if not gx then return TR("usage: goto <x> <y> <z>", "用法: goto <x> <y> <z>") end
+    local ok, err = io.gotoCoord(tonumber(gx), tonumber(gy), tonumber(gz))
+    local nx, ny, nz = io.getPos()
+    local nowTxt = type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""
+    if ok then return TR("Arrived", "已到达") .. nowTxt end
+    return TR("Failed: ", "失败: ") .. tostring(err or TR("move failed", "移动失败")) .. nowTxt
+  end
+  return nil
+end
+
+local function controlHintLines(kind, remote)
+  local robot = kind == "robot"
+  local lines = {}
+  if robot then
+    lines[#lines + 1] = TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降")
+  else
+    lines[#lines + 1] = TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速")
+  end
+  local line2 = TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃")
+  if robot then
+    if remote then line2 = line2 .. TR("   ,/. strafe", "   ,/. 侧移")
+    else line2 = line2 .. TR("   ,/. strafe   [/] slot", "   ,/. 侧移   [/] 槽位") end
+  end
+  lines[#lines + 1] = line2
+  lines[#lines + 1] = TR("x detect   v compare   i inventory   o recipes", "x 检测   v 比较   i 物品栏   o 配方")
+  local line4 = TR("m craft   h goto", "m 合成   h 前往")
+  if robot then line4 = line4 .. TR("   b facing", "   b 朝向") end
+  if not remote then
+    if robot then line4 = line4 .. TR("   l light", "   l 灯光")
+    else line4 = line4 .. TR("   l light   y status", "   l 灯光   y 状态文本") end
+  end
+  lines[#lines + 1] = line4
+  lines[#lines + 1] = TR("c console   n waypoints   r refresh   q back", "c 命令控制台   n 路径点   r 刷新   q 返回")
+  return lines
+end
+
 -- ---------- local control pages ----------
 
 local function drawLocalRobot(p, addr, msg, lastCheck)
@@ -1007,7 +1143,7 @@ local function drawLocalRobot(p, addr, msg, lastCheck)
     add(string.format("%-10s%s", TR("Position", "位置"), TR("n/a", "无")))
   end
   local inv = call(p, "inventorySize")
-  local slot = call(p, "selectedSlot")
+  local slot = call(p, "selectedSlot") or call(p, "select")
   local slots = type(inv) == "number" and tostring(math.floor(inv)) or TR("n/a", "无")
   if type(slot) == "number" then slots = slots .. TR(" (slot ", " (槽位 ") .. math.floor(slot) .. ")" end
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Slots", "槽位"), slots))
@@ -1020,10 +1156,7 @@ local function drawLocalRobot(p, addr, msg, lastCheck)
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Tool", "工具"), dur))
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
   if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
-  add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
-  add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
-  add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
-  add(TR("r refresh   q back", "r 刷新   q 返回"))
+  for _, h in ipairs(controlHintLines("robot", false)) do add(h) end
   for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
 end
 
@@ -1032,6 +1165,7 @@ local function controlLocalRobot(addr, p)
   clr()
   local msg = ""
   local lastCheck = nowSec()
+  local slot = tonumber(call(p, "selectedSlot")) or tonumber(call(p, "select")) or 1
   while true do
     drawLocalRobot(p, addr, msg, lastCheck)
     msg = ""
@@ -1039,7 +1173,20 @@ local function controlLocalRobot(addr, p)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if ch == "c" then commandConsole(io)
+      if ch == "[" or ch == "]" then
+        local size = tonumber(call(p, "inventorySize")) or 0
+        if size < 1 then
+          msg = TR("no slots", "无槽位")
+        else
+          local nextSlot = ((slot - 1 + (ch == "]" and 1 or -1)) % size) + 1
+          local ok, err = io.action("select", nextSlot)
+          if ok then slot = nextSlot; msg = TR("Slot ", "槽位 ") .. nextSlot
+          else msg = TR("err: ", "错误: ") .. tostring(err) end
+        end
+      end
+      local op = controlOp(io, ch)
+      if op ~= nil then msg = op
+      elseif ch == "c" then commandConsole(io)
       elseif ch == "n" then waypointScreen(io)
       elseif k == 200 or c == 200 or ch == "w" then msg = run(p, "fwd", "move", 3)
       elseif k == 208 or c == 208 or ch == "s" then msg = run(p, "back", "move", 2)
@@ -1087,10 +1234,7 @@ local function drawLocalDrone(p, addr, msg, lastCheck)
   add(string.format(TR("%-9s%s m/s2", "%-12s%s 米/秒2"), TR("Accel", "加速度"), fnum(call(p, "getAcceleration"))))
   add(string.format(TR("%-9s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
   if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
-  add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速"))
-  add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
-  add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
-  add(TR("r refresh   q back", "r 刷新   q 返回"))
+  for _, h in ipairs(controlHintLines("drone", false)) do add(h) end
   for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
 end
 
@@ -1106,7 +1250,9 @@ local function controlLocalDrone(addr, p)
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if ch == "c" then commandConsole(io)
+      local op = controlOp(io, ch)
+      if op ~= nil then msg = op
+      elseif ch == "c" then commandConsole(io)
       elseif ch == "n" then waypointScreen(io)
       elseif k == 200 or c == 200 or ch == "w" then msg = run(p, TR("north", "北"), "move", 0, 0, -1)
       elseif k == 208 or c == 208 or ch == "s" then msg = run(p, TR("south", "南"), "move", 0, 0, 1)
@@ -1529,14 +1675,7 @@ local function controlRemote(m, d)
       and (type(info.light) ~= "number" or info.light < 0) and type(info.x) ~= "number" then
       add(TR("Device reported no state: reinstall EFI on it", "设备未上报状态：请在设备上重新安装 EFI"))
     end
-    if info.kind == "robot" then
-      add(TR("arrows/wasd move and turn   u up   j down", "方向键/wasd 移动转向   u 上升   j 下降"))
-    else
-      add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速"))
-    end
-    add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
-    add(TR("c command console   n waypoints", "c 命令控制台   n 路径点"))
-    add(TR("r refresh   q back", "r 刷新   q 返回"))
+    for _, h in ipairs(controlHintLines(info.kind, true)) do add(h) end
     for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
   end
   local io = makeRemoteIO(m, d.target, info)
@@ -1547,6 +1686,7 @@ local function controlRemote(m, d)
   local dirty = true
   local lastPoll = 0
   local lastDraw = math.floor(nowSec())
+  local pin = false
   while true do
     local now = nowSec()
     local nowInt = math.floor(now)
@@ -1568,10 +1708,15 @@ local function controlRemote(m, d)
     local ev = a[1]
     if ev == "key_down" then
       dirty = true
+      pin = false
       local c, k = a[3], a[4]
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
-      if ch == "c" then
+      local op = controlOp(io, ch, true)
+      if op ~= nil then
+        if op ~= "" then msg = op; pin = true end
+        lastPoll = 0
+      elseif ch == "c" then
         commandConsole(io)
         lastPoll = 0
       elseif ch == "n" then
@@ -1610,7 +1755,7 @@ local function controlRemote(m, d)
       if from == d.target and port == REMOTE_PORT and tag == "MR1" then
         if cmd == "S" then
           applyRemoteStatus(info, a)
-          msg = ""
+          if not pin then msg = "" end
           dirty = true
         elseif cmd == "A" then
           local act, okflag, mtext = a[8], a[9], a[10]
