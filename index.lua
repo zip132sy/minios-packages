@@ -36,6 +36,13 @@ return {
     file = "pkgs/chat.lua",
     deps = { "ui" },
   },
+  diskfree = {
+    ver = "1.0",
+    desc = "view disk capacity, used and remaining space for every filesystem (aliases: df, dfree)",
+    desc_zh = "查看所有磁盘的容量、已用与剩余空间（别名: df, dfree）",
+    file = "pkgs/diskfree.lua",
+    deps = {},
+  },
   clock = {
     ver = "1.1",
     desc = "live clock until a key is pressed",
