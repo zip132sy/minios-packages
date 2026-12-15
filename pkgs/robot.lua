@@ -1,6 +1,6 @@
--- robot 2.2 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.3 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, command console,
--- goto, Lua scripts and waypoints, DBG tx/rx diagnostic line (deps: ui)
+-- goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -23,7 +23,7 @@ local REMOTE_PORT = 7788
 
 -- MR1 firmware: runs from the EEPROM of a robot or drone, listens on a
 -- wireless modem and executes remote control commands.
-local FW = [[local P=7788 local T=tostring local K=pcall local Y=type local N=tonumber local J=math.floor local C=component local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local lb=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then lb=n end local m=F("modem")if m and m.open then K(m.open,P)end local mo=F("mods")local nav=F("navigation")or mo and mo.navigation local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)if mo and mo.getEnergy then local o,e,x=K(mo.getEnergy)if o and Y(e)=="number"then if n=="energy"then return e end if Y(x)=="number"then return x end if mo.getMaxEnergy then local o2,v=K(mo.getMaxEnergy)if o2 and Y(v)=="number"then return v end end end end local f=computer[n]if f then local o,v=K(f)if o and Y(v)=="number"then return v end end return G(p[n])end local function Q()local s=nav local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or Y(x)~="number"then if not(mo and mo.getPosition)then return-1,-1,-1,-1 end s=mo o,x,y,z=K(mo.getPosition)if not o or Y(x)~="number"then return-1,-1,-1,-1 end local of,f=K(mo.getFacing)if of and Y(f)=="number"then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),Y(f)=="number"and J(f)or-1 end local of,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local function R(t,a,ok,v,e)local s if not ok then s=v elseif v==false then s="fail"elseif v==nil then s=e or"ok"else s=v end S(t,"A",a,ok and 1 or 0,T(s))end local A={E="swing",U="use",L="place",K="suck"}while true do local ev,_,fr,po,_,tg,cm,a1,a2,a3=computer.pullSignal()if ev=="modem_message"and po==P and tg=="MR1"then if cm=="P"then S(fr,"H",k,lb,"v2")elseif cm=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local v=G(p.getVelocity)or-1 local x,y,z,f=Q()S(fr,"S",k,lb,J(e),J(em),J(l),x,y,z,f,J(v))elseif cm=="W"then local w=nav and nav.findWaypoints and G(nav.findWaypoints,N(a1)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(fr,"W",k,0,0)else for i,wp in ipairs(w)do local q=Y(wp)=="table"and Y(wp.position)=="table"and wp.position or{}local dx,dy,dz=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(wp)=="table"and wp.label or("wp"..i)S(fr,"W",k,i,n,T(b),dx,dy,dz)end end elseif cm=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,a1)else o,v,e=K(p.move,a1,a2,a3)end R(fr,"M",o,v,e)elseif cm=="T"then local o,v,e=K(p.turn,a1==1 or a1==true)R(fr,"T",o,v,e)elseif A[cm]then local q=A[cm]local o,v,e=K(p[q],3)R(fr,cm,o,v,e)elseif cm=="G"then local o,v,e=K(p.drop,3,64)R(fr,"G",o,v,e)elseif cm=="C"then local c=G(p.getAcceleration)local o,v,e if Y(c)=="number"then local x=c+(N(a1)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,"n/a"end R(fr,"C",o,v,e)elseif cm=="R"then local f=(mo and mo.craft)or p.craft if not f then R(fr,"R",false,"n/a")else local r={K(f,a1,N(a2)or 1)}if not r[1]then R(fr,"R",false,r[2])elseif r[2]==true then R(fr,"R",true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(fr,"R",false,T(r[3]or"fail"))end end elseif cm=="Q"or cm=="I"then local f if cm=="Q"then f=(mo and(mo.recipeText or(mo.crafting and mo.crafting.text)))or p.recipeText else f=(mo and mo.inventoryText)or p.inventoryText end if not f then R(fr,cm,false,"n/a")else local o,v=K(f)R(fr,cm,o,Y(v)=="string"and v or T(v))end elseif cm=="V"then local f=mo and mo.addWaypoint if not f then R(fr,"V",false,"n/a")else local x,y,z=Q()R(fr,"V",K(f,x,y,z,T(a1 or"wp")))end elseif cm=="D"or cm=="F"then local f=cm=="D"and(p.detect or(mo and mo.detect))or(p.compare or(mo and mo.compare))if not f then R(fr,cm,false,"n/a")else local o,v,e=K(f,N(a1)or 3)if not o then R(fr,cm,false,v)else R(fr,cm,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
+local FW = [[local P,T,K,Y,N,J,C=7788,tostring,pcall,type,tonumber,math.floor,component local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local lb=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then lb=n end local m=F("modem")if m and m.open then K(m.open,P)end local mo=F("mods")local nav=F("navigation")or mo and mo.navigation local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)if mo and mo.getEnergy then local o,e,x=K(mo.getEnergy)if o and Y(e)=="number"then if n=="energy"then return e end if Y(x)=="number"then return x end if mo.getMaxEnergy then local o2,v=K(mo.getMaxEnergy)if o2 and Y(v)=="number"then return v end end end end local f=computer[n]if f then local o,v=K(f)if o and Y(v)=="number"then return v end end return G(p[n])end local function Q()local s=nav local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or Y(x)~="number"then if not(mo and mo.getPosition)then return-1,-1,-1,-1 end s=mo o,x,y,z=K(mo.getPosition)if not o or Y(x)~="number"then return-1,-1,-1,-1 end local of,f=K(mo.getFacing)if of and Y(f)=="number"then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),Y(f)=="number"and J(f)or-1 end local of,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),of and Y(f)=="number"and J(f)or-1 end local function R(t,a,ok,v,e)local s if not ok then s=v elseif v==false then s="fail"elseif v==nil then s=e or"ok"else s=v end S(t,"A",a,ok and 1 or 0,T(s))end local A={E="swing",U="use",L="place",K="suck"}while true do local ev,_,fr,po,_,tg,cm,a1,a2,a3=computer.pullSignal()if ev=="modem_message"and po==P and tg=="MR1"then if cm=="P"then S(fr,"H",k,lb,"v3")elseif cm=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local v=G(p.getVelocity)or-1 local x,y,z,f=Q()S(fr,"S",k,lb,J(e)..","..J(em)..","..J(l)..","..x..","..y..","..z..","..f..","..v)elseif cm=="W"then local w=nav and nav.findWaypoints and G(nav.findWaypoints,N(a1)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(fr,"W",k,0,0)else for i,wp in ipairs(w)do local q=Y(wp)=="table"and Y(wp.position)=="table"and wp.position or{}local dx,dy,dz=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(wp)=="table"and wp.label or("wp"..i)S(fr,"W",k,i,n,T(b),dx..","..dy..","..dz)end end elseif cm=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,a1)else o,v,e=K(p.move,a1,a2,a3)end R(fr,"M",o,v,e)elseif cm=="T"then local o,v,e=K(p.turn,a1==1 or a1==true)R(fr,"T",o,v,e)elseif A[cm]then local q=A[cm]local o,v,e=K(p[q],3)R(fr,cm,o,v,e)elseif cm=="G"then local o,v,e=K(p.drop,3,64)R(fr,"G",o,v,e)elseif cm=="C"then local c=G(p.getAcceleration)local o,v,e if Y(c)=="number"then local x=c+(N(a1)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,"n/a"end R(fr,"C",o,v,e)elseif cm=="R"then local f=(mo and mo.craft)or p.craft if not f then R(fr,"R",false,"n/a")else local r={K(f,a1,N(a2)or 1)}if not r[1]then R(fr,"R",false,r[2])elseif r[2]==true then R(fr,"R",true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(fr,"R",false,T(r[3]or"fail"))end end elseif cm=="Q"or cm=="I"then local f if cm=="Q"then f=(mo and(mo.recipeText or(mo.crafting and mo.crafting.text)))or p.recipeText else f=(mo and mo.inventoryText)or p.inventoryText end if not f then R(fr,cm,false,"n/a")else local o,v=K(f)R(fr,cm,o,Y(v)=="string"and v or T(v))end elseif cm=="V"then local f=mo and mo.addWaypoint if not f then R(fr,"V",false,"n/a")else local x,y,z=Q()R(fr,"V",K(f,x,y,z,T(a1 or"wp")))end elseif cm=="D"or cm=="F"then local f=cm=="D"and(p.detect or(mo and mo.detect))or(p.compare or(mo and mo.compare))if not f then R(fr,cm,false,"n/a")else local o,v,e=K(f,N(a1)or 3)if not o then R(fr,cm,false,v)else R(fr,cm,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -1150,11 +1150,19 @@ local function applyRemoteStatus(info, a)
   info.online = true
   info.kind = tostring(a[8] or info.kind)
   info.label = tostring(a[9] or info.label)
-  info.e = tonumber(a[10])
-  info.em = tonumber(a[11])
-  info.light = tonumber(a[12])
-  local x, y, z, f = tonumber(a[13]), tonumber(a[14]), tonumber(a[15]), tonumber(a[16])
-  info.v = tonumber(a[17])
+  local vals
+  if type(a[10]) == "string" then
+    -- Packed payload (firmware v3): "e,em,light,x,y,z,facing,v".
+    -- OpenComputers limits modem.send to 8 extra arguments by default.
+    vals = {}
+    for s in a[10]:gmatch("[^,]+") do vals[#vals + 1] = tonumber(s) end
+  else
+    vals = { tonumber(a[10]), tonumber(a[11]), tonumber(a[12]), tonumber(a[13]),
+      tonumber(a[14]), tonumber(a[15]), tonumber(a[16]), tonumber(a[17]) }
+  end
+  info.e, info.em, info.light = vals[1], vals[2], vals[3]
+  local x, y, z, f, v = vals[4], vals[5], vals[6], vals[7], vals[8]
+  info.v = v
   local noPos = not x or not y or not z
   if not noPos and x == -1 and y == -1 and z == -1 and (not f or f < 0) then noPos = true end
   if not noPos then
@@ -1163,7 +1171,6 @@ local function applyRemoteStatus(info, a)
     info.x, info.y, info.z = nil, nil, nil
   end
   if f and f >= 2 and f <= 5 then info.facing = math.floor(f) else info.facing = nil end
-  info._raw = ("e=%s em=%s l=%s x=%s y=%s z=%s f=%s v=%s"):format(tostring(a[10]), tostring(a[11]), tostring(a[12]), tostring(a[13]), tostring(a[14]), tostring(a[15]), tostring(a[16]), tostring(a[17]))
 end
 
 local function applyPredictedMove(info, side)
@@ -1319,12 +1326,20 @@ local function makeRemoteIO(m, target, info)
           total = tonumber(a[10]) or 0
           if total == 0 then return {} end
           local idx = tonumber(a[9]) or (#list + 1)
+          local dx, dy, dz
+          if type(a[12]) == "string" then
+            local t = {}
+            for s in a[12]:gmatch("[^,]+") do t[#t + 1] = tonumber(s) end
+            dx, dy, dz = t[1], t[2], t[3]
+          else
+            dx, dy, dz = tonumber(a[12]), tonumber(a[13]), tonumber(a[14])
+          end
           list[#list + 1] = {
             idx = idx,
             label = tostring(a[11] or ("wp" .. idx)),
-            dx = tonumber(a[12]) or 0,
-            dy = tonumber(a[13]) or 0,
-            dz = tonumber(a[14]) or 0,
+            dx = dx or 0,
+            dy = dy or 0,
+            dz = dz or 0,
           }
           if #list >= total then break end
         end
@@ -1397,7 +1412,6 @@ end
 local function controlRemote(m, d)
   local info = { kind = d.kind, label = d.label, addr = d.addr, fw = d.fw, online = false, lastCheck = nowSec(), lastSeen = nil }
   local msg = ""
-  local dbgTx, dbgRx, dbgLast = nil, 0, ""
   local function draw()
     clr()
     local out = {}
@@ -1435,9 +1449,6 @@ local function controlRemote(m, d)
     else
       add(TR("Firmware unknown (old EFI)", "固件未知（旧版固件）"))
     end
-    add("DBG tx=" .. tostring(dbgTx) .. " rx=" .. dbgRx .. " tgt=" .. cut(tostring(d.target or "?"), 10)
-      .. (dbgLast ~= "" and (" " .. cut(dbgLast, 26)) or ""))
-    add("DBG " .. (info._raw or "no S reply"))
     if info.lastSeen and (type(info.e) ~= "number" or info.e < 0)
       and (type(info.light) ~= "number" or info.light < 0) and type(info.x) ~= "number" then
       add(TR("Device reported no state: reinstall EFI on it", "设备未上报状态：请在设备上重新安装 EFI"))
@@ -1473,7 +1484,7 @@ local function controlRemote(m, d)
       dirty = false
     end
     if now - lastPoll >= 1 then
-      dbgTx = sendCmd(m, d.target, "S")
+      sendCmd(m, d.target, "S")
       info.lastCheck = now
       lastPoll = now
     end
@@ -1520,9 +1531,6 @@ local function controlRemote(m, d)
       elseif ch == "r" then sendCmd(m, d.target, "S") msg = TR("status sent", "已发送状态请求") lastPoll = now end
     elseif ev == "modem_message" then
       local from, port, tag, cmd = a[3], a[4], a[6], a[7]
-      dbgRx = dbgRx + 1
-      dbgLast = tostring(from) .. "/" .. tostring(port) .. "/" .. tostring(tag) .. "/" .. tostring(cmd)
-      dirty = true
       if from == d.target and port == REMOTE_PORT and tag == "MR1" then
         if cmd == "S" then
           applyRemoteStatus(info, a)
