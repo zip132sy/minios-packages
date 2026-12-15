@@ -1,4 +1,4 @@
--- chat 1.2 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.3 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -1183,20 +1183,27 @@ local function accountScreen()
 end
 
 -- ---------- main menu ----------
-local MENU = {
-  { key = "feed", label = "Feed / Posts" },
-  { key = "chat", label = "Chats (private & groups)" },
-  { key = "friends", label = "Friends" },
-  { key = "blocks", label = "Blacklist" },
-  { key = "account", label = "Account (register / login)" },
-}
+local function menuItems()
+  local items = {
+    { key = "feed", label = "Feed / Posts" },
+    { key = "chat", label = "Chats (private & groups)" },
+  }
+  if isLogin() then
+    items[#items + 1] = { key = "friends", label = "Friends" }
+    items[#items + 1] = { key = "blocks", label = "Blacklist" }
+  end
+  items[#items + 1] = { key = "account", label = "Account (register / login)" }
+  return items
+end
 
 local function mainMenu()
   local sel, msg = 1, ""
   while true do
+    local items = menuItems()
+    sel = clampSel(sel, #items)
     clr()
     W(("MiniOS Social  |  " .. acctLine()):sub(1, W0) .. "\n\n")
-    for i, it in ipairs(MENU) do
+    for i, it in ipairs(items) do
       W(((i == sel and "> " or "  ") .. i .. ". " .. it.label):sub(1, W0) .. "\n")
     end
     W("\n")
@@ -1207,10 +1214,10 @@ local function mainMenu()
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
-      elseif k == 200 or c == 200 or ch == "w" or ch == "k" then sel = clampSel(sel - 1, #MENU)
-      elseif k == 208 or c == 208 or ch == "s" or ch == "j" then sel = clampSel(sel + 1, #MENU)
+      elseif k == 200 or c == 200 or ch == "w" or ch == "k" then sel = clampSel(sel - 1, #items)
+      elseif k == 208 or c == 208 or ch == "s" or ch == "j" then sel = clampSel(sel + 1, #items)
       elseif k == 28 or k == 156 or c == 13 or c == 28 then
-        local key = MENU[sel].key
+        local key = items[sel].key
         if key == "feed" then
           msg = ""
           feedScreen()
