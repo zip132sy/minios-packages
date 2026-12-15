@@ -36,7 +36,7 @@ local function send(a,...)
   if m and m.send then pcall(m.send,a,PORT,"MR1",...) end
 end
 local function get(f,...)
-  if type(f)~="function" then return nil end
+  if not f then return nil end
   local ok,r=pcall(f,...)
   if ok then return r end
 end
@@ -130,14 +130,14 @@ end
 
 local function call(p, name, ...)
   local m = p[name]
-  if type(m) ~= "function" then return nil end
+  if not m then return nil end
   local ok, r = pcall(m, ...)
   if ok then return r end
 end
 
 local function run(p, label, name, ...)
   local m = p[name]
-  if type(m) ~= "function" then return label .. ": n/a" end
+  if not m then return label .. ": n/a" end
   local r = { pcall(m, ...) }
   if not r[1] then return label .. ": err" end
   local v = r[2]
@@ -184,7 +184,7 @@ local function drawLocalRobot(p, addr, msg)
   if type(slot) == "number" then slots = slots .. " (slot " .. math.floor(slot) .. ")" end
   add(string.format("%-10s%s", "Slots", slots))
   local dur = "n/a"
-  if type(p.durability) == "function" then
+  if p.durability then
     local ok, d, err = pcall(p.durability)
     if ok and type(d) == "number" then dur = tostring(d)
     elseif ok and err then dur = tostring(err) end
@@ -306,12 +306,12 @@ local function installEFI()
     return
   end
   local cur = ""
-  if type(e.get) == "function" then
+  if e.get then
     local ok, x = pcall(e.get)
     if ok and type(x) == "string" then cur = x end
   end
   local lab = "eeprom"
-  if type(e.getLabel) == "function" then
+  if e.getLabel then
     local ok, l = pcall(e.getLabel)
     if ok and type(l) == "string" and l ~= "" then lab = l end
   end
@@ -336,7 +336,7 @@ local function installEFI()
   if cur:sub(1, 8) == "--MiniOS" then
     if V("/minios.lua", cur) then W("Backup saved: /minios.lua\n") end
   end
-  if type(e.set) ~= "function" then
+  if not e.set then
     W("This EEPROM cannot be written (no set method).\n")
     W("\npress any key...")
     pk()
@@ -344,7 +344,17 @@ local function installEFI()
   end
   local ok, r, m = pcall(e.set, FW)
   if ok and r ~= false then
-    W("Flash ok. Put this EEPROM into the robot or drone.\n")
+    local label = "RobotEFI"
+    if e.setLabel then
+      local lo, lr, le = pcall(e.setLabel, label)
+      if lo and lr ~= false and lr ~= nil then
+        W("Flash ok. Label: " .. tostring(lr) .. ". Put this EEPROM into the robot or drone.\n")
+      else
+        W("Flash ok. Label failed: " .. tostring(lo and le or lr) .. "\n")
+      end
+    else
+      W("Flash ok. Put this EEPROM into the robot or drone.\n")
+    end
   else
     W("Flash failed: " .. tostring(ok and m or r) .. "\n")
   end
@@ -357,7 +367,7 @@ end
 local ACTNAME = { M = "move", T = "turn", E = "dig", U = "use", L = "place", K = "suck", G = "drop", C = "accel" }
 
 local function sendCmd(m, target, ...)
-  if not m or type(m.send) ~= "function" then return false end
+  if not m or not m.send then return false end
   local r = { pcall(m.send, target, REMOTE_PORT, "MR1", ...) }
   return r[1]
 end
@@ -378,8 +388,8 @@ local function discover()
   end)
   local m = fd("modem")
   if m then
-    if type(m.open) == "function" then pcall(m.open, REMOTE_PORT) end
-    if type(m.broadcast) == "function" then pcall(m.broadcast, REMOTE_PORT, "MR1", "P") end
+    if m.open then pcall(m.open, REMOTE_PORT) end
+    if m.broadcast then pcall(m.broadcast, REMOTE_PORT, "MR1", "P") end
     local deadline = computer.uptime() + 1.2
     local seen = {}
     while computer.uptime() < deadline do
@@ -578,7 +588,7 @@ D.robot = function()
     end
   end
   local m = fd("modem")
-  if m and type(m.close) == "function" then pcall(m.close, REMOTE_PORT) end
+  if m and m.close then pcall(m.close, REMOTE_PORT) end
   clr()
   W("robot: closed\n")
 end

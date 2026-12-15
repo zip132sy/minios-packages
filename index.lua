@@ -32,7 +32,7 @@ return {
     deps = {},
   },
   drone = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "drone remote control panel (move, dig, use, drop)",
     file = "pkgs/drone.lua",
     deps = { "ui" },
@@ -86,13 +86,13 @@ return {
     deps = { "ui" },
   },
   reactor = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "reactor monitor and control (Big Reactors etc.)",
     file = "pkgs/reactor.lua",
     deps = { "ui" },
   },
   robot = {
-    ver = "1.1",
+    ver = "1.2",
     desc = "robot center: install drone/robot EFI and control local or remote devices",
     file = "pkgs/robot.lua",
     deps = { "ui" },
@@ -110,7 +110,7 @@ return {
     deps = { "ui" },
   },
   sysmon = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "system dashboard: memory, disks, energy, devices",
     file = "pkgs/sysmon.lua",
     deps = { "ui" },
@@ -140,7 +140,7 @@ return {
     deps = { "ui" },
   },
   turbine = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "turbine monitor and control (Big Reactors etc.)",
     file = "pkgs/turbine.lua",
     deps = { "ui" },

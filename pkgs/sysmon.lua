@@ -128,7 +128,7 @@ local function draw()
   local addr = select(2, pcall(computer.address))
   add("Address   " .. tostring(type(addr) == "string" and addr or "n/a"))
   local arch = nil
-  if type(computer.getArchitecture) == "function" then
+  if computer.getArchitecture then
     local ok, a = pcall(computer.getArchitecture)
     if ok and type(a) == "string" then arch = a end
   end
@@ -170,16 +170,16 @@ local function draw()
       local okp, p = pcall(component.proxy, a)
       if okp and p then
         local label = "fs"
-        if type(p.getLabel) == "function" then
+        if p.getLabel then
           local o, l = pcall(p.getLabel)
           if o and type(l) == "string" and l ~= "" then label = l end
         end
         local used, total
-        if type(p.spaceUsed) == "function" then
+        if p.spaceUsed then
           local o1, u = pcall(p.spaceUsed)
           if o1 then used = u end
         end
-        if type(p.spaceTotal) == "function" then
+        if p.spaceTotal then
           local o2, tt = pcall(p.spaceTotal)
           if o2 then total = tt end
         end

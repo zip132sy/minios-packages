@@ -59,7 +59,7 @@ end
 
 local function call(p, name, ...)
   local m = p[name]
-  if type(m) ~= "function" then return nil end
+  if not m then return nil end
   local ok, r = pcall(m, ...)
   if ok then return r end
 end
@@ -140,7 +140,7 @@ D.turbine = function(a)
       if ch == "t" then
         local act = call(p, "isActive")
         if act == nil then act = call(p, "getActive") end
-        if type(p.setActive) == "function" then
+        if p.setActive then
           local ok, r = pcall(p.setActive, not act)
           msg = ok and r ~= false and "toggled" or "toggle failed"
         else

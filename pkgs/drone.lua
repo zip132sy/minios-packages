@@ -57,14 +57,14 @@ end
 
 local function call(p, name, ...)
   local m = p[name]
-  if type(m) ~= "function" then return nil end
+  if not m then return nil end
   local ok, r = pcall(m, ...)
   if ok then return r end
 end
 
 local function run(p, label, name, ...)
   local m = p[name]
-  if type(m) ~= "function" then return label .. ": n/a" end
+  if not m then return label .. ": n/a" end
   local r = { pcall(m, ...) }
   if not r[1] then return label .. ": err" end
   local v = r[2]
