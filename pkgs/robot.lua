@@ -1,4 +1,4 @@
--- robot 2.3 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.4 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, command console,
 -- goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
 -- Main menu:
@@ -561,6 +561,77 @@ local function runScript(io, path, log, width)
   return true
 end
 
+local function taskLabelOf(cmd, rest)
+  if cmd == "goto" or cmd == "moveto" then
+    local x, y, z = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
+    if not x then return nil end
+    return TR("go to ", "前往 ") .. x .. ", " .. y .. ", " .. z
+  elseif cmd == "wp" or cmd == "waypoints" or cmd == "waypoint" then
+    local sub, subrest = rest:match("^(%S*)%s*(.*)$")
+    sub = (sub or ""):lower()
+    if cmd == "waypoint" then sub = "goto"; subrest = rest end
+    if sub == "" or sub == "list" or sub == "ls" then
+      return TR("list waypoints", "列出路径点")
+    elseif sub == "add" or sub == "new" or sub == "mark" then
+      local label = trimstr(subrest)
+      return TR("add waypoint", "添加路径点") .. (label ~= "" and (" " .. label) or "")
+    elseif sub == "goto" or sub == "go" or sub == "tp" then
+      local spec = subrest:match("^%s*(.-)%s+%d+%s*$") or trimstr(subrest)
+      return TR("go to waypoint ", "前往路径点 ") .. (spec ~= "" and spec or "?")
+    else
+      return nil
+    end
+  elseif cmd == "run" or cmd == "load" or cmd == "exec" or cmd == "source" then
+    local path = trimstr(rest)
+    if path == "" then return nil end
+    return TR("run script ", "运行脚本 ") .. path
+  elseif cmd == "craft" or cmd == "make" then
+    local name = rest:match("^%s*(%S+)")
+    if not name then return nil end
+    return TR("craft ", "合成 ") .. name
+  elseif cmd == "move" then
+    local ax, ay, az = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)")
+    if ax then return TR("move to ", "移动到 ") .. ax .. ", " .. ay .. ", " .. az end
+    local dir = (rest:match("^%s*(%S+)") or ""):lower()
+    local map = { fwd = "fwd", forward = "fwd", front = "fwd", back = "back", up = "up", down = "down", right = "right", left = "left" }
+    local zh  = { fwd = "前进", back = "后退", up = "上升", down = "下降", right = "右移", left = "左移" }
+    if map[dir] then return TR("move " .. map[dir], "移动 " .. zh[map[dir]]) end
+    return nil
+  elseif cmd == "light" then
+    if not (rest:match("0x(%x+)") or rest:match("^(%x+)")) then return nil end
+    return TR("set light", "设置灯光")
+  elseif cmd == "status" or cmd == "say" then
+    if trimstr(rest) == "" then return nil end
+    return TR("set status text", "设置状态文本")
+  elseif cmd == "turn" then
+    local dir = (rest:match("^%s*(%S+)") or ""):lower()
+    if dir ~= "left" and dir ~= "right" then return nil end
+    return TR("turn " .. dir, "转向 " .. (dir == "right" and "右" or "左"))
+  elseif cmd == "strafe" then
+    local dir = (rest:match("^%s*(%S+)") or ""):lower()
+    if dir ~= "left" and dir ~= "right" then return nil end
+    return TR("strafe " .. dir, "侧移 " .. (dir == "right" and "右" or "左"))
+  elseif cmd == "left" then return TR("turn left", "左转")
+  elseif cmd == "right" then return TR("turn right", "右转")
+  elseif cmd == "fwd" or cmd == "forward" or cmd == "f" then return TR("move forward", "前进")
+  elseif cmd == "back" or cmd == "b" then return TR("move back", "后退")
+  elseif cmd == "up" or cmd == "u" then return TR("move up", "上升")
+  elseif cmd == "down" or cmd == "dn" then return TR("move down", "下降")
+  elseif cmd == "dig" or cmd == "swing" then return TR("dig", "挖掘")
+  elseif cmd == "use" then return TR("use", "使用")
+  elseif cmd == "place" then return TR("place", "放置")
+  elseif cmd == "suck" then return TR("suck", "吸取")
+  elseif cmd == "drop" then return TR("drop", "丢弃")
+  elseif cmd == "detect" then return TR("detect", "检测")
+  elseif cmd == "compare" then return TR("compare", "比较")
+  elseif cmd == "inv" or cmd == "inventory" then return TR("inventory", "查看物品栏")
+  elseif cmd == "recipes" then return TR("recipes", "查看配方")
+  elseif cmd == "pos" or cmd == "where" or cmd == "position" then return TR("query position", "查询位置")
+  elseif cmd == "energy" or cmd == "battery" then return TR("query energy", "查询能量")
+  elseif cmd == "speed" or cmd == "vel" or cmd == "velocity" then return TR("query speed", "查询速度")
+  end
+  return nil
+end
 local function executeCommand(io, line, log, width)
   local function out(s) addLogLine(log, s, width) end
   line = trimstr(line)
@@ -586,224 +657,229 @@ local function executeCommand(io, line, log, width)
     out(TR("craft <recipe> [n]   recipes", "craft <配方> [数量] 合成   recipes 配方列表"))
     return
   end
-  if cmd == "pos" or cmd == "where" or cmd == "position" then
-    if io.refresh then io.refresh() end
-    local x, y, z, f = io.getPos()
-    if type(x) == "number" then
-      out(string.format(TR("Position: %d, %d, %d  facing %s", "位置: %d, %d, %d  朝向 %s"), x, y, z, facingName(f)))
-    else
-      out(TR("Position: n/a (no navigation upgrade)", "位置: 无 (未安装导航升级)"))
-    end
-    return
-  end
-  if cmd == "energy" or cmd == "battery" then
-    if io.refresh then io.refresh() end
-    local e, em = io.getEnergy()
-    if type(e) == "number" then
-      local pct = type(em) == "number" and em > 0 and math.floor(e * 100 / em) or nil
-      out(string.format(TR("Energy: %d / %d%s", "能量: %d / %d%s"), math.floor(e), math.floor(em or 0), pct and (" (" .. pct .. "%)") or ""))
-    else
-      out(TR("Energy: n/a", "能量: 无"))
-    end
-    return
-  end
-  if cmd == "speed" or cmd == "vel" or cmd == "velocity" then
-    if io.refresh then io.refresh() end
-    local v = io.getSpeed()
-    if type(v) == "number" then
-      out(string.format(TR("Speed: %.2f", "速度: %.2f"), v))
-    else
-      out(TR("Speed: n/a", "速度: 无"))
-    end
-    return
-  end
-  if cmd == "goto" or cmd == "moveto" then
-    local x, y, z = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
-    if not x then out(TR("usage: goto <x> <y> <z>", "用法: goto <x> <y> <z>")); return end
-    out(TR("Moving to ", "正在前往 ") .. x .. ", " .. y .. ", " .. z .. " ...")
-    local ok, err = io.gotoCoord(tonumber(x), tonumber(y), tonumber(z))
-    local nx, ny, nz = io.getPos()
-    local now = type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""
-    if ok then out(TR("Arrived", "已到达") .. now)
-    else out(TR("Failed: ", "失败: ") .. tostring(err or TR("move failed", "移动失败")) .. now) end
-    return
-  end
-  if cmd == "wp" or cmd == "waypoints" or cmd == "waypoint" then
-    local sub, subrest = rest:match("^(%S*)%s*(.*)$")
-    sub = (sub or ""):lower()
-    if cmd == "waypoint" then sub = "goto" subrest = rest end
-    if sub == "" or sub == "list" or sub == "ls" then
-      local rtxt = sub == "" and rest or subrest
-      local range = tonumber(rtxt:match("^(%d+)")) or 64
+  local label = taskLabelOf(cmd, rest)
+  if label then out(TR("Start task: ", "开始任务: ") .. label) end
+  local function body()
+    if cmd == "pos" or cmd == "where" or cmd == "position" then
       if io.refresh then io.refresh() end
-      local wps = io.getWaypoints(range) or {}
-      if #wps == 0 then
-        out(TR("No waypoints found within ", "在 ") .. range .. TR(" blocks.", " 格内未找到路径点。"))
+      local x, y, z, f = io.getPos()
+      if type(x) == "number" then
+        out(string.format(TR("Position: %d, %d, %d  facing %s", "位置: %d, %d, %d  朝向 %s"), x, y, z, facingName(f)))
       else
-        out(TR("Waypoints within ", "在 ") .. range .. TR(" blocks:", " 格内的路径点:"))
-        for i, wp in ipairs(wps) do
-          out(string.format("%d. %s  d=(%d,%d,%d)", i, wp.label, wp.dx, wp.dy, wp.dz))
-        end
-        out(TR("Use: wp goto <index|label>   wp add [label]", "用法: wp goto <序号|标签>   wp add [标签]"))
-      end
-    elseif sub == "add" or sub == "new" or sub == "mark" then
-      if io.refresh then io.refresh() end
-      local x, y, z = io.getPos()
-      if type(x) ~= "number" then
         out(TR("Position: n/a (no navigation upgrade)", "位置: 无 (未安装导航升级)"))
-      else
-        local label = trimstr(subrest)
-        if label == "" then label = "wp" .. (#(io.getWaypoints(64) or {}) + 1) end
-        local ok, err = io.addWaypoint(x, y, z, label)
-        if ok then
-          out(TR("Waypoint added: ", "已添加路径点: ") .. label .. string.format(" (%d,%d,%d)", x, y, z))
-        else
-          out(TR("Failed: ", "失败: ") .. tostring(err or TR("fail", "失败")))
-        end
       end
-    elseif sub == "goto" or sub == "go" or sub == "tp" then
-      local spec, r = subrest:match("^%s*(.-)%s+(%d+)%s*$")
-      if not spec or spec == "" then spec = trimstr(subrest) end
-      local wp = pickWaypoint(io, spec, tonumber(r) or 64)
-      if not wp then
-        out(TR("Waypoint not found: ", "未找到路径点: ") .. tostring(spec))
-      else
-        out(TR("Going to waypoint: ", "正在前往路径点: ") .. wp.label .. " ...")
-        local ok, err = io.gotoWaypoint(wp)
-        local nx, ny, nz = io.getPos()
-        out((ok and TR("Arrived at ", "已到达 ") or TR("Failed: ", "失败: ")) .. wp.label .. (type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""))
-      end
-    else
-      out(TR("usage: wp [list [range] | add [label] | goto <index|label> [range]]",
-        "用法: wp [list [范围] | add [标签] | goto <序号|标签> [范围]]"))
+      return
     end
-    return
-  end
-  if cmd == "run" or cmd == "load" or cmd == "exec" or cmd == "source" then
-    local path = trimstr(rest)
-    if path == "" then out(TR("usage: run <script.lua>", "用法: run <script.lua>")) else runScript(io, path, log, width) end
-    return
-  end
-  if cmd == "fwd" or cmd == "forward" or cmd == "f" or cmd == "back" or cmd == "b" or cmd == "up" or cmd == "u" or cmd == "down" or cmd == "dn" then
-    local sides = { fwd = 3, forward = 3, f = 3, back = 2, b = 2, up = 1, u = 1, down = 0, dn = 0 }
-    local ok, err = io.moveSide(sides[cmd], tonumber(rest:match("^(%d+)")) or 1)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  if cmd == "left" or cmd == "right" or cmd == "turn" then
-    local cw, count
-    if cmd == "left" then
-      cw, count = false, tonumber(rest:match("^(%d+)")) or 1
-    elseif cmd == "right" then
-      cw, count = true, tonumber(rest:match("^(%d+)")) or 1
-    else
+    if cmd == "energy" or cmd == "battery" then
+      if io.refresh then io.refresh() end
+      local e, em = io.getEnergy()
+      if type(e) == "number" then
+        local pct = type(em) == "number" and em > 0 and math.floor(e * 100 / em) or nil
+        out(string.format(TR("Energy: %d / %d%s", "能量: %d / %d%s"), math.floor(e), math.floor(em or 0), pct and (" (" .. pct .. "%)") or ""))
+      else
+        out(TR("Energy: n/a", "能量: 无"))
+      end
+      return
+    end
+    if cmd == "speed" or cmd == "vel" or cmd == "velocity" then
+      if io.refresh then io.refresh() end
+      local v = io.getSpeed()
+      if type(v) == "number" then
+        out(string.format(TR("Speed: %.2f", "速度: %.2f"), v))
+      else
+        out(TR("Speed: n/a", "速度: 无"))
+      end
+      return
+    end
+    if cmd == "goto" or cmd == "moveto" then
+      local x, y, z = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s*$")
+      if not x then out(TR("usage: goto <x> <y> <z>", "用法: goto <x> <y> <z>")); return end
+      local ok, err = io.gotoCoord(tonumber(x), tonumber(y), tonumber(z))
+      local nx, ny, nz = io.getPos()
+      local now = type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""
+      if ok then out(TR("Arrived", "已到达") .. now)
+      else out(TR("Failed: ", "失败: ") .. tostring(err or TR("move failed", "移动失败")) .. now) end
+      return
+    end
+    if cmd == "wp" or cmd == "waypoints" or cmd == "waypoint" then
+      local sub, subrest = rest:match("^(%S*)%s*(.*)$")
+      sub = (sub or ""):lower()
+      if cmd == "waypoint" then sub = "goto" subrest = rest end
+      if sub == "" or sub == "list" or sub == "ls" then
+        local rtxt = sub == "" and rest or subrest
+        local range = tonumber(rtxt:match("^(%d+)")) or 64
+        if io.refresh then io.refresh() end
+        local wps = io.getWaypoints(range) or {}
+        if #wps == 0 then
+          out(TR("No waypoints found within ", "在 ") .. range .. TR(" blocks.", " 格内未找到路径点。"))
+        else
+          out(TR("Waypoints within ", "在 ") .. range .. TR(" blocks:", " 格内的路径点:"))
+          for i, wp in ipairs(wps) do
+            out(string.format("%d. %s  d=(%d,%d,%d)", i, wp.label, wp.dx, wp.dy, wp.dz))
+          end
+          out(TR("Use: wp goto <index|label>   wp add [label]", "用法: wp goto <序号|标签>   wp add [标签]"))
+        end
+      elseif sub == "add" or sub == "new" or sub == "mark" then
+        if io.refresh then io.refresh() end
+        local x, y, z = io.getPos()
+        if type(x) ~= "number" then
+          out(TR("Position: n/a (no navigation upgrade)", "位置: 无 (未安装导航升级)"))
+        else
+          local label = trimstr(subrest)
+          if label == "" then label = "wp" .. (#(io.getWaypoints(64) or {}) + 1) end
+          local ok, err = io.addWaypoint(x, y, z, label)
+          if ok then
+            out(TR("Waypoint added: ", "已添加路径点: ") .. label .. string.format(" (%d,%d,%d)", x, y, z))
+          else
+            out(TR("Failed: ", "失败: ") .. tostring(err or TR("fail", "失败")))
+          end
+        end
+      elseif sub == "goto" or sub == "go" or sub == "tp" then
+        local spec, r = subrest:match("^%s*(.-)%s+(%d+)%s*$")
+        if not spec or spec == "" then spec = trimstr(subrest) end
+        local wp = pickWaypoint(io, spec, tonumber(r) or 64)
+        if not wp then
+          out(TR("Waypoint not found: ", "未找到路径点: ") .. tostring(spec))
+        else
+          local ok, err = io.gotoWaypoint(wp)
+          local nx, ny, nz = io.getPos()
+          out((ok and TR("Arrived at ", "已到达 ") or TR("Failed: ", "失败: ")) .. wp.label .. (type(nx) == "number" and string.format(TR(" (now %d,%d,%d)", " (当前 %d,%d,%d)"), nx, ny, nz) or ""))
+        end
+      else
+        out(TR("usage: wp [list [range] | add [label] | goto <index|label> [range]]",
+          "用法: wp [list [范围] | add [标签] | goto <序号|标签> [范围]]"))
+      end
+      return
+    end
+    if cmd == "run" or cmd == "load" or cmd == "exec" or cmd == "source" then
+      local path = trimstr(rest)
+      if path == "" then out(TR("usage: run <script.lua>", "用法: run <script.lua>")) else runScript(io, path, log, width) end
+      return
+    end
+    if cmd == "fwd" or cmd == "forward" or cmd == "f" or cmd == "back" or cmd == "b" or cmd == "up" or cmd == "u" or cmd == "down" or cmd == "dn" then
+      local sides = { fwd = 3, forward = 3, f = 3, back = 2, b = 2, up = 1, u = 1, down = 0, dn = 0 }
+      local ok, err = io.moveSide(sides[cmd], tonumber(rest:match("^(%d+)")) or 1)
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    if cmd == "left" or cmd == "right" or cmd == "turn" then
+      local cw, count
+      if cmd == "left" then
+        cw, count = false, tonumber(rest:match("^(%d+)")) or 1
+      elseif cmd == "right" then
+        cw, count = true, tonumber(rest:match("^(%d+)")) or 1
+      else
+        local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
+        dir = (dir or ""):lower()
+        if dir ~= "left" and dir ~= "right" then out(TR("usage: turn <left|right> [n]", "用法: turn <left|right> [n]")); return end
+        cw, count = dir == "right", tonumber(n) or 1
+      end
+      local ok, err = io.turn(cw, count)
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    if cmd == "strafe" then
       local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
       dir = (dir or ""):lower()
-      if dir ~= "left" and dir ~= "right" then out(TR("usage: turn <left|right> [n]", "用法: turn <left|right> [n]")); return end
-      cw, count = dir == "right", tonumber(n) or 1
-    end
-    local ok, err = io.turn(cw, count)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  if cmd == "strafe" then
-    local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
-    dir = (dir or ""):lower()
-    local side = dir == "left" and 5 or dir == "right" and 4 or nil
-    if not side then out(TR("usage: strafe <left|right> [n]", "用法: strafe <left|right> [n]")); return end
-    local ok, err = io.moveSide(side, tonumber(n) or 1)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  if cmd == "move" then
-    local ax, ay, az = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)")
-    if ax then
-      local ok, err = io.moveDelta(tonumber(ax), tonumber(ay), tonumber(az))
-      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    else
-      local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
-      local sides = { fwd = 3, forward = 3, front = 3, back = 2, up = 1, down = 0, right = 4, left = 5 }
-      local side = dir and sides[dir:lower()]
-      if not side then out(TR("usage: move <fwd|back|up|down|left|right> [n] or move <dx> <dy> <dz>", "用法: move <fwd|back|up|down|left|right> [n] 或 move <dx> <dy> <dz>")); return end
+      local side = dir == "left" and 5 or dir == "right" and 4 or nil
+      if not side then out(TR("usage: strafe <left|right> [n]", "用法: strafe <left|right> [n]")); return end
       local ok, err = io.moveSide(side, tonumber(n) or 1)
       out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
     end
-    return
-  end
-  if cmd == "dig" or cmd == "swing" or cmd == "use" or cmd == "place" or cmd == "suck" then
-    local methods = { dig = "swing", swing = "swing", use = "use", place = "place", suck = "suck" }
-    local ok, err = io.action(methods[cmd], 3)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  if cmd == "drop" then
-    local ok, err = io.action("drop", 3, tonumber(rest:match("^(%d+)")) or 64)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  if cmd == "light" then
-    local hex = rest:match("0x(%x+)") or rest:match("^(%x+)")
-    if not hex then out(TR("usage: light 0xRRGGBB", "用法: light 0xRRGGBB")); return end
-    local ok, err = io.action("setLightColor", tonumber(hex, 16))
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  local function parseSide(txt)
-    local s = trimstr(txt):lower()
-    local n = tonumber(s)
-    if n then n = math.floor(n) if n >= 0 and n <= 5 then return n end return nil end
-    local map = { down = 0, bottom = 0, up = 1, top = 1, back = 2, rear = 2, front = 3, fwd = 3, forward = 3, right = 4, left = 5 }
-    return map[s] or (s == "" and 3 or nil)
-  end
-  if cmd == "detect" then
-    local side = parseSide(rest)
-    if not side then out(TR("usage: detect [side]", "用法: detect [方向]")); return end
-    local ok, res = io.detect(side)
-    out(ok and (TR("Detect: ", "检测: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
-    return
-  end
-  if cmd == "compare" then
-    local side = parseSide(rest)
-    if not side then out(TR("usage: compare [side]", "用法: compare [方向]")); return end
-    local ok, res = io.compare(side)
-    out(ok and (TR("Compare: ", "比较: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
-    return
-  end
-  if cmd == "inv" or cmd == "inventory" then
-    local ok, txt = io.inventory()
-    if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
-    else
-      for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
-        if line ~= "" then out(line) end
+    if cmd == "move" then
+      local ax, ay, az = rest:match("^%s*(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)")
+      if ax then
+        local ok, err = io.moveDelta(tonumber(ax), tonumber(ay), tonumber(az))
+        out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      else
+        local dir, n = rest:match("^%s*(%S+)%s*(%d*)")
+        local sides = { fwd = 3, forward = 3, front = 3, back = 2, up = 1, down = 0, right = 4, left = 5 }
+        local side = dir and sides[dir:lower()]
+        if not side then out(TR("usage: move <fwd|back|up|down|left|right> [n] or move <dx> <dy> <dz>", "用法: move <fwd|back|up|down|left|right> [n] 或 move <dx> <dy> <dz>")); return end
+        local ok, err = io.moveSide(side, tonumber(n) or 1)
+        out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
       end
+      return
     end
-    return
-  end
-  if cmd == "recipes" then
-    local ok, txt = io.recipes()
-    if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
-    else
-      for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
-        if line ~= "" then out(line) end
+    if cmd == "dig" or cmd == "swing" or cmd == "use" or cmd == "place" or cmd == "suck" then
+      local methods = { dig = "swing", swing = "swing", use = "use", place = "place", suck = "suck" }
+      local ok, err = io.action(methods[cmd], 3)
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    if cmd == "drop" then
+      local ok, err = io.action("drop", 3, tonumber(rest:match("^(%d+)")) or 64)
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    if cmd == "light" then
+      local hex = rest:match("0x(%x+)") or rest:match("^(%x+)")
+      if not hex then out(TR("usage: light 0xRRGGBB", "用法: light 0xRRGGBB")); return end
+      local ok, err = io.action("setLightColor", tonumber(hex, 16))
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    local function parseSide(txt)
+      local s = trimstr(txt):lower()
+      local n = tonumber(s)
+      if n then n = math.floor(n) if n >= 0 and n <= 5 then return n end return nil end
+      local map = { down = 0, bottom = 0, up = 1, top = 1, back = 2, rear = 2, front = 3, fwd = 3, forward = 3, right = 4, left = 5 }
+      return map[s] or (s == "" and 3 or nil)
+    end
+    if cmd == "detect" then
+      local side = parseSide(rest)
+      if not side then out(TR("usage: detect [side]", "用法: detect [方向]")); return end
+      local ok, res = io.detect(side)
+      out(ok and (TR("Detect: ", "检测: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+      return
+    end
+    if cmd == "compare" then
+      local side = parseSide(rest)
+      if not side then out(TR("usage: compare [side]", "用法: compare [方向]")); return end
+      local ok, res = io.compare(side)
+      out(ok and (TR("Compare: ", "比较: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+      return
+    end
+    if cmd == "inv" or cmd == "inventory" then
+      local ok, txt = io.inventory()
+      if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
+      else
+        for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
+          if line ~= "" then out(line) end
+        end
       end
+      return
     end
-    return
+    if cmd == "recipes" then
+      local ok, txt = io.recipes()
+      if not ok then out(TR("err: ", "错误: ") .. tostring(txt))
+      else
+        for line in (tostring(txt) .. "\n"):gmatch("(.-)\n") do
+          if line ~= "" then out(line) end
+        end
+      end
+      return
+    end
+    if cmd == "craft" or cmd == "make" then
+      local name, cnt = rest:match("^%s*(%S+)%s*(%d*)")
+      if not name or name == "" then out(TR("usage: craft <recipe> [count]", "用法: craft <配方> [数量]")); return end
+      local ok, res = io.craft(name, tonumber(cnt) or 1)
+      out(ok and (TR("Crafted: ", "已合成: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
+      return
+    end
+    if cmd == "status" or cmd == "say" then
+      local txt = trimstr(rest)
+      if txt == "" then out(TR("usage: status <text>", "用法: status <文本>")); return end
+      local ok, err = io.action("setStatusText", txt)
+      out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
+      return
+    end
+    out(TR("err: unknown command. Type help.", "错误: 未知命令。输入 help 查看帮助。"))
   end
-  if cmd == "craft" or cmd == "make" then
-    local name, cnt = rest:match("^%s*(%S+)%s*(%d*)")
-    if not name or name == "" then out(TR("usage: craft <recipe> [count]", "用法: craft <配方> [数量]")); return end
-    local ok, res = io.craft(name, tonumber(cnt) or 1)
-    out(ok and (TR("Crafted: ", "已合成: ") .. tostring(res)) or (TR("err: ", "错误: ") .. tostring(res)))
-    return
-  end
-  if cmd == "status" or cmd == "say" then
-    local txt = trimstr(rest)
-    if txt == "" then out(TR("usage: status <text>", "用法: status <文本>")); return end
-    local ok, err = io.action("setStatusText", txt)
-    out(ok and TR("ok", "成功") or (TR("err: ", "错误: ") .. tostring(err)))
-    return
-  end
-  out(TR("err: unknown command. Type help.", "错误: 未知命令。输入 help 查看帮助。"))
+  local ok, err = pcall(body)
+  if not ok then out(TR("err: ", "错误: ") .. tostring(err)) end
+  if label then out(label .. TR(" task complete", "任务完成")) end
 end
 
 local function commandConsole(io)
