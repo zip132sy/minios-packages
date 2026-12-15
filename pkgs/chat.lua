@@ -1,4 +1,4 @@
--- chat 1.3 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.4 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -386,7 +386,11 @@ local function mdRender(md, width)
   return lines
 end
 
-local function visLabel(v) return v == "friends" and "friends" or "public" end
+local function visLabel(v)
+  if v == "friends" then return "friends" end
+  if v == "selected" then return "selected" end
+  return "public"
+end
 local function acctLine()
   if isLogin() then return tostring(ST.username) .. " (" .. ST.uid .. ")" end
   return "Guest"
