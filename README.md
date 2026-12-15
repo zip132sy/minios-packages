@@ -51,7 +51,7 @@ pkg upgrade [name]  update outdated packages (all when omitted)
 pkg outdated        list installed packages with newer versions
 pkg remove <name>
 pkg installed
-pkg update          refresh the cached index and check for updates
+pkg update          refresh index and automatically install all updates
 ```
 
 Packages are installed into `/packages` and load automatically at boot.
