@@ -1163,6 +1163,7 @@ local function applyRemoteStatus(info, a)
     info.x, info.y, info.z = nil, nil, nil
   end
   if f and f >= 2 and f <= 5 then info.facing = math.floor(f) else info.facing = nil end
+  info._raw = ("e=%s em=%s l=%s x=%s y=%s z=%s f=%s v=%s"):format(tostring(a[10]), tostring(a[11]), tostring(a[12]), tostring(a[13]), tostring(a[14]), tostring(a[15]), tostring(a[16]), tostring(a[17]))
 end
 
 local function applyPredictedMove(info, side)
@@ -1432,6 +1433,11 @@ local function controlRemote(m, d)
       add(string.format(TR("%-10s%s", "%-12s%s"), TR("Firmware", "固件"), tostring(info.fw)))
     else
       add(TR("Firmware unknown (old EFI)", "固件未知（旧版固件）"))
+    end
+    if info._raw then
+      add("DBG " .. info._raw)
+    else
+      add(TR("DBG no S reply received", "DBG 未收到 S 回复"))
     end
     if info.lastSeen and (type(info.e) ~= "number" or info.e < 0)
       and (type(info.light) ~= "number" or info.light < 0) and type(info.x) ~= "number" then
