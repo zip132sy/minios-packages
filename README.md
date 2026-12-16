@@ -44,6 +44,10 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `inv` | 1.2 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1 |
 | `mcu` | 1.2 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop |
 | `tank` | 1.2 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name |
+| `gomoku` | 1.0 | `ui` | five in a row against the computer: arrows/WASD move, enter place, `u` undo, `r` restart, `q` quit |
+| `hex` | 1.0 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit |
+| `piano` | 1.0 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit |
+| `plot` | 1.0 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset |
 
 ## Language switching
 

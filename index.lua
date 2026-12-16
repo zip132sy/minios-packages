@@ -71,6 +71,13 @@ return {
     file = "pkgs/fortune.lua",
     deps = {},
   },
+  gomoku = {
+    ver = "1.0",
+    desc = "five in a row board game against the computer (arrows/WASD, enter, u undo, r restart)",
+    desc_zh = "人机五子棋（方向键/WASD、回车落子、u 撤销、r 重新开始）",
+    file = "pkgs/gomoku.lua",
+    deps = { "ui" },
+  },
   guess = {
     ver = "1.1",
     desc = "guess a number from 1 to 100",
@@ -84,6 +91,13 @@ return {
     desc_zh = "输出问候语",
     file = "pkgs/hello.lua",
     deps = {},
+  },
+  hex = {
+    ver = "1.0",
+    desc = "hex file viewer with scrolling and offset jump (hex <file> [offset])",
+    desc_zh = "十六进制文件查看器，支持滚动与偏移跳转（hex <文件> [偏移]）",
+    file = "pkgs/hex.lua",
+    deps = { "ui" },
   },
   inv = {
     ver = "1.2",
@@ -125,6 +139,20 @@ return {
     desc = "simple drawing app with save and load",
     desc_zh = "简易画图程序，支持保存与加载",
     file = "pkgs/paint.lua",
+    deps = { "ui" },
+  },
+  piano = {
+    ver = "1.0",
+    desc = "on-screen piano with computer.beep tones (white/black keys, octave switch)",
+    desc_zh = "屏幕钢琴，使用 computer.beep 发声（黑白键、八度切换）",
+    file = "pkgs/piano.lua",
+    deps = { "ui" },
+  },
+  plot = {
+    ver = "1.0",
+    desc = "terminal function plotter (plot <expr> or plot sin(x), zoom/pan/autofit)",
+    desc_zh = "终端函数绘图器（plot <表达式> 或 plot sin(x)，缩放/平移/自适应）",
+    file = "pkgs/plot.lua",
     deps = { "ui" },
   },
   reactor = {
