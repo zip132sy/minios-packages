@@ -1,0 +1,478 @@
+-- mindmap 1.0 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
+-- Usage: mindmap [file]
+-- Outline: "- root", "  - child" (2 spaces per level); F5 or Esc menu p shows the tree
+local g = fd("gpu")
+if not g then return end
+local u = unicode or {
+  len = function(s) return #s end,
+  sub = function(s, i, j) return s:sub(i, j) end,
+  char = function(c) return string.char(c) end,
+}
+local W0, H0 = g.getResolution()
+
+local function TR(en, zh, ...)
+  local s = LANG == "zh" and zh or en
+  if select("#", ...) > 0 then return string.format(s, ...) end
+  return s
+end
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
+end
+
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
+end
+
+local function pk(t)
+  local ev, _, c, k = computer.pullSignal(t)
+  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
+  return c, k
+end
+
+local function chof(c)
+  if c and c >= 32 and c < 127 then return string.char(c):lower() end
+  return ""
+end
+
+local WHITE, BLACK = 0xFFFFFF, 0
+local rows = math.max(1, H0 - 2)
+local T = { "" }
+local cy, cx, top, hoff = 1, 1, 1, 0
+local fn = ""
+local dirty = false
+local msg = ""
+
+local function split(d)
+  local t = {}
+  if d == "" then t[1] = "" return t end
+  local p = 1
+  while true do
+    local i = d:find("\n", p, true)
+    if not i then t[#t + 1] = d:sub(p) return t end
+    t[#t + 1] = d:sub(p, i - 1)
+    p = i + 1
+    if p > #d then t[#t + 1] = "" return t end
+  end
+end
+
+local function line() return T[cy] or "" end
+
+local function norm()
+  local n = u.len(line())
+  if cx < 1 then cx = 1 elseif cx > n + 1 then cx = n + 1 end
+end
+
+local function scroll()
+  if cy < top then top = cy end
+  if cy > top + rows - 1 then top = cy - rows + 1 end
+  if top < 1 then top = 1 end
+  if cx - hoff > W0 then hoff = cx - W0 end
+  if cx <= hoff then hoff = cx - 1 end
+  if hoff < 0 then hoff = 0 end
+end
+
+local function bar(s)
+  g.setBackground(WHITE) g.setForeground(BLACK)
+  g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
+  g.setBackground(BLACK) g.setForeground(WHITE)
+end
+
+local function parseOutline()
+  local roots = {}
+  local stack = {}
+  for _, raw in ipairs(T) do
+    local l = tostring(raw or ""):gsub("%s+$", "")
+    if l:match("%S") then
+      local indent = 0
+      local i = 1
+      while i <= #l do
+        local ch = l:sub(i, i)
+        if ch == " " then indent = indent + 1
+        elseif ch == "\t" then indent = indent + 2
+        else break end
+        i = i + 1
+      end
+      local depth = math.floor(indent / 2)
+      local text = l:sub(i):gsub("^[%-%*]%s*", "")
+      if text == "" then text = l:sub(i) end
+      local node = { text = text, children = {} }
+      if depth <= 0 then
+        roots[#roots + 1] = node
+        stack = { [0] = node }
+      else
+        local parent = stack[depth - 1]
+        if parent then parent.children[#parent.children + 1] = node
+        else roots[#roots + 1] = node end
+        for d = depth, 64 do stack[d] = nil end
+        stack[depth] = node
+      end
+    end
+  end
+  return roots
+end
+
+local function countNodes(roots)
+  local n = 0
+  local function walk(node)
+    n = n + 1
+    for _, ch in ipairs(node.children) do walk(ch) end
+  end
+  for _, r in ipairs(roots) do walk(r) end
+  return n
+end
+
+local function renderTree(roots)
+  local R = {}
+  local function emit(node, prefix, isLast, isRoot)
+    local connector = isRoot and "" or (isLast and "\226\148\148\226\148\128 " or "\226\148\156\226\148\128 ")
+    R[#R + 1] = { prefix = prefix .. connector, text = node.text, root = isRoot }
+    local childPrefix = isRoot and "" or (prefix .. (isLast and "   " or "\226\148\130  "))
+    for i, ch in ipairs(node.children) do
+      emit(ch, childPrefix, i == #node.children, false)
+    end
+  end
+  for i, root in ipairs(roots) do
+    emit(root, "", true, true)
+    if i < #roots then R[#R + 1] = { prefix = "", text = "" } end
+  end
+  if #R == 0 then R[1] = { prefix = "", text = "" } end
+  return R
+end
+
+local function preview()
+  local R = renderTree(parseOutline())
+  local rowsP = math.max(1, H0 - 2)
+  local pages = math.max(1, math.ceil(#R / rowsP))
+  local topP = 1
+  local function drawPreview()
+    g.setBackground(0x0B1220) g.setForeground(0xE6EDF3)
+    g.fill(1, 1, W0, H0, " ")
+    g.setForeground(0xFFD166)
+    g.set(1, 1, cut(TR("Mindmap  ", "思维导图  ") .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")), W0))
+    for r = 1, rowsP do
+      local idx = topP + r - 1
+      local item = R[idx]
+      if item then
+        local y = 1 + r
+        local x = 2
+        if item.prefix and item.prefix ~= "" then
+          g.setForeground(0x5C9CFF)
+          g.set(x, y, cut(item.prefix, W0 - x + 1))
+          x = x + strw(item.prefix)
+        end
+        if item.text and item.text ~= "" and x <= W0 then
+          g.setForeground(item.root and 0xFFD166 or 0xE6EDF3)
+          g.set(x, y, cut(item.text, W0 - x + 1))
+        end
+      end
+    end
+    local page = math.floor((topP - 1) / rowsP) + 1
+    g.setBackground(WHITE) g.setForeground(BLACK)
+    local foot = string.format(TR(" Mindmap  Page %d/%d   up/down scroll   PgUp/PgDn   Esc/q back",
+      " 思维导图  第 %d/%d 页   上下键滚动   PgUp/PgDn 翻页   Esc/q 返回"), page, pages)
+    g.set(1, H0, cut(foot .. string.rep(" ", W0), W0))
+    g.setBackground(BLACK) g.setForeground(WHITE)
+  end
+  drawPreview()
+  while true do
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" or k == 63 then break end
+      local moved = false
+      local maxTop = math.max(1, #R - rowsP + 1)
+      if k == 200 or c == 200 or ch == "w" then
+        if topP > 1 then topP = topP - 1 moved = true end
+      elseif k == 208 or c == 208 or ch == "s" then
+        if topP < maxTop then topP = topP + 1 moved = true end
+      elseif k == 201 then
+        local nt = math.max(1, topP - rowsP)
+        if nt ~= topP then topP = nt moved = true end
+      elseif k == 209 or c == 32 or k == 57 then
+        local nt = math.min(maxTop, topP + rowsP)
+        if nt ~= topP then topP = nt moved = true end
+      end
+      if moved then drawPreview() end
+    end
+  end
+  g.setBackground(BLACK) g.setForeground(WHITE)
+end
+
+local function lineColor(l)
+  if not l:match("%S") then return WHITE end
+  local indent = 0
+  local i = 1
+  while i <= #l do
+    local ch = l:sub(i, i)
+    if ch == " " then indent = indent + 1
+    elseif ch == "\t" then indent = indent + 2
+    else break end
+    i = i + 1
+  end
+  local depth = math.floor(indent / 2)
+  if depth == 0 then return 0xFFD166 end
+  if depth == 1 then return 0x5C9CFF end
+  if depth == 2 then return 0x9CDCFE end
+  return 0xDDDDDD
+end
+
+local function redraw()
+  g.setBackground(BLACK) g.setForeground(WHITE)
+  g.fill(1, 1, W0, H0, " ")
+  for i = 0, rows - 1 do
+    local n = top + i
+    if n > #T then break end
+    local l = T[n] or ""
+    if #l > 0 then
+      g.setForeground(lineColor(l))
+      g.set(1, i + 1, u.sub(l, hoff + 1, hoff + W0))
+    end
+  end
+  g.setBackground(BLACK) g.setForeground(WHITE)
+  local name = fn == "" and TR("[No Name]", "[未命名]") or fn
+  local left = " " .. name .. (dirty and TR(" [Modified]", " [已修改]") or "")
+  local right = string.format(TR("%d,%d  Nodes: %d ", "%d,%d  节点: %d "), cy, cx, countNodes(parseOutline()))
+  local pad = W0 - strw(left) - strw(right)
+  if pad < 0 then pad = 0 end
+  g.setBackground(WHITE) g.setForeground(BLACK)
+  g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
+  g.setBackground(BLACK) g.setForeground(WHITE)
+  g.set(1, H0, cut(msg ~= "" and msg or TR(" Esc: menu   F5: preview   Tab: indent   arrows/enter/backspace edit",
+    " Esc: 菜单   F5: 预览   Tab: 缩进   方向键/回车/退格 编辑"), W0))
+  local sy = cy - top + 1
+  if sy >= 1 and sy <= rows then
+    local sx = cx - hoff
+    if sx >= 1 and sx <= W0 then
+      local ch = u.sub(line(), cx, cx)
+      if ch == "" then ch = " " end
+      g.setBackground(WHITE) g.setForeground(BLACK)
+      g.set(sx, sy, ch)
+      g.setBackground(BLACK) g.setForeground(WHITE)
+    end
+  end
+end
+
+local function ask(label, init)
+  local s = init or ""
+  local function d() bar(" " .. label .. s) end
+  d()
+  while true do
+    local c, k = pk()
+    if k == 28 or k == 156 or c == 28 or c == 13 then return s end
+    if k == 1 or c == 1 or c == 27 then return nil end
+    if k == 14 or c == 14 or c == 8 or c == 127 then
+      if #s > 0 then s = s:sub(1, -2) d() end
+    elseif c and c >= 32 and c < 127 then
+      s = s .. string.char(c) d()
+    end
+  end
+end
+
+local function confirm()
+  bar(TR(" Save changes? (y/n/c) ", " 保存更改? (y/n/c) "))
+  while true do
+    local c, k = pk()
+    local ch = chof(c)
+    if ch == "y" or ch == "n" or ch == "c" then return ch end
+    if k == 1 or c == 1 or c == 27 then return "c" end
+  end
+end
+
+local function mkdirp(p)
+  local d = p:match("^(.*)/[^/]+$")
+  if not d or d == "" then return end
+  local cur = ""
+  for s in d:gmatch("[^/]+") do
+    cur = cur .. "/" .. s
+    if not fs.isDirectory(cur) then pcall(fs.makeDirectory, cur) end
+  end
+end
+
+local function saveAs(name)
+  if not name or name == "" then return false end
+  local p = A(name)
+  mkdirp(p)
+  local d = table.concat(T, "\n")
+  if V(p, d) then
+    fn = p dirty = false msg = TR("saved ", "已保存 ") .. p .. " (" .. #d .. TR("B", "字节") .. ")"
+    return true
+  end
+  msg = TR("save failed: ", "保存失败: ") .. p
+  return false
+end
+
+local function loadFile(name)
+  local p = A(name)
+  local d = R(p)
+  fn = p dirty = false top, hoff = 1, 0 cy, cx = 1, 1
+  msg = ""
+  if d then
+    T = split(d)
+    msg = TR("opened ", "已打开 ") .. p .. " (" .. #d .. TR("B", "字节") .. ")"
+  else
+    T = { "" }
+    msg = TR("new file: ", "新文件: ") .. p
+  end
+end
+
+local function newBuf()
+  T = { "" } fn = "" dirty = false
+  cy, cx, top, hoff = 1, 1, 1, 0
+  msg = TR("new buffer", "新缓冲区")
+end
+
+local function manage()
+  bar(TR(" Esc menu: s save  a save as  o open  n new  p preview  q quit  c cancel",
+    " Esc 菜单: s 保存  a 另存为  o 打开  n 新建  p 预览  q 退出  c 取消"))
+  while true do
+    local c, k = pk()
+    local ch = chof(c)
+    if k == 1 or c == 1 or c == 27 or ch == "c" then return "stay" end
+    if ch == "s" then
+      if fn == "" then
+        local n = ask(TR("Save as: ", "另存为: "), "")
+        if n and n ~= "" then saveAs(n) end
+      else saveAs(fn) end
+      return "stay"
+    elseif ch == "a" then
+      local n = ask(TR("Save as: ", "另存为: "), fn)
+      if n and n ~= "" then saveAs(n) end
+      return "stay"
+    elseif ch == "o" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      local n = ask(TR("Open: ", "打开: "), fn)
+      if n and n ~= "" then loadFile(n) end
+      return "stay"
+    elseif ch == "n" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      newBuf()
+      return "stay"
+    elseif ch == "p" then
+      preview()
+      return "stay"
+    elseif ch == "q" then
+      if not dirty then return "quit" end
+      local r = confirm()
+      if r == "y" then
+        if fn == "" then
+          local n = ask(TR("Save as: ", "另存为: "), "")
+          if n and n ~= "" and saveAs(n) then return "quit" end
+          return "stay"
+        end
+        if saveAs(fn) then return "quit" end
+        return "stay"
+      elseif r == "n" then return "quit" end
+      return "stay"
+    end
+  end
+end
+
+local function insertStr(s)
+  local l = line()
+  T[cy] = u.sub(l, 1, cx - 1) .. s .. u.sub(l, cx)
+  cx = cx + u.len(s) dirty = true
+end
+
+D.mindmap = function(a)
+  local arg = (a or ""):match("^%s*(.-)%s*$")
+  loadFile(arg ~= "" and arg or "/mindmap.map")
+  local need = true
+  while true do
+    if need then
+      scroll()
+      redraw()
+      need = false
+    end
+    local c, k = pk(0.1)
+    if c or k then
+      msg = ""
+      local quit = false
+      if k == 1 or c == 1 or c == 27 then
+        if manage() == "quit" then quit = true end
+      elseif k == 63 then
+        preview()
+      elseif k == 200 or c == 200 then
+        if cy > 1 then cy = cy - 1 end
+      elseif k == 208 or c == 208 then
+        if cy < #T then cy = cy + 1 end
+      elseif k == 203 or c == 203 then
+        if cx > 1 then cx = cx - 1
+        elseif cy > 1 then cy = cy - 1 cx = u.len(line()) + 1 end
+      elseif k == 205 or c == 205 then
+        if cx <= u.len(line()) then cx = cx + 1
+        elseif cy < #T then cy = cy + 1 cx = 1 end
+      elseif k == 199 or c == 199 then
+        cx = 1
+      elseif k == 207 or c == 207 then
+        cx = u.len(line()) + 1
+      elseif k == 201 or c == 201 then
+        cy = math.max(1, cy - rows)
+      elseif k == 209 or c == 209 then
+        cy = math.min(#T, cy + rows)
+      elseif k == 28 or k == 156 or c == 13 or c == 28 then
+        local l = line()
+        local before = u.sub(l, 1, cx - 1)
+        local after = u.sub(l, cx)
+        local lead = before:match("^%s*[%-%*]%s") or before:match("^%s*") or ""
+        T[cy] = before
+        if after == "" then
+          table.insert(T, cy + 1, lead)
+          cy = cy + 1
+          cx = u.len(lead) + 1
+        else
+          if not after:match("^%s") then after = lead .. after end
+          table.insert(T, cy + 1, after)
+          cy = cy + 1
+          cx = 1
+        end
+        dirty = true
+      elseif k == 14 or c == 14 or k == 8 or c == 8 or c == 127 then
+        if cx > 1 then
+          local l = line()
+          T[cy] = u.sub(l, 1, cx - 2) .. u.sub(l, cx)
+          cx = cx - 1 dirty = true
+        elseif cy > 1 then
+          local prev = T[cy - 1]
+          cx = u.len(prev) + 1
+          T[cy - 1] = prev .. line()
+          table.remove(T, cy)
+          cy = cy - 1 dirty = true
+        end
+      elseif k == 211 or c == 211 then
+        local l = line()
+        if cx <= u.len(l) then
+          T[cy] = u.sub(l, 1, cx - 1) .. u.sub(l, cx + 1)
+          dirty = true
+        elseif cy < #T then
+          T[cy] = l .. T[cy + 1]
+          table.remove(T, cy + 1)
+          dirty = true
+        end
+      elseif k == 15 or c == 9 then
+        insertStr("  ")
+      elseif c and c >= 32 and c < 127 then
+        insertStr(string.char(c))
+      end
+      if not quit then
+        norm()
+        need = true
+      else
+        break
+      end
+    end
+  end
+  g.setBackground(BLACK) g.setForeground(WHITE)
+  if UI and UI.clear then UI.clear() else L() end
+  W(TR("mindmap: closed ", "mindmap: 已关闭 ") .. (fn == "" and TR("buffer", "缓冲区") or fn) .. "\n")
+end

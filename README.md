@@ -50,6 +50,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `plot` | 1.0 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset |
 | `ppt` | 1.0 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or Esc menu `p` presents (left/right switch, `e` edit, `q` back); Esc menu save/open/new |
 | `word` | 1.0 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or Esc menu `p` shows wrapped formatted preview; Esc menu save/save as/open/new/find |
+| `sheet` | 1.0 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, Esc menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT` |
+| `mindmap` | 1.0 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or Esc menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); Esc menu save/open/new |
 
 ## Language switching
 

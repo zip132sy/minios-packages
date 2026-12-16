@@ -120,6 +120,13 @@ return {
     file = "pkgs/mcu.lua",
     deps = { "ui" },
   },
+  mindmap = {
+    ver = "1.0",
+    desc = "outline/mindmap editor with tree preview (mindmap [file]; - root, 2 spaces per level, F5 previews)",
+    desc_zh = "大纲/思维导图编辑器与树形预览（mindmap [文件]；- 根节点，每级缩进 2 空格，F5 预览）",
+    file = "pkgs/mindmap.lua",
+    deps = { "ui" },
+  },
   mines = {
     ver = "1.2",
     desc = "minesweeper game (easy/medium/hard)",
@@ -174,6 +181,13 @@ return {
     desc = "robot center: firmware install, realtime energy/coords/light/speed, online status, direct control keys (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto), command console, goto, scripts, waypoints (add/scan), crafting",
     desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光/速度、在线状态、控制页快捷键（检测/比较/物品栏/配方/合成/灯光/状态文本/侧移/槽位/朝向/前往）、命令控制台、goto、脚本、路径点（添加/扫描）、合成",
     file = "pkgs/robot.lua",
+    deps = { "ui" },
+  },
+  sheet = {
+    ver = "1.0",
+    desc = "spreadsheet with formulas and CSV save/load (sheet [file]; A1 refs, ranges and SUM/AVG/MIN/MAX/COUNT/PRODUCT)",
+    desc_zh = "电子表格，支持公式与 CSV 保存/加载（sheet [文件]；A1 引用、区域和 SUM/AVG/MIN/MAX/COUNT/PRODUCT）",
+    file = "pkgs/sheet.lua",
     deps = { "ui" },
   },
   snake = {
