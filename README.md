@@ -48,6 +48,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `hex` | 1.0 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit |
 | `piano` | 1.0 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit |
 | `plot` | 1.0 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset |
+| `ppt` | 1.0 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or Esc menu `p` presents (left/right switch, `e` edit, `q` back); Esc menu save/open/new |
+| `word` | 1.0 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or Esc menu `p` shows wrapped formatted preview; Esc menu save/save as/open/new/find |
 
 ## Language switching
 

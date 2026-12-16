@@ -155,6 +155,13 @@ return {
     file = "pkgs/plot.lua",
     deps = { "ui" },
   },
+  ppt = {
+    ver = "1.0",
+    desc = "slide deck editor and presenter (ppt [file]; # title, - bullet, > subtitle, --- separates slides, F5 presents)",
+    desc_zh = "幻灯片编辑器与演示器（ppt [文件]；# 标题、- 要点、> 副标题、--- 分页、F5 演示）",
+    file = "pkgs/ppt.lua",
+    deps = { "ui" },
+  },
   reactor = {
     ver = "1.3",
     desc = "reactor monitor and control (Big Reactors etc.)",
@@ -245,5 +252,12 @@ return {
     desc_zh = "通过 wttr.in 查询天气（weather [城市]）",
     file = "pkgs/weather.lua",
     deps = {},
+  },
+  word = {
+    ver = "1.0",
+    desc = "word processor with markup rendering, wrap preview, find and save/load (word [file]; # heading, - bullet, > quote, **bold**, *italic*)",
+    desc_zh = "文字处理器，支持标记渲染、自动换行预览、查找与保存/加载（word [文件]；# 标题、- 要点、> 引用、**粗体**、*斜体*）",
+    file = "pkgs/word.lua",
+    deps = { "ui" },
   },
 }
