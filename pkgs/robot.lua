@@ -1,4 +1,4 @@
--- robot 2.11 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.12 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, direct control keys
 -- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
 -- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit;
