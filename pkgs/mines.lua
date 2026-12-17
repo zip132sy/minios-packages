@@ -1,4 +1,4 @@
--- mines 1.3 - minesweeper game with difficulty picker (adds: mines; deps: ui)
+-- mines 1.4 - minesweeper game with difficulty picker and flicker-free incremental redraw (adds: mines; deps: ui)
 -- Usage: mines [easy|medium|hard]   (no argument opens the difficulty menu)
 local g = fd("gpu")
 if not g then return end
@@ -13,6 +13,11 @@ end
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
   return tostring(s or ""):sub(1, n)
+end
+
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
 end
 
 local function clr()
@@ -160,13 +165,35 @@ local function flagCount()
   return n
 end
 
-local function draw()
-  bg(0) fg(0xFFFFFF)
-  g.fill(1, 1, W0, H0, " ")
+local cellCache, lastHeader, lastHelp = nil, nil, nil
+
+local function draw(full)
+  local hy = oy + ny
+  if hy > H0 then hy = H0 end
+  local function putLine(y, txt)
+    bg(0) fg(0xFFFFFF)
+    local s = cut(txt, W0)
+    local pad = W0 - strw(s)
+    if pad > 0 then s = s .. string.rep(" ", pad) end
+    g.set(1, y, s)
+  end
+  if full or not cellCache or cellCache.nx ~= nx or cellCache.ny ~= ny
+    or cellCache.ox ~= ox or cellCache.oy ~= oy then
+    bg(0) fg(0xFFFFFF)
+    g.fill(1, 1, W0, H0, " ")
+    cellCache = { nx = nx, ny = ny, ox = ox, oy = oy, cells = {} }
+    lastHeader, lastHelp = nil, nil
+  end
   if header then
-    g.set(1, 1, cut(TR("Mines ", "扫雷 ") .. nm .. TR("   flags ", "   旗子 ") .. flagCount() .. "/" .. nm, W0))
+    local htxt = TR("Mines ", "扫雷 ") .. nm .. TR("   flags ", "   旗子 ") .. flagCount() .. "/" .. nm
+    if lastHeader ~= htxt then
+      lastHeader = htxt
+      putLine(1, htxt)
+    end
   end
   for y = 1, ny do
+    local crow = cellCache.cells[y]
+    if not crow then crow = {} cellCache.cells[y] = crow end
     for x = 1, nx do
       local txt, fcol, bcol
       if open[y][x] then
@@ -189,11 +216,14 @@ local function draw()
       if x == cx and y == cy and not won and not exploded then
         bcol = 0x556677
       end
-      bg(bcol) fg(fcol)
-      g.set(ox + (x - 1) * 2, oy + y - 1, txt)
+      local old = crow[x]
+      if not old or old[1] ~= txt or old[2] ~= fcol or old[3] ~= bcol then
+        crow[x] = { txt, fcol, bcol }
+        bg(bcol) fg(fcol)
+        g.set(ox + (x - 1) * 2, oy + y - 1, txt)
+      end
     end
   end
-  bg(0) fg(0xFFFFFF)
   local help
   if exploded then
     help = TR("BOOM! r restart  m difficulty  q quit", "爆炸! r 重新开始  m 难度  q 退出")
@@ -203,9 +233,11 @@ local function draw()
     help = TR("arrows move  enter open  f flag  r restart  m difficulty  q quit",
       "方向键 移动  回车 打开  f 插旗  r 重新开始  m 难度  q 退出")
   end
-  local hy = oy + ny
-  if hy > H0 then hy = H0 end
-  g.set(1, hy, cut(help, W0))
+  if lastHelp ~= help then
+    lastHelp = help
+    putLine(hy, help)
+  end
+  bg(0) fg(0xFFFFFF)
 end
 
 local function pickLevel(cur)
@@ -278,7 +310,7 @@ D.mines = function(a)
   end
   clr()
   setup(name)
-  draw()
+  draw(true)
   while true do
     local c, k = pk()
     if c or k then
@@ -287,7 +319,7 @@ D.mines = function(a)
         break
       elseif ch == "r" then
         setup(name)
-        draw()
+        draw(true)
       elseif ch == "m" then
         local pick = pickLevel(name)
         if pick then
@@ -295,7 +327,7 @@ D.mines = function(a)
           setup(name)
         end
         clr()
-        draw()
+        draw(true)
       elseif exploded or won then
         -- wait for restart or quit
       elseif k == 200 or c == 200 or ch == "w" then

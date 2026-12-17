@@ -1,4 +1,4 @@
--- chat 1.9 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.10 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -257,7 +257,7 @@ local function api(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.9",
+    ["User-Agent"] = "MiniOS-Chat/1.10",
   }
   if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
   local post = nil
@@ -479,25 +479,49 @@ local function chof(c)
 end
 
 local function ask(prompt)
-  W(prompt)
-  -- Some clients send numpad Enter (156) or char 13; the shell line editor
-  -- only ends a line on key code 28, so normalize those while reading.
-  local cp = computer and computer.pullSignal
-  local hooked = false
-  if cp then
-    local pack = table.pack or function(...) return { n = select("#", ...), ... } end
-    local unpack = table.unpack or unpack
-    computer.pullSignal = function(...)
-      local r = pack(cp(...))
-      if r[1] == "key_down" and (r[4] == 156 or (r[4] ~= 28 and r[3] == 13)) then r[4] = 28 end
-      return unpack(r, 1, r.n)
-    end
-    hooked = true
+  -- Self-contained input bar on the bottom screen line: does not use the shell
+  -- line editor, so passwords keep $VAR text, are not stored in shell history,
+  -- and Enter/Backspace/Cancel work the same on every client.
+  local buf = {}
+  local function strw(s)
+    if STRW then return STRW(s) end
+    return #tostring(s or "")
   end
-  local ok, s = pcall(I)
-  if hooked then computer.pullSignal = cp end
-  if not ok or s == nil then return nil end
-  return s
+  local function clearBar()
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+    g.fill(1, H0, W0, 1, " ")
+  end
+  local function disp()
+    local txt = table.concat(buf)
+    local avail = W0 - strw(prompt)
+    if avail < 4 then avail = 4 end
+    while #txt > 0 and strw(txt) > avail do txt = txt:sub(2) end
+    if g.setBackground then g.setBackground(0x1F2937) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+    g.fill(1, H0, W0, 1, " ")
+    g.set(1, H0, cut(prompt .. txt, W0))
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+  end
+  disp()
+  while true do
+    local ev, _, c, k = computer.pullSignal()
+    if ev == "key_down" then
+      if k == 28 or k == 156 or c == 13 or c == 28 then
+        clearBar()
+        return table.concat(buf)
+      elseif k == 1 or c == 1 or c == 27 or c == 3 then
+        clearBar()
+        return nil
+      elseif k == 14 or c == 14 or c == 8 or c == 127 then
+        if #buf > 0 then table.remove(buf) disp() end
+      elseif c and c >= 32 and c < 127 then
+        buf[#buf + 1] = string.char(c)
+        disp()
+      end
+    end
+  end
 end
 
 local function pause(msg)

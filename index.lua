@@ -30,7 +30,7 @@ return {
     deps = { "ui" },
   },
   chat = {
-    ver = "1.9",
+    ver = "1.10",
     desc = "MiniOS social: Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
     desc_zh = "MiniOS 社交：Markdown 动态、指定好友可见、唯一账号登录、UID 备用登录、好友/黑名单、群组、私聊",
     file = "pkgs/chat.lua",
@@ -128,9 +128,9 @@ return {
     deps = { "ui" },
   },
   mines = {
-    ver = "1.3",
-    desc = "minesweeper game with difficulty picker menu (easy/medium/hard, switch in-game with m)",
-    desc_zh = "扫雷游戏：难度选择菜单（简单/中等/困难，游戏中按 m 切换）",
+    ver = "1.4",
+    desc = "minesweeper game with difficulty picker menu and flicker-free incremental redraw (easy/medium/hard, switch in-game with m)",
+    desc_zh = "扫雷游戏：难度选择菜单与无闪烁增量重绘（简单/中等/困难，游戏中按 m 切换）",
     file = "pkgs/mines.lua",
     deps = { "ui" },
   },
