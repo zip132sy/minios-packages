@@ -1,4 +1,4 @@
--- chat 1.12 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.13 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -293,7 +293,7 @@ local function apiRaw(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.12",
+    ["User-Agent"] = "MiniOS-Chat/1.13",
   }
   if ST.token then
     headers["Authorization"] = "Bearer " .. ST.token
@@ -340,8 +340,10 @@ local function apiRaw(method, path, body)
     if readErr and not connErr then connErr = readErr end
     return nil, TR("request failed: ", "请求失败: ") .. tostring(connErr or TR("no response", "无响应"))
   end
+  -- Keep the saved session on 401: a single rejected request (wrong server,
+  -- temporary proxy/auth problem) must not silently turn the user into a guest.
+  -- Only an explicit logout or a new login/register changes the session.
   if code == 401 and ST.token and path ~= "/login" and path ~= "/register" then
-    clearAuth()
     return nil, statusErr(code), code, data or {}
   end
   if code < 200 or code >= 300 or (data and data.ok == false) then
@@ -522,7 +524,36 @@ end
 -- flushes only changed rows through UI.screen(), so screens never blank/flicker.
 local realW = W
 local uiActive = false
-local screen = UI.screen()
+local screen
+local function makeScreen()
+  if UI and UI.screen then return UI.screen() end
+  -- Fallback for an older ui package: diff full-width rows locally so chat
+  -- still refreshes seamlessly instead of failing to load.
+  local prev = {}
+  return function(lines, force)
+    if not g then return end
+    if force == true then prev = {}
+    elseif type(force) == "table" then
+      for y in pairs(force) do prev[y] = nil end
+    end
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+    lines = lines or {}
+    for y = 1, H0 do
+      local line = cut(lines[y] or "", W0)
+      if STRW then
+        local d = W0 - STRW(line)
+        if d > 0 then line = line .. string.rep(" ", d) end
+      elseif #line < W0 then
+        line = line .. string.rep(" ", W0 - #line)
+      end
+      if prev[y] ~= line then
+        prev[y] = line
+        g.set(1, y, line)
+      end
+    end
+  end
+end
 local fRow, fCol, fLines = 1, 1, {}
 local function frameReset()
   fLines = {}
@@ -540,6 +571,7 @@ local function frameFlush()
   for y = 1, H0 do lines[y] = table.concat(fLines[y]) end
   local force = forceH0 and { [H0] = true } or nil
   forceH0 = false
+  if not screen then screen = makeScreen() end
   screen(lines, force)
 end
 local W = function(s)
