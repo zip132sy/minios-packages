@@ -1,4 +1,4 @@
--- robot 2.7 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.8 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, direct control keys
 -- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
 -- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
@@ -15,6 +15,12 @@ local function TR(en, zh, ...)
   return s
 end
 
+local function craftGuide()
+  return TR(
+    "Real OpenComputers crafting:\n1. Install the Crafting Upgrade on the robot/drone.\n2. Place ingredients in the top-left 3x3 inventory slots (same layout as a crafting table).\n3. Use craft / press m and enter the count (e.g. 1 or 2), or call craft(..., count) in scripts.\nReal OC has no recipe-list query API.",
+    "真实 OpenComputers 合成：\n1. 为机器人/无人机安装合成升级（Crafting Upgrade）。\n2. 把材料按工作台配方摆在物品栏左上角 3×3 格中。\n3. 用 craft / 控制页 m 输入合成次数（如 1 或 2），脚本里调用 craft(..., 次数)。\n真实 OC 没有配方列表查询接口。")
+end
+
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
   return tostring(s or ""):sub(1, n)
@@ -24,7 +30,7 @@ local REMOTE_PORT = 7788
 
 -- MR1 firmware: runs from the EEPROM of a robot or drone, listens on a
 -- wireless modem and executes remote control commands.
-local FW = [[local P,T,K,Y,N,J,C=7788,tostring,pcall,type,tonumber,math.floor,component local Z="n/a" local function u(x)return Y(x)=="number"end local function F(t)local o,i=K(C.list,t)if not o or not i then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local O=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then O=n end local m=F("modem")if m and m.open then K(m.open,P)end local M=F("mods")local L=F("navigation")or M and M.navigation local function S(a,...)if m and m.send then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)local o,e,x if M and M.getEnergy then o,e,x=K(M.getEnergy)if o and u(e)then if n=="energy"then return e end if u(x)then return x end end end if n~="energy"and M and M.getMaxEnergy then o,e=K(M.getMaxEnergy)if o and u(e)then return e end end local f=computer[n]if f then o,e=K(f)if o and u(e)then return e end end return G(p[n])end local function Q()local s=L local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not o or not u(x)then if not(M and M.getPosition)then return-1,-1,-1,-1 end s=M o,x,y,z=K(M.getPosition)if not o or not u(x)then return-1,-1,-1,-1 end local I,f=K(M.getFacing)if I and u(f)then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),u(f)and J(f)or-1 end local I,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),I and u(f)and J(f)or-1 end local function R(t,a,ok,v,e)S(t,"A",a,ok and 1 or 0,T(ok and(v==false and"fail"or v~=nil and v or(e or"ok"))or v))end local A={E="swing",U="use",L="place",K="suck"}while true do local e,_,D,W,_,V,U,B,H,X=computer.pullSignal()if e=="modem_message"and W==P and V=="MR1"then if U=="P"then S(D,"H",k,O,"v3")elseif U=="S"then local e=E("energy")or-1 local em=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local v=G(p.getVelocity)or-1 local x,y,z,f=Q()S(D,"S",k,O,table.concat({J(e),J(em),J(l),x,y,z,f,v},","))elseif U=="W"then local w=L and L.findWaypoints and G(L.findWaypoints,N(B)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(D,"W",k,0,0)else for i,z in ipairs(w)do local q=Y(z)=="table"and Y(z.position)=="table"and z.position or{}local a,d,f=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(z)=="table"and z.label or("wp"..i)S(D,"W",k,i,n,T(b),a..","..d..","..f)end end elseif U=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,B)else o,v,e=K(p.move,B,H,X)end R(D,U,o,v,e)elseif U=="T"then local o,v,e=K(p.turn,B==1 or B==true)R(D,U,o,v,e)elseif A[U]then local q=A[U]local o,v,e=K(p[q],3)R(D,U,o,v,e)elseif U=="G"then local o,v,e=K(p.drop,3,64)R(D,U,o,v,e)elseif U=="C"then local c=G(p.getAcceleration)local o,v,e if u(c)then local x=c+(N(B)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,Z end R(D,U,o,v,e)elseif U=="R"then local f=M and M.craft or p.craft if not f then R(D,U,false,Z)else local r={K(f,B,N(H)or 1)}if not r[1]then R(D,U,false,r[2])elseif r[2]==true then R(D,U,true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(D,U,false,T(r[3]or"fail"))end end elseif U=="Q"or U=="I"then local f,o,v,t if U=="Q"then f=M and(M.recipeText or M.crafting and M.crafting.text)or p.recipeText else f=M and M.inventoryText or p.inventoryText end if f then o,v=K(f) v=Y(v)=="string"and v or T(v) elseif U=="I"then local c=F("inventory_controller")if c then t={}for i=1,G(p.inventorySize)or 0 do local s=G(c.getStackInInternalSlot,i)if s and s.name then t[#t+1]=i..": "..s.name.." x"..(N(s.size or s.count)or 1)end end o=true v=#t>0 and table.concat(t,"\n")or"empty"end end R(D,U,o,v or Z) elseif U=="V"then local f=M and M.addWaypoint if not f then R(D,U,false,Z)else local x,y,z=Q()R(D,U,K(f,x,y,z,T(B or"wp")))end elseif U=="D"or U=="F"then local f=U=="D"and(p.detect or(M and M.detect))or(p.compare or(M and M.compare))if not f then R(D,U,false,Z)else local o,v,e=K(f,N(B)or 3)if not o then R(D,U,false,v)else R(D,U,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
+local FW = [[local P,T,K,Y,N,J,C=7788,tostring,pcall,type,tonumber,math.floor,component local Z="n/a" local function u(x)return Y(x)=="number"end local function F(t)local o,i=K(C.list,t)if not(o and i)then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local O=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then O=n end local m=F("modem")if m and m.open then K(m.open,P)end local M=F("mods")local L=F("navigation")or M and M.navigation local function S(a,...)if m then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)local o,e,x local q=M and M.getEnergy if q then o,e,x=K(q)if u(e)then if n=="energy"then return e end if u(x)then return x end end end if n~="energy"and M and M.getMaxEnergy then o,e=K(M.getMaxEnergy)if u(e)then return e end end local f=computer[n]if f then o,e=K(f)if u(e)then return e end end return G(p[n])end local function Q()local s=L local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not u(x)then if not(M and M.getPosition)then return-1,-1,-1,-1 end s=M o,x,y,z=K(M.getPosition)if not u(x)then return-1,-1,-1,-1 end local I,f=K(M.getFacing)if u(f)then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),u(f)and J(f)or-1 end local I,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),I and u(f)and J(f)or-1 end local function R(t,a,k,v,e)S(t,"A",a,k and 1 or 0,T(k and(v==false and"fail"or v~=nil and v or(e or"k"))or v))end local A={E="swing",U="use",L="place",K="suck"}while true do local e,_,D,W,_,V,U,B,H,X=computer.pullSignal()if e=="modem_message"and W==P and V=="MR1"then if U=="P"then S(D,"H",k,O,"v3")elseif U=="S"then local e=E("energy")or-1 local r=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local v=G(p.getVelocity)or-1 local x,y,z,f=Q()S(D,"S",k,O,table.concat({J(e),J(r),J(l),x,y,z,f,v},","))elseif U=="W"then local w=L and L.findWaypoints and G(L.findWaypoints,N(B)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(D,"W",k,0,0)else for i,z in ipairs(w)do local q=Y(z)=="table"and Y(z.position)=="table"and z.position or{}local a,d,f=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(z)=="table"and z.label or("wp"..i)S(D,"W",k,i,n,T(b),a..","..d..","..f)end end elseif U=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,B)else o,v,e=K(p.move,B,H,X)end R(D,U,o,v,e)elseif U=="T"then local o,v,e=K(p.turn,B==1 or B==true)R(D,U,o,v,e)elseif A[U]then local q=A[U]local o,v,e=K(p[q],3)R(D,U,o,v,e)elseif U=="G"then local o,v,e=K(p.drop,3,64)R(D,U,o,v,e)elseif U=="C"then local c=G(p.getAcceleration)local o,v,e if u(c)then local x=c+(N(B)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,Z end R(D,U,o,v,e)elseif U=="R"then local f=M and M.craft or p.craft if not f then local c=F("crafting")if c then f=function(_,n)return c.craft(n)end end end if f then local r={K(f,B,N(H)or 1)}if not r[1]then R(D,U,false,r[2])elseif r[2]==true then R(D,U,true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(D,U,false,T(r[3]or"fail"))end else R(D,U,false,Z)end elseif U=="Q"or U=="I"then local f,o,v,t if U=="Q"then f=M and(M.recipeText or M.crafting and M.crafting.text)or p.recipeText else f=M and M.inventoryText or p.inventoryText end if f then o,v=K(f) v=Y(v)=="string"and v or T(v) elseif U=="I"then local c=F("inventory_controller")if c then t={}for i=1,G(p.inventorySize)or 0 do local s=G(c.getStackInInternalSlot,i)if s then t[#t+1]=i..": "..s.name.." x"..(N(s.size)or 1)end end o=true v=table.concat(t,"\n")end end R(D,U,o,v or Z) elseif U=="V"then local f=M and M.addWaypoint if not f then R(D,U,false,Z)else local x,y,z=Q()R(D,U,K(f,x,y,z,T(B or"wp")))end elseif U=="D"or U=="F"then local f=U=="D"and(p.detect or(M and M.detect))or(p.compare or(M and M.compare))if not f then R(D,U,false,Z)else local o,v,e=K(f,N(B)or 3)if not o then R(D,U,false,v)else R(D,U,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end]]
 
 local function clr()
   if UI and UI.clear then UI.clear() else L() end
@@ -467,21 +473,40 @@ local function makeLocalIO(kind, addr, p)
   function io.craft(name, count)
     local mp = modsProxy()
     local fn = (mp and mp.craft) or (p and p.craft)
-    if not fn then return false, TR("crafting not available", "合成不可用") end
-    local r = { pcall(fn, name, tonumber(count) or 1) }
-    if not r[1] then return false, tostring(r[2]) end
-    if r[2] == true then
-      return true, tostring(r[3] or name) .. (r[4] and (" x" .. tostring(r[4])) or "")
+    local n = tonumber(count) or 1
+    if fn then
+      local r = { pcall(fn, name, n) }
+      if not r[1] then return false, tostring(r[2]) end
+      if r[2] == true then
+        return true, tostring(r[3] or name) .. (r[4] and (" x" .. tostring(r[4])) or "")
+      end
+      return false, tostring(r[3] or r[2] or "failed")
     end
-    return false, tostring(r[3] or r[2] or "failed")
+    -- Real OpenComputers: the Crafting Upgrade exposes component.crafting
+    local cr = fd("crafting")
+    if cr and cr.craft then
+      if n == 1 and tonumber(name) then n = tonumber(name) end
+      local ok, r = pcall(cr.craft, n)
+      if not ok then return false, tostring(r) end
+      if r then return true, TR("ok", "成功") end
+      return false, TR("crafting failed (check the 3x3 recipe layout in top-left inventory slots)",
+        "合成失败（请检查物品栏左上角 3×3 配方摆放）")
+    end
+    return false, TR("crafting not available (real OC needs crafting upgrade; emulator needs Mods)",
+      "合成不可用（真实 OC 需安装合成升级，模拟器需 Mods 组件）")
   end
   function io.recipes()
     local mp = modsProxy()
     local fn = (mp and (mp.recipeText or (mp.crafting and mp.crafting.text))) or (p and p.recipeText)
-    if not fn then return false, TR("crafting not available", "合成不可用") end
-    local ok, r = pcall(fn)
-    if not ok then return false, tostring(r) end
-    return true, tostring(r or "")
+    if fn then
+      local ok, r = pcall(fn)
+      if not ok then return false, tostring(r) end
+      return true, tostring(r or "")
+    end
+    local cr = fd("crafting")
+    if cr and cr.craft then return true, craftGuide() end
+    return false, TR("crafting not available (real OC needs crafting upgrade; emulator needs Mods)",
+      "合成不可用（真实 OC 需安装合成升级，模拟器需 Mods 组件）")
   end
   local function invFromSections(src)
     if not (src and src.getInventory) then return nil end
@@ -1093,7 +1118,7 @@ local function controlOp(io, ch, remote)
     showTextView(TR("Recipes", "配方列表"), txt)
     return ""
   elseif ch == "m" then
-    local s = ctrlPrompt(TR("craft recipe [n]: ", "合成 配方 [数量]: "))
+    local s = ctrlPrompt(TR("craft recipe/count: ", "合成 配方/次数: "))
     if s == "" then return "" end
     local name, cnt = s:match("^(%S+)%s*(%d*)$")
     if not name then return TR("usage: craft <recipe> [n]", "用法: craft <配方> [数量]") end
@@ -1590,14 +1615,19 @@ local function makeRemoteIO(m, target, info)
     return ok, res
   end
   function io.craft(name, count)
-    local ok, res = remoteAction("R", name, tonumber(count) or 1)
-    return naHint(ok, res, "crafting unavailable: only emulator Mods provides craft API",
-      "合成不可用：真实 OC 无标准合成接口（仅模拟器支持）")
+    local n = tonumber(count) or 1
+    if n == 1 and tonumber(name) then n = tonumber(name) end
+    local ok, res = remoteAction("R", name, n)
+    ok, res = naHint(ok, res,
+      "crafting unavailable: install Crafting Upgrade on the device and reinstall EFI (real OC)",
+      "合成不可用：真实 OC 请在设备上安装合成升级并重装 EFI")
+    if ok and res == "ok" then res = TR("ok", "成功") end
+    return ok, res
   end
   function io.recipes()
     local ok, res = remoteAction("Q")
-    return naHint(ok, res, "recipes unavailable: only emulator Mods provides recipe API",
-      "配方不可用：真实 OC 无标准配方接口（仅模拟器支持）")
+    if not ok and tostring(res) == "n/a" then return true, craftGuide() end
+    return ok, res
   end
   function io.inventory()
     local ok, res = remoteAction("I")

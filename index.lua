@@ -30,7 +30,7 @@ return {
     deps = {},
   },
   chat = {
-    ver = "1.7",
+    ver = "1.8",
     desc = "MiniOS social: Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
     desc_zh = "MiniOS 社交：Markdown 动态、指定好友可见、唯一账号登录、UID 备用登录、好友/黑名单、群组、私聊",
     file = "pkgs/chat.lua",
@@ -177,9 +177,9 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "2.7",
-    desc = "robot center: firmware install, realtime energy/coords/light/speed, online status, direct control keys (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto), inventory fallback via getInventory and real OpenComputers robot inventorySize + inventory_controller, command console, goto, scripts, waypoints (add/scan), crafting",
-    desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光/速度、在线状态、控制页快捷键（检测/比较/物品栏/配方/合成/灯光/状态文本/侧移/槽位/朝向/前往）、物品栏兼容 getInventory 与真实 OpenComputers 的 inventorySize + inventory_controller、命令控制台、goto、脚本、路径点（添加/扫描）、合成",
+    ver = "2.8",
+    desc = "robot center: firmware install, realtime energy/coords/light/speed, online status, direct control keys (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto), inventory fallback via getInventory and real OpenComputers robot inventorySize + inventory_controller, real OC crafting via Crafting Upgrade (component.crafting), command console, goto, scripts, waypoints (add/scan), emulator Mods crafting",
+    desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光/速度、在线状态、控制页快捷键（检测/比较/物品栏/配方/合成/灯光/状态文本/侧移/槽位/朝向/前往）、物品栏兼容 getInventory 与真实 OpenComputers 的 inventorySize + inventory_controller、真实 OC 合成升级（component.crafting）、命令控制台、goto、脚本、路径点（添加/扫描）、模拟器 Mods 合成",
     file = "pkgs/robot.lua",
     deps = { "ui" },
   },

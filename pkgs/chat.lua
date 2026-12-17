@@ -1,4 +1,4 @@
--- chat 1.7 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.8 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -235,6 +235,21 @@ local function urlq(s)
   end))
 end
 
+local function statusErr(code)
+  if code == 401 then return TR("login required or session expired, please login again", "需要登录或登录已过期，请重新登录") end
+  if code == 400 then return TR("bad request (HTTP 400)", "请求参数错误 (HTTP 400)") end
+  if code == 403 then return TR("forbidden (HTTP 403)", "没有权限 (HTTP 403)") end
+  if code == 404 then return TR("not found (HTTP 404)", "资源不存在 (HTTP 404)") end
+  if code == 429 then return TR("too many requests (HTTP 429)", "请求过于频繁 (HTTP 429)") end
+  if code and code >= 500 then return TR("server error (HTTP %d)", "服务器错误 (HTTP %d)", code) end
+  return TR("HTTP %s", "HTTP %s", tostring(code or "?"))
+end
+
+local function errCodeFromText(s)
+  s = tostring(s or "")
+  return tonumber(s:match("HTTP response code:%s*(%d+)") or s:match("HTTP/%d%.%d%s*(%d%d%d)") or s:match("(%d%d%d)"))
+end
+
 local function api(method, path, body)
   local it = fd("internet")
   if not it then return nil, TR("no internet", "无网络") end
@@ -242,21 +257,34 @@ local function api(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.7",
+    ["User-Agent"] = "MiniOS-Chat/1.8",
   }
   if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
   local post = nil
   if method == "POST" then post = jenc(body or {}) end
   local h, e = it.request(ST.base .. path, post, headers)
   if not h then return nil, tostring(e or TR("request failed", "请求失败")) end
-  local code = 200
+  -- OpenComputers returns a handle immediately; wait for the response before
+  -- reading. finishConnect can throw on failed HTTP status codes (4xx/5xx).
+  local connErr
+  if h.finishConnect then
+    for _ = 1, 200 do
+      local ok, ready = pcall(h.finishConnect)
+      if not ok then connErr = tostring(ready) break end
+      if ready then break end
+      computer.pullSignal(0.05)
+    end
+  end
+  local code
   if h.response then
     local ok, c = pcall(h.response)
     if ok and type(c) == "number" then code = c end
   end
-  local chunks, k = {}, 0
+  if not code and connErr then code = errCodeFromText(connErr) end
+  local chunks, k, readErr = {}, 0, nil
   while k < 600 do
-    local chunk = h.read(4096)
+    local ok, chunk = pcall(h.read, 4096)
+    if not ok then readErr = tostring(chunk) break end
     if chunk == nil then break end
     if chunk ~= "" then chunks[#chunks + 1] = chunk end
     k = k + 1
@@ -264,10 +292,22 @@ local function api(method, path, body)
   end
   pcall(h.close)
   local raw = table.concat(chunks)
-  local ok, data = pcall(jdec, raw)
-  if not ok or type(data) ~= "table" then data = {} end
-  if code == 0 or code ~= 200 or data.ok == false then
-    return nil, tostring(data.error or (code == 0 and TR("request failed", "请求失败") or ("HTTP " .. tostring(code)))), code, data
+  local okj, data = pcall(jdec, raw)
+  if not okj or type(data) ~= "table" then data = nil end
+  if not code then
+    if readErr and not connErr then connErr = readErr end
+    return nil, TR("request failed: ", "请求失败: ") .. tostring(connErr or TR("no response", "无响应"))
+  end
+  if code == 401 and ST.token and path ~= "/login" and path ~= "/register" then
+    clearAuth()
+    return nil, statusErr(code), code, data or {}
+  end
+  if code < 200 or code >= 300 or (data and data.ok == false) then
+    local msg = data and data.error and tostring(data.error) or readErr or statusErr(code)
+    return nil, msg, code, data or {}
+  end
+  if not data then
+    return nil, TR("invalid server response (not JSON)", "服务器返回内容无法解析"), code
   end
   return data
 end
