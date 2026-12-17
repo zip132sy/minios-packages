@@ -1,4 +1,4 @@
--- chat 1.6 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.7 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -238,7 +238,12 @@ end
 local function api(method, path, body)
   local it = fd("internet")
   if not it then return nil, TR("no internet", "无网络") end
-  local headers = { ["Content-Type"] = "application/json" }
+  -- Cloudflare rejects the Java/1.x default User-Agent used by OpenComputers'
+  -- internet card with 403 (error 1010), so always send a custom one.
+  local headers = {
+    ["Content-Type"] = "application/json",
+    ["User-Agent"] = "MiniOS-Chat/1.7",
+  }
   if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
   local post = nil
   if method == "POST" then post = jenc(body or {}) end

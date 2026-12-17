@@ -30,7 +30,7 @@ return {
     deps = {},
   },
   chat = {
-    ver = "1.6",
+    ver = "1.7",
     desc = "MiniOS social: Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
     desc_zh = "MiniOS 社交：Markdown 动态、指定好友可见、唯一账号登录、UID 备用登录、好友/黑名单、群组、私聊",
     file = "pkgs/chat.lua",
