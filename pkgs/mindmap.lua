@@ -1,6 +1,6 @@
--- mindmap 1.0 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
+-- mindmap 1.1 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
 -- Usage: mindmap [file]
--- Outline: "- root", "  - child" (2 spaces per level); F5 or Esc menu p shows the tree
+-- Outline: "- root", "  - child" (2 spaces per level); F5 or F9 menu p shows the tree
 local g = fd("gpu")
 if not g then return end
 local u = unicode or {
@@ -171,8 +171,8 @@ local function preview()
     end
     local page = math.floor((topP - 1) / rowsP) + 1
     g.setBackground(WHITE) g.setForeground(BLACK)
-    local foot = string.format(TR(" Mindmap  Page %d/%d   up/down scroll   PgUp/PgDn   Esc/q back",
-      " 思维导图  第 %d/%d 页   上下键滚动   PgUp/PgDn 翻页   Esc/q 返回"), page, pages)
+    local foot = string.format(TR(" Mindmap  Page %d/%d   up/down scroll   PgUp/PgDn   F9/q back",
+      " 思维导图  第 %d/%d 页   上下键滚动   PgUp/PgDn 翻页   F9/q 返回"), page, pages)
     g.set(1, H0, cut(foot .. string.rep(" ", W0), W0))
     g.setBackground(BLACK) g.setForeground(WHITE)
   end
@@ -181,7 +181,7 @@ local function preview()
     local c, k = pk()
     if c or k then
       local ch = chof(c)
-      if k == 1 or c == 1 or c == 27 or ch == "q" or k == 63 then break end
+      if k == 67 or k == 1 or c == 1 or c == 27 or ch == "q" or k == 63 then break end
       local moved = false
       local maxTop = math.max(1, #R - rowsP + 1)
       if k == 200 or c == 200 or ch == "w" then
@@ -240,8 +240,8 @@ local function redraw()
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, cut(msg ~= "" and msg or TR(" Esc: menu   F5: preview   Tab: indent   arrows/enter/backspace edit",
-    " Esc: 菜单   F5: 预览   Tab: 缩进   方向键/回车/退格 编辑"), W0))
+  g.set(1, H0, cut(msg ~= "" and msg or TR(" F9: menu   F5: preview   Tab: indent   arrows/enter/backspace edit",
+    " F9: 菜单   F5: 预览   Tab: 缩进   方向键/回车/退格 编辑"), W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff
@@ -262,7 +262,7 @@ local function ask(label, init)
   while true do
     local c, k = pk()
     if k == 28 or k == 156 or c == 28 or c == 13 then return s end
-    if k == 1 or c == 1 or c == 27 then return nil end
+    if k == 67 or k == 1 or c == 1 or c == 27 then return nil end
     if k == 14 or c == 14 or c == 8 or c == 127 then
       if #s > 0 then s = s:sub(1, -2) d() end
     elseif c and c >= 32 and c < 127 then
@@ -277,7 +277,7 @@ local function confirm()
     local c, k = pk()
     local ch = chof(c)
     if ch == "y" or ch == "n" or ch == "c" then return ch end
-    if k == 1 or c == 1 or c == 27 then return "c" end
+    if k == 67 or k == 1 or c == 1 or c == 27 then return "c" end
   end
 end
 
@@ -325,12 +325,12 @@ local function newBuf()
 end
 
 local function manage()
-  bar(TR(" Esc menu: s save  a save as  o open  n new  p preview  q quit  c cancel",
-    " Esc 菜单: s 保存  a 另存为  o 打开  n 新建  p 预览  q 退出  c 取消"))
+  bar(TR(" F9 menu: s save  a save as  o open  n new  p preview  q quit  c cancel",
+    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  p 预览  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
-    if k == 1 or c == 1 or c == 27 or ch == "c" then return "stay" end
+    if k == 67 or k == 1 or c == 1 or c == 27 or ch == "c" then return "stay" end
     if ch == "s" then
       if fn == "" then
         local n = ask(TR("Save as: ", "另存为: "), "")
@@ -398,7 +398,7 @@ D.mindmap = function(a)
     if c or k then
       msg = ""
       local quit = false
-      if k == 1 or c == 1 or c == 27 then
+      if k == 67 or k == 1 or c == 1 or c == 27 then
         if manage() == "quit" then quit = true end
       elseif k == 63 then
         preview()

@@ -121,7 +121,7 @@ return {
     deps = { "ui" },
   },
   mindmap = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "outline/mindmap editor with tree preview (mindmap [file]; - root, 2 spaces per level, F5 previews)",
     desc_zh = "大纲/思维导图编辑器与树形预览（mindmap [文件]；- 根节点，每级缩进 2 空格，F5 预览）",
     file = "pkgs/mindmap.lua",
@@ -135,7 +135,7 @@ return {
     deps = { "ui" },
   },
   notepad = {
-    ver = "1.2",
+    ver = "1.3",
     desc = "full-screen notepad with open and save",
     desc_zh = "全屏记事本，支持打开与保存",
     file = "pkgs/notepad.lua",
@@ -163,7 +163,7 @@ return {
     deps = { "ui" },
   },
   ppt = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "slide deck editor and presenter (ppt [file]; # title, - bullet, > subtitle, --- separates slides, F5 presents)",
     desc_zh = "幻灯片编辑器与演示器（ppt [文件]；# 标题、- 要点、> 副标题、--- 分页、F5 演示）",
     file = "pkgs/ppt.lua",
@@ -184,7 +184,7 @@ return {
     deps = { "ui" },
   },
   sheet = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "spreadsheet with formulas and CSV save/load (sheet [file]; A1 refs, ranges and SUM/AVG/MIN/MAX/COUNT/PRODUCT)",
     desc_zh = "电子表格，支持公式与 CSV 保存/加载（sheet [文件]；A1 引用、区域和 SUM/AVG/MIN/MAX/COUNT/PRODUCT）",
     file = "pkgs/sheet.lua",
@@ -268,7 +268,7 @@ return {
     deps = {},
   },
   word = {
-    ver = "1.0",
+    ver = "1.1",
     desc = "word processor with markup rendering, wrap preview, find and save/load (word [file]; # heading, - bullet, > quote, **bold**, *italic*)",
     desc_zh = "文字处理器，支持标记渲染、自动换行预览、查找与保存/加载（word [文件]；# 标题、- 要点、> 引用、**粗体**、*斜体*）",
     file = "pkgs/word.lua",

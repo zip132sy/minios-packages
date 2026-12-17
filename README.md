@@ -24,7 +24,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `timer` | 1.1 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit |
 | `fm` | 1.2 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
-| `notepad` | 1.2 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), Esc menu: save/open/new/quit |
+| `notepad` | 1.3 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit |
 | `paint` | 1.2 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load |
 | `stopwatch` | 1.2 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit) |
 | `guess` | 1.1 | - | guess a number from 1 to 100 |
@@ -48,10 +48,10 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `hex` | 1.0 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit |
 | `piano` | 1.0 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit |
 | `plot` | 1.0 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset |
-| `ppt` | 1.0 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or Esc menu `p` presents (left/right switch, `e` edit, `q` back); Esc menu save/open/new |
-| `word` | 1.0 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or Esc menu `p` shows wrapped formatted preview; Esc menu save/save as/open/new/find |
-| `sheet` | 1.0 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, Esc menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT` |
-| `mindmap` | 1.0 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or Esc menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); Esc menu save/open/new |
+| `ppt` | 1.1 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q` back); F9 menu save/open/new |
+| `word` | 1.1 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find |
+| `sheet` | 1.1 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT` |
+| `mindmap` | 1.1 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new |
 
 ## Language switching
 
