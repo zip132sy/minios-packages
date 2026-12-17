@@ -1,5 +1,5 @@
--- mines 1.2 - minesweeper game (adds: mines; deps: ui)
--- Usage: mines [easy|medium|hard]   (default easy)
+-- mines 1.3 - minesweeper game with difficulty picker (adds: mines; deps: ui)
+-- Usage: mines [easy|medium|hard]   (no argument opens the difficulty menu)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -37,6 +37,12 @@ local LEVELS = {
   easy = { 9, 9, 10 },
   medium = { 16, 16, 40 },
   hard = { 30, 16, 99 },
+}
+local LEVEL_ORDER = { "easy", "medium", "hard" }
+local LEVEL_LABEL = {
+  easy = { "Easy", "简单" },
+  medium = { "Medium", "中等" },
+  hard = { "Hard", "困难" },
 }
 local NUMCOL = {
   [1] = 0x5C9CFF,
@@ -190,20 +196,81 @@ local function draw()
   bg(0) fg(0xFFFFFF)
   local help
   if exploded then
-    help = TR("BOOM! r restart  q quit", "爆炸! r 重新开始  q 退出")
+    help = TR("BOOM! r restart  m difficulty  q quit", "爆炸! r 重新开始  m 难度  q 退出")
   elseif won then
-    help = TR("You win! r restart  q quit", "你赢了! r 重新开始  q 退出")
+    help = TR("You win! r restart  m difficulty  q quit", "你赢了! r 重新开始  m 难度  q 退出")
   else
-    help = TR("arrows move  enter open  f flag  r restart  q quit", "方向键 移动  回车 打开  f 插旗  r 重新开始  q 退出")
+    help = TR("arrows move  enter open  f flag  r restart  m difficulty  q quit",
+      "方向键 移动  回车 打开  f 插旗  r 重新开始  m 难度  q 退出")
   end
   local hy = oy + ny
   if hy > H0 then hy = H0 end
   g.set(1, hy, cut(help, W0))
 end
 
+local function pickLevel(cur)
+  local sel = 1
+  for i, n in ipairs(LEVEL_ORDER) do
+    if n == cur then sel = i break end
+  end
+  local msg = ""
+  while true do
+    bg(0) fg(0xFFFFFF)
+    clr()
+    g.fill(1, 1, W0, H0, " ")
+    bg(0) fg(0x9CDCFE)
+    g.set(1, 1, cut(TR("Minesweeper - select difficulty", "扫雷 - 选择难度"), W0))
+    for i, n in ipairs(LEVEL_ORDER) do
+      local lv = LEVELS[n]
+      local label = TR(LEVEL_LABEL[n][1], LEVEL_LABEL[n][2])
+      local txt = string.format("%s %d. %-6s  %2dx%-2d  %2d %s",
+        i == sel and ">" or " ", i, label, lv[1], lv[2], lv[3], TR("mines", "雷"))
+      if i == sel then bg(0x2563EB) fg(0xFFFFFF) else bg(0) fg(0xE6EDF3) end
+      g.set(1, 2 + i, cut(" " .. txt, W0))
+    end
+    bg(0) fg(0xFFFFFF)
+    if msg ~= "" then
+      fg(0xFF6B6B)
+      g.set(1, 3 + #LEVEL_ORDER, cut(msg, W0))
+      fg(0xFFFFFF)
+    end
+    g.set(1, 4 + #LEVEL_ORDER, cut(TR("up/down select   enter or 1-3 choose   q cancel",
+      "上下键选择  回车或 1-3 确认  q 取消"), W0))
+    local c, k = pk()
+    local ch = chof(c)
+    if k == 1 or c == 1 or c == 27 or ch == "q" then return nil end
+    local chosen = false
+    if k == 200 or c == 200 or ch == "w" then
+      sel = sel > 1 and sel - 1 or #LEVEL_ORDER
+    elseif k == 208 or c == 208 or ch == "s" then
+      sel = sel < #LEVEL_ORDER and sel + 1 or 1
+    elseif ch == "1" or ch == "e" then sel = 1 chosen = true
+    elseif ch == "2" or ch == "m" then sel = 2 chosen = true
+    elseif ch == "3" or ch == "h" then sel = 3 chosen = true
+    elseif k == 28 or k == 156 or c == 13 or c == 28 or c == 32 or k == 57 then
+      chosen = true
+    end
+    if chosen then
+      local name = LEVEL_ORDER[sel]
+      local lv = LEVELS[name]
+      if lv[1] * 2 > W0 or lv[2] + 2 > H0 then
+        msg = TR("screen too small for this level", "屏幕太小，无法使用该难度")
+      else
+        return name
+      end
+    end
+  end
+end
+
 D.mines = function(a)
-  local name = (a or ""):lower():match("^%s*(%S*)") or ""
-  if not LEVELS[name] then name = "easy" end
+  local arg = (a or ""):lower():match("^%s*(%S*)") or ""
+  local name
+  if LEVELS[arg] then
+    name = arg
+  else
+    name = pickLevel(nil)
+    if not name then return end
+  end
   local lv = LEVELS[name]
   if lv[1] * 2 > W0 or lv[2] + 2 > H0 then
     W(TR("scr small\n", "屏幕太小\n"))
@@ -220,6 +287,14 @@ D.mines = function(a)
         break
       elseif ch == "r" then
         setup(name)
+        draw()
+      elseif ch == "m" then
+        local pick = pickLevel(name)
+        if pick then
+          name = pick
+          setup(name)
+        end
+        clr()
         draw()
       elseif exploded or won then
         -- wait for restart or quit

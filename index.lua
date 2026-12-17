@@ -128,9 +128,9 @@ return {
     deps = { "ui" },
   },
   mines = {
-    ver = "1.2",
-    desc = "minesweeper game (easy/medium/hard)",
-    desc_zh = "扫雷游戏（简单/中等/困难）",
+    ver = "1.3",
+    desc = "minesweeper game with difficulty picker menu (easy/medium/hard, switch in-game with m)",
+    desc_zh = "扫雷游戏：难度选择菜单（简单/中等/困难，游戏中按 m 切换）",
     file = "pkgs/mines.lua",
     deps = { "ui" },
   },
