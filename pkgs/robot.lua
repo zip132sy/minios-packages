@@ -1,8 +1,9 @@
--- robot 2.9 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.10 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, direct control keys
 -- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
 -- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit;
--- v4 firmware addresses commands to the target modem so nearby devices ignore them (deps: ui)
+-- v4 firmware addresses commands to the target modem so nearby devices ignore them;
+-- the device list repeats discovery pings and keeps all known remote devices (offline too) (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -1443,6 +1444,7 @@ local ACTNAME_ZH = { M = "移动", T = "转向", E = "挖掘", U = "使用", L =
 -- cmd, ...) so nearby devices ignore wireless traffic addressed to others.
 -- Old v3 firmware keeps the previous untargeted format for compatibility.
 local REMOTE_TARGETED = {}
+local remoteKnown = {}
 local function sendCmd(m, target, ...)
   if not m or not m.send then return false end
   local r
@@ -1461,6 +1463,12 @@ local function applyRemoteStatus(info, a)
   info.online = true
   info.kind = tostring(a[8] or info.kind)
   info.label = tostring(a[9] or info.label)
+  if info.addr and remoteKnown[info.addr] then
+    local k = remoteKnown[info.addr]
+    k.lastSeen = now
+    k.kind = info.kind
+    k.label = info.label
+  end
   local vals
   if type(a[10]) == "string" then
     -- Packed payload (firmware v3): "e,em,light,x,y,z,facing,v".
@@ -1717,28 +1725,48 @@ local function discover()
     end
   end)
   local m = fd("modem")
+  local seen = {}
   if m then
     if m.open then pcall(m.open, REMOTE_PORT) end
-    if m.broadcast then pcall(m.broadcast, REMOTE_PORT, "MR1", "P") end
-    local deadline = computer.uptime() + 1.2
-    local seen = {}
-    while computer.uptime() < deadline do
-      local wt = deadline - computer.uptime()
+    local upd = computer.uptime
+    local start = upd()
+    local deadline = start + 2
+    local nextPing = start
+    while upd() < deadline do
+      local now = upd()
+      if now >= nextPing then
+        if m.broadcast then pcall(m.broadcast, REMOTE_PORT, "MR1", "P") end
+        nextPing = now + 0.4
+      end
+      local wt = deadline - now
+      local untilPing = nextPing - now
+      if untilPing > 0 and untilPing < wt then wt = untilPing end
       if wt > 0.25 then wt = 0.25 end
+      if wt < 0.02 then wt = 0.02 end
       local ev, _, from, port, _, tag, cmd, kind, label, fwver = computer.pullSignal(wt)
-      if ev == "modem_message" and port == REMOTE_PORT and tag == "MR1" and cmd == "H" then
-        if from and not seen[from] then
-          seen[from] = true
-          REMOTE_TARGETED[tostring(from)] = (fwver == "v4")
-          list[#list + 1] = {
-            kind = tostring(kind or "robot"), addr = tostring(from),
-            label = tostring(label or from), remote = true, target = from,
-            fw = type(fwver) == "string" and fwver or nil,
-            online = true, lastCheck = nowSec()
-          }
-        end
+      if ev == "modem_message" and port == REMOTE_PORT and tag == "MR1" and cmd == "H" and from then
+        local key = tostring(from)
+        seen[key] = true
+        local kn = tostring(kind or "robot")
+        local lb = tostring(label or from)
+        local fw = type(fwver) == "string" and fwver or nil
+        remoteKnown[key] = { kind = kn, label = lb, fw = fw, target = from, lastSeen = nowSec() }
+        REMOTE_TARGETED[key] = (fw == "v4")
       end
     end
+  end
+  -- Show every known remote device: online if it answered this scan, offline otherwise.
+  local addrs = {}
+  for addr in pairs(remoteKnown) do addrs[#addrs + 1] = addr end
+  table.sort(addrs)
+  for _, addr in ipairs(addrs) do
+    local info = remoteKnown[addr]
+    local on = seen[addr] == true
+    list[#list + 1] = {
+      kind = info.kind, addr = addr, label = info.label, remote = true, target = info.target,
+      fw = info.fw, online = on, lastCheck = on and nowSec() or (info.lastSeen or nowSec())
+    }
+    REMOTE_TARGETED[addr] = (info.fw == "v4")
   end
   return list, m
 end
@@ -1912,7 +1940,8 @@ local function controlDevices()
           local prefix = i == sel and "> " or "  "
           local src = d.local_ and TR("local", "本地") or TR("remote", "远程")
           local st = onlineText(d.online ~= false) .. " " .. agoText(d.lastCheck, now)
-          W(cut(prefix .. i .. ". [" .. st .. "] " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")", W0) .. "\n")
+          local fwtxt = (d.remote and d.fw) and (" " .. d.fw) or ""
+          W(cut(prefix .. i .. ". [" .. st .. "] " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")" .. fwtxt, W0) .. "\n")
         end
         W(TR("\narrows select   enter control   r rescan   q back\n", "\n方向键选择   回车控制   r 重新扫描   q 返回\n"))
       end
