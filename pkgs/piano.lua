@@ -1,4 +1,4 @@
--- piano 1.0 - on-screen piano that beeps notes (adds: piano; deps: ui)
+-- piano 1.1 - on-screen piano that beeps notes (adds: piano; deps: ui)
 -- Keys: a s d f g h j k white, w e t y u black, [ ] octave, q quit
 local g = fd("gpu")
 if not g then return end
@@ -81,38 +81,51 @@ D.piano = function()
     if computer.beep then pcall(computer.beep, freq, 0.35) end
   end
 
+  local prevG = {}
+  local function put(x, y, s, bcol, fcol)
+    s = tostring(s or "")
+    local key = y * 1000 + x
+    local val = tostring(bcol) .. ":" .. tostring(fcol) .. ":" .. s
+    if prevG[key] ~= val then
+      prevG[key] = val
+      if bcol then bg(bcol) end
+      if fcol then fg(fcol) end
+      g.set(x, y, s)
+    end
+  end
+  local function fit(s)
+    s = cut(s, W0)
+    return s .. string.rep(" ", math.max(0, W0 - #s))
+  end
+
   local function drawPiano()
     local ox = math.max(1, math.floor((W0 - 32) / 2) + 1)
     local top = 3
-    bg(0) fg(0xFFFFFF)
-    g.fill(1, 1, W0, H0, " ")
     local lastTxt = lastFreq and (lastLabel .. " " .. string.format("%.2f Hz", lastFreq)) or "--"
-    g.set(1, 1, cut(TR("Piano   octave %d   last: %s", "钢琴   八度 %d   最近: %s", oct, lastTxt), W0))
+    put(1, 1, fit(TR("Piano   octave %d   last: %s", "钢琴   八度 %d   最近: %s", oct, lastTxt)), 0, 0xFFFFFF)
     for i, w in ipairs(WHITE) do
       local col = ox + (i - 1) * 4
       local pressed = lastKey == w[1]
-      bg(pressed and 0x5C9CFF or 0xE8E8E8)
-      fg(pressed and 0xFFFFFF or 0x000000)
+      local bcol = pressed and 0x5C9CFF or 0xE8E8E8
+      local fcol = pressed and 0xFFFFFF or 0x000000
       local wmidi = midiOf(oct, w[2])
-      g.fill(col, top + 2, 4, 2, " ")
-      g.set(col, top + 2, center(NOTES[wmidi % 12] .. tostring(math.floor(wmidi / 12) - 1), 4))
-      g.set(col, top + 3, center(w[1], 4))
+      put(col, top + 2, center(NOTES[wmidi % 12] .. tostring(math.floor(wmidi / 12) - 1), 4), bcol, fcol)
+      put(col, top + 3, center(w[1], 4), bcol, fcol)
     end
     for _, b in ipairs(BLACK) do
       local col = ox + b[3] * 4 + 3
       local pressed = lastKey == b[1]
-      bg(pressed and 0xFF5555 or 0x222222)
-      fg(0xFFFFFF)
-      g.fill(col, top, 2, 2, " ")
-      g.set(col, top, cut(NOTES[midiOf(oct, b[2]) % 12], 2))
-      g.set(col, top + 1, center(b[1], 2))
+      local bcol = pressed and 0xFF5555 or 0x222222
+      put(col, top, cut(NOTES[midiOf(oct, b[2]) % 12], 2), bcol, 0xFFFFFF)
+      put(col, top + 1, center(b[1], 2), bcol, 0xFFFFFF)
     end
-    bg(0) fg(0xFFFFFF)
-    g.set(1, top + 6, cut(TR("a s d f g h j k: white keys   w e t y u: black keys   [ ] octave   q quit",
-      "a s d f g h j k: 白键   w e t y u: 黑键   [ ] 八度   q 退出"), W0))
+    put(1, top + 6, fit(TR("a s d f g h j k: white keys   w e t y u: black keys   [ ] octave   q quit",
+      "a s d f g h j k: 白键   w e t y u: 黑键   [ ] 八度   q 退出")), 0, 0xFFFFFF)
   end
 
-  clr()
+  bg(0) fg(0xFFFFFF)
+  g.fill(1, 1, W0, H0, " ")
+  prevG = {}
   drawPiano()
   while true do
     local c, k = pk()

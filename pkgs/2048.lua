@@ -1,7 +1,8 @@
--- 2048 1.2 - slide and merge number tiles (adds: 2048; deps: ui)
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+-- 2048 1.3 - slide and merge number tiles (adds: 2048; deps: ui)
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -183,6 +184,7 @@ local function draw()
   local my = oy + 9
   if msg ~= "" then g.set(ox, my, cut(msg, W0)) end
   g.set(ox, my + 1, TR("arrows/WASD move  r restart  q quit", "方向键/WASD 移动  r 重新开始  q 退出"))
+  g.flush()
 end
 
 local function newgame()
@@ -193,7 +195,7 @@ local function newgame()
 end
 
 D["2048"] = function(a)
-  clr()
+  g = UI.canvas()
   newgame()
   draw()
   while true do

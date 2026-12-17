@@ -1,4 +1,4 @@
--- ui 1.1 - small screen helpers for MiniOS apps (global UI)
+-- ui 1.2 - small screen helpers for MiniOS apps (global UI)
 UI = {}
 
 local function TR(en, zh, ...)
@@ -26,8 +26,212 @@ function UI.ask(prompt)
   return I()
 end
 
+local screenEpoch = 0
+
+-- Tell incremental renderers that the screen was changed behind their back
+-- (for example a text prompt written with W()).
+function UI.invalidate()
+  screenEpoch = screenEpoch + 1
+end
+
 function UI.clear()
+  screenEpoch = screenEpoch + 1
   L()
+end
+
+-- Seamless full-screen renderer: build a list of lines (one per row) and call
+-- the returned function. Only rows whose text changed are written via gpu.set,
+-- so periodic refreshes and key presses never blank the whole screen.
+-- Calling UI.clear()/UI.invalidate() or creating another UI.screen() forces a
+-- full repaint the next time this renderer is used.
+function UI.screen()
+  screenEpoch = screenEpoch + 1
+  local mine = screenEpoch
+  local prev = {}
+  local ok, g = pcall(fd, "gpu")
+  local w, h = 80, 25
+  if ok and g then
+    local ok2, ww, hh = pcall(g.getResolution)
+    if ok2 and ww and hh then w, h = ww, hh end
+  end
+  local function fit(s)
+    s = tostring(s or "")
+    if CUTW then s = CUTW(s, w) elseif #s > w then s = s:sub(1, w) end
+    if STRW then
+      local d = w - STRW(s)
+      if d > 0 then s = s .. string.rep(" ", d) end
+    elseif #s < w then
+      s = s .. string.rep(" ", w - #s)
+    end
+    return s
+  end
+  if not (ok and g) then
+    return function(lines)
+      L()
+      lines = lines or {}
+      for i = 1, math.min(#lines, h) do
+        W(tostring(lines[i] or "") .. "\n")
+      end
+    end
+  end
+  return function(lines, forceRows)
+    lines = lines or {}
+    if mine ~= screenEpoch then
+      mine = screenEpoch
+      prev = {}
+    end
+    if forceRows == true then
+      prev = {}
+    elseif type(forceRows) == "table" then
+      for y in pairs(forceRows) do prev[y] = nil end
+    end
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+    for y = 1, h do
+      local line = fit(lines[y] or "")
+      if prev[y] ~= line then
+        prev[y] = line
+        g.set(1, y, line)
+      end
+    end
+  end
+end
+
+-- Seamless buffered canvas for graphics apps: same setBackground/setForeground/
+-- set/fill calls as gpu, buffered into a virtual screen; flush() writes only
+-- changed cell runs through gpu.set, so full-screen redraw code never blanks
+-- the display. Call flush() after each frame/redraw.
+function UI.canvas()
+  screenEpoch = screenEpoch + 1
+  local seenEpoch = screenEpoch
+  local ok, real = pcall(fd, "gpu")
+  local w, h = 80, 25
+  if ok and real then
+    local ok2, ww, hh = pcall(real.getResolution)
+    if ok2 and ww and hh then w, h = ww, hh end
+  end
+  if not (ok and real) then
+    return {
+      setBackground = function() end, setForeground = function() end,
+      set = function() end, fill = function() end, flush = function() end,
+    }
+  end
+  local cCh, cBg, cFg = {}, {}, {}
+  local sCh, sBg, sFg = {}, {}, {}
+  for y = 1, h do
+    cCh[y], cBg[y], cFg[y] = {}, {}, {}
+    sCh[y], sBg[y], sFg[y] = {}, {}, {}
+    for x = 1, w do
+      cCh[y][x] = " "
+      cBg[y][x] = 0
+      cFg[y][x] = 0xFFFFFF
+    end
+  end
+  local bg, fg = 0, 0xFFFFFF
+  local api = {}
+  function api.setBackground(c) bg = c end
+  function api.setForeground(c) fg = c end
+  function api.fill(x, y, fw, fh, ch)
+    local fillCh = tostring(ch or " ")
+    if fillCh == "" then fillCh = " " end
+    fillCh = fillCh:match(".[\128-\191]*") or " "
+    local x1 = math.max(1, math.floor(tonumber(x) or 1))
+    local y1 = math.max(1, math.floor(tonumber(y) or 1))
+    local x2 = math.min(w, x1 + math.floor(tonumber(fw) or 0) - 1)
+    local y2 = math.min(h, y1 + math.floor(tonumber(fh) or 0) - 1)
+    for yy = y1, y2 do
+      local rowCh, rowBg, rowFg = cCh[yy], cBg[yy], cFg[yy]
+      for xx = x1, x2 do
+        rowCh[xx] = fillCh
+        rowBg[xx] = bg
+        rowFg[xx] = fg
+      end
+    end
+  end
+  function api.set(x, y, s)
+    y = math.floor(tonumber(y) or 0)
+    if y < 1 or y > h then return end
+    local xx = math.floor(tonumber(x) or 0)
+    local rowCh, rowBg, rowFg = cCh[y], cBg[y], cFg[y]
+    for ch in tostring(s or ""):gmatch(".[\128-\191]*") do
+      local cw = 1
+      if CHW then
+        local okc, n = pcall(CHW, ch)
+        if okc and type(n) == "number" and n > 0 then cw = n end
+      end
+      if xx > w then break end
+      if cw <= 1 then
+        if xx >= 1 then
+          rowCh[xx] = ch
+          rowBg[xx] = bg
+          rowFg[xx] = fg
+        end
+        xx = xx + 1
+      else
+        if xx >= 1 then
+          rowCh[xx] = ch
+          rowBg[xx] = bg
+          rowFg[xx] = fg
+          for k = 1, cw - 1 do
+            if xx + k <= w then
+              rowCh[xx + k] = ""
+              rowBg[xx + k] = bg
+              rowFg[xx + k] = fg
+            end
+          end
+        end
+        xx = xx + cw
+      end
+    end
+  end
+  function api.flush()
+    if seenEpoch ~= screenEpoch then
+      seenEpoch = screenEpoch
+      for y = 1, h do
+        for x = 1, w do
+          sCh[y][x], sBg[y][x], sFg[y][x] = nil, nil, nil
+        end
+      end
+    end
+    local lastBg, lastFg
+    for y = 1, h do
+      local x = 1
+      local rowCh, rowBg, rowFg = cCh[y], cBg[y], cFg[y]
+      local prCh, prBg, prFg = sCh[y], sBg[y], sFg[y]
+      while x <= w do
+        local rb, rf = rowBg[x], rowFg[x]
+        local start = x
+        local dirty = false
+        local parts = {}
+        while x <= w and rowBg[x] == rb and rowFg[x] == rf do
+          if prCh[x] ~= rowCh[x] or prBg[x] ~= rb or prFg[x] ~= rf then dirty = true end
+          if rowCh[x] ~= "" then parts[#parts + 1] = rowCh[x] end
+          x = x + 1
+        end
+        local last = x - 1
+        if dirty then
+          local text = table.concat(parts)
+          if text ~= "" then
+            if lastBg ~= rb then
+              if real.setBackground then real.setBackground(rb) end
+              lastBg = rb
+            end
+            if lastFg ~= rf then
+              if real.setForeground then real.setForeground(rf) end
+              lastFg = rf
+            end
+            real.set(start, y, text)
+          end
+          for k = start, last do
+            prCh[k], prBg[k], prFg[k] = rowCh[k], rowBg[k], rowFg[k]
+          end
+        end
+      end
+    end
+    if real.setBackground then real.setBackground(0) end
+    if real.setForeground then real.setForeground(0xFFFFFF) end
+  end
+  return api
 end
 
 function UI.pause(msg)

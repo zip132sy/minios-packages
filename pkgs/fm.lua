@@ -1,4 +1,4 @@
--- fm 1.2 - simple file manager (adds: fm; deps: ui)
+-- fm 1.3 - simple file manager (adds: fm; deps: ui)
 -- Usage: fm [path]
 local g = fd("gpu")
 if not g then return end
@@ -83,16 +83,17 @@ local function viewFile(path)
   if #lines == 0 then lines[1] = "" end
   local rows = math.max(1, H0 - 2)
   local off = 0
+  local screen = UI.screen()
   while true do
-    clr()
-    W(cut(TR("fm: ", "文件管理: ") .. path, W0) .. "\n")
+    local out = {}
+    out[#out + 1] = TR("fm: ", "文件管理: ") .. path
     for i = 1, rows do
       local l = lines[off + i]
-      W(l and (cut(l, W0) .. "\n") or "\n")
+      out[#out + 1] = l or ""
     end
-    local tip = TR("-- %d-%d/%d  up/down scroll  q back", "-- %d-%d/%d  上下滚动  q 返回", off + 1,
+    out[#out + 1] = TR("-- %d-%d/%d  up/down scroll  q back", "-- %d-%d/%d  上下滚动  q 返回", off + 1,
       math.min(#lines, off + rows), #lines)
-    W(cut(tip, W0) .. "\n")
+    screen(out)
     local c, k = pk()
     if c or k then
       local ch = chof(c)
@@ -122,9 +123,11 @@ D.fm = function(a)
   if not cwd or cwd == "" then cwd = "/" end
   cursor = 1
   reload()
+  local screen = UI.screen()
   local function draw()
-    clr()
-    W(cut(TR("fm ", "文件管理 ") .. cwd, W0) .. "\n")
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add(TR("fm ", "文件管理 ") .. cwd)
     local rows = math.max(1, H0 - 2)
     local top = 1
     if cursor > rows then top = cursor - rows + 1 end
@@ -132,11 +135,11 @@ D.fm = function(a)
       local e = entries[i]
       if not e then break end
       local prefix = i == cursor and "> " or "  "
-      W(cut(prefix .. e.name .. (e.dir and "/" or ""), W0) .. "\n")
+      add(prefix .. e.name .. (e.dir and "/" or ""))
     end
-    local tip = TR("%d/%d  arrows move  enter open  backspace up  r reload  q quit", "%d/%d  方向键 移动  回车 打开  退格 上级  r 刷新  q 退出",
-      cursor, #entries)
-    W(cut(tip, W0) .. "\n")
+    add(TR("%d/%d  arrows move  enter open  backspace up  r reload  q quit", "%d/%d  方向键 移动  回车 打开  退格 上级  r 刷新  q 退出",
+      cursor, #entries))
+    screen(out)
   end
   while true do
     draw()

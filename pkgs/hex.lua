@@ -1,4 +1,4 @@
--- hex 1.0 - hex file viewer with scrolling and goto (adds: hex; deps: ui)
+-- hex 1.1 - hex file viewer with scrolling and goto (adds: hex; deps: ui)
 -- Usage: hex <file> [offset]
 local g = fd("gpu")
 if not g then return end
@@ -74,7 +74,7 @@ D.hex = function(a)
     return string.format("%08X  %s  |%s|", base, table.concat(hx, " "), table.concat(as))
   end
 
-  clr()
+  local screen = UI.screen()
   while true do
     local out = {}
     out[#out + 1] = TR("Hex ", "十六进制 ") .. path .. TR("  size ", "  大小 ") .. size .. string.format("  0x%X", top * bpr)
@@ -89,12 +89,7 @@ D.hex = function(a)
     end
     out[#out + 1] = TR("up/down scroll  PgUp/PgDn page  g goto  q quit",
       "上下键滚动  PgUp/PgDn 翻页  g 跳转  q 退出")
-    clr()
-    local n = math.min(#out, H0)
-    for i = 1, n do
-      W(cut(out[i], W0))
-      if i < n then W("\n") end
-    end
+    screen(out)
     local c, k = pk()
     local ch = chof(c)
     if k == 1 or c == 1 or c == 27 or ch == "q" then break end
@@ -107,6 +102,7 @@ D.hex = function(a)
     elseif k == 209 or ch == "j" then
       top = math.min(maxTop, top + rows)
     elseif ch == "g" then
+      clr()
       W(cut(TR("offset (hex or decimal): ", "偏移 (十六进制或十进制): "), W0))
       local v = parseOff(I())
       if v then

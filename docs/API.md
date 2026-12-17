@@ -86,6 +86,17 @@ g.setForeground(0xFFFFFF)      -- optional
   line, and truncate lines with `line:sub(1, w)`.
 - `UI` (provided by the `ui` package) is a small helper table:
   `UI.clear()`, `UI.line(c)`, `UI.ask(prompt)`, `UI.width()`, `UI.pause(msg)`.
+- Seamless refresh helpers (provided by `ui` 1.2+):
+  - `local screen = UI.screen()` returns `screen(lines)`; pass a table of text
+    lines (one per row) and only rows whose text changed are written via
+    `gpu.set` (never blank the screen with `L()` before redrawing).
+  - `local g = UI.canvas()` behaves like `gpu` for `setBackground`,
+    `setForeground`, `set(x,y,text)` and `fill(x,y,w,h,ch)` but buffers into a
+    virtual cell grid; call `g.flush()` after each frame and only changed cell
+    runs are written via `gpu.set`. Use this for colorful/graphics apps.
+  - `UI.clear()` / `UI.invalidate()` / creating another `UI.screen()` or
+    `UI.canvas()` bumps the screen epoch so the next render repaints fully;
+    use `UI.invalidate()` after drawing directly with `W()` or `gpu`.
 
 ## 5. Keyboard and timing
 

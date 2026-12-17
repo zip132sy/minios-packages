@@ -1,8 +1,9 @@
--- life 1.2 - Conway's Game of Life (adds: life; deps: ui)
+-- life 1.3 - Conway's Game of Life (adds: life; deps: ui)
 -- Keys: space pause/resume, n step, r random, c clear, q quit
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 local cols = W0
 local rows = math.max(4, H0 - 2)
 
@@ -84,16 +85,17 @@ local function draw(cells, gen, auto)
   local help = TR("space pause  n step  r random  c clear  q quit",
     "空格 暂停  n 单步  r 随机  c 清空  q 退出")
   g.set(1, H0, cut(help, cols))
+  g.flush()
 end
 
 D.life = function()
+  g = UI.canvas()
   pcall(math.randomseed, math.floor(computer.uptime() * 1000) + 12345)
   local cells = randomCells(0.32)
   local gen = 0
   local auto = true
   local interval = 0.3
   local nextRun = computer.uptime() + interval
-  clr()
   while true do
     draw(cells, gen, auto)
     local now = computer.uptime()

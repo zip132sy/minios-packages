@@ -1,4 +1,4 @@
--- plot 1.0 - function plotter in the terminal (adds: plot; deps: ui)
+-- plot 1.1 - function plotter in the terminal (adds: plot; deps: ui)
 -- Usage: plot [expr]   e.g. plot sin(x)   plot x^2-2   (variable: x)
 local g = fd("gpu")
 if not g then return end
@@ -238,7 +238,7 @@ local function autofit()
   end
 end
 
-local function drawPlot()
+local function drawPlot(screen)
   local cols = math.max(2, W0)
   local rows = math.max(1, H0 - 2)
   local grid = {}
@@ -293,12 +293,7 @@ local function drawPlot()
   for r = 1, rows do out[#out + 1] = table.concat(grid[r]) end
   out[#out + 1] = notice ~= "" and notice or TR("+/- zoom  arrows pan  a autofit  i input  r reset  q quit",
     "+/- 缩放  方向键 平移  a 自适应  i 输入  r 重置  q 退出")
-  clr()
-  local n = math.min(#out, H0)
-  for i = 1, n do
-    W(cut(out[i], W0))
-    if i < n then W("\n") end
-  end
+  screen(out)
 end
 
 D.plot = function(a)
@@ -316,8 +311,8 @@ D.plot = function(a)
   expr = arg
   notice = ""
   resetView()
-  clr()
-  drawPlot()
+  local screen = UI.screen()
+  drawPlot(screen)
   while true do
     local c, k = pk()
     if c or k then
@@ -342,6 +337,7 @@ D.plot = function(a)
       elseif ch == "r" then
         resetView()
       elseif ch == "i" then
+        clr()
         W(cut(TR("y = ", "y = "), W0))
         local s = ((I() or ""):match("^%s*(.-)%s*$"))
         if s ~= "" then
@@ -356,7 +352,7 @@ D.plot = function(a)
       else
         changed = false
       end
-      if changed then drawPlot() end
+      if changed then drawPlot(screen) end
     end
   end
   clr()

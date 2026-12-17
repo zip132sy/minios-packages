@@ -1,4 +1,4 @@
--- calendar 1.2 - month calendar viewer (adds: calendar; deps: ui)
+-- calendar 1.3 - month calendar viewer (adds: calendar; deps: ui)
 -- Usage: calendar [month year]
 local g = fd("gpu")
 if not g then return end
@@ -68,8 +68,8 @@ D.calendar = function(a)
   end
   norm()
 
+  local screen = UI.screen()
   local function draw()
-    clr()
     local today = (ty and y == ty and m == tm) and td or nil
     local out = {}
     local function add(s) out[#out + 1] = s end
@@ -96,12 +96,9 @@ D.calendar = function(a)
       add(TR("Today: %04d-%02d-%02d", "今天: %04d-%02d-%02d", ty, tm, td))
     end
     add(TR("arrows month/year   t today   q quit", "方向键 切换月份/年份   t 今天   q 退出"))
-    for i = 1, math.min(#out, H0) do
-      W(cut(out[i], W0) .. "\n")
-    end
+    screen(out)
   end
 
-  clr()
   while true do
     draw()
     local c, k = pk()

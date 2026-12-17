@@ -1,13 +1,14 @@
--- ppt 1.1 - slide deck editor and presenter (adds: ppt; deps: ui)
+-- ppt 1.2 - slide deck editor and presenter (adds: ppt; deps: ui)
 -- Usage: ppt [file]   (# title, - bullet, > subtitle, --- separates slides, F5 presents)
-local g = fd("gpu")
-if not g then return end
+local realG = fd("gpu")
+if not realG then return end
 local u = unicode or {
   len = function(s) return #s end,
   sub = function(s, i, j) return s:sub(i, j) end,
   char = function(c) return string.char(c) end,
 }
-local W0, H0 = g.getResolution()
+local W0, H0 = realG.getResolution()
+local g
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -232,6 +233,7 @@ local function drawSlide(slide, idx, total)
   g.setForeground(FG_ACCENT)
   g.set(math.max(1, W0 - #counter), H0, counter)
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 local function present(slides)
@@ -305,6 +307,7 @@ local function redraw()
       g.setBackground(BLACK) g.setForeground(WHITE)
     end
   end
+  g.flush()
 end
 
 local function ask(label, init)
@@ -440,6 +443,7 @@ local function insertStr(s)
 end
 
 D.ppt = function(a)
+  g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/slides.ppt")
   local need = true

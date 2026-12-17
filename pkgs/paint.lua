@@ -1,8 +1,9 @@
--- paint 1.2 - simple drawing app with save/load (adds: paint; deps: ui)
+-- paint 1.3 - simple drawing app with save/load (adds: paint; deps: ui)
 -- Usage: paint [file]   (default /paint.txt)
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 local bw = math.max(8, math.min(W0, 60))
 local bh = math.max(4, math.min(H0 - 3, 20))
 local ox = math.max(1, math.floor((W0 - bw) / 2) + 1)
@@ -75,6 +76,7 @@ local function drawAll()
   end
   drawCell(cx, cy, true)
   title()
+  g.flush()
 end
 
 local function save()
@@ -125,10 +127,10 @@ local function paintAt()
 end
 
 D.paint = function(a)
+  g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
   if arg ~= "" then fn = arg end
   clearAll()
-  clr()
   bg(0) fg(0xFFFFFF)
   drawAll()
   while true do
@@ -149,6 +151,7 @@ D.paint = function(a)
       elseif ch == "l" then load() drawAll()
       end
       title()
+      g.flush()
     end
   end
   bg(0) fg(0xFFFFFF)

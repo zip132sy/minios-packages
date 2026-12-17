@@ -1,4 +1,4 @@
--- inv 1.2 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
+-- inv 1.3 - inventory controller: browse and transfer modded/chest inventories (adds: inv; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -60,7 +60,7 @@ end
 D.inv = function()
   ic = fd("inventory_controller")
   if not ic then W(TR("no inventory_controller component\n", "未找到 inventory_controller 组件\n")) return end
-  clr()
+  local screen = UI.screen()
   while true do
     local n, err = scan()
     local slots = {}
@@ -76,23 +76,25 @@ D.inv = function()
       sel = math.max(1, math.min(sel, math.max(1, n)))
     end
     local name = call("getInventoryName", side)
-    clr()
-    W(cut(TR("Inventory side %d (%s)%s", "物品栏 侧面 %d (%s)%s", side, SIDES[side], name and ("  " .. tostring(name)) or ""), W0) .. "\n")
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add(TR("Inventory side %d (%s)%s", "物品栏 侧面 %d (%s)%s", side, SIDES[side], name and ("  " .. tostring(name)) or ""))
     if not n then
-      W(cut("  " .. tostring(err or TR("no inventory", "无库存")), W0) .. "\n")
+      add("  " .. tostring(err or TR("no inventory", "无库存")))
     else
-      W(cut(TR("  slots: %d  used: %d", "  槽位: %d  已用: %d", n, used), W0) .. "\n")
+      add(TR("  slots: %d  used: %d", "  槽位: %d  已用: %d", n, used))
       local rows = math.max(1, H0 - 5)
       local first = math.floor((sel - 1) / rows) * rows + 1
       for i = first, math.min(n, first + rows - 1) do
         local st = slots[i]
         local pre = i == sel and "> " or "  "
         local txt = st and itemLine(st) or TR("(empty)", "(空)")
-        W(cut(pre .. string.format("%2d. ", i) .. txt, W0) .. "\n")
+        add(pre .. string.format("%2d. ", i) .. txt)
       end
     end
-    W(TR("<\"> side  up/down slot  g pull stack  p put 1  r refresh  q quit\n", "<\"> 侧面  上/下 槽位  g 取出整组  p 放入 1 个  r 刷新  q 退出\n"))
-    W(cut(msg ~= "" and msg or "", W0) .. "\n")
+    add(TR("<\"> side  up/down slot  g pull stack  p put 1  r refresh  q quit", "<\"> 侧面  上/下 槽位  g 取出整组  p 放入 1 个  r 刷新  q 退出"))
+    add(msg ~= "" and msg or "")
+    screen(out)
     msg = ""
     local c, k = pk(1)
     if c or k then

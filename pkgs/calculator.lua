@@ -1,4 +1,4 @@
--- calculator 1.2 - UI calculator with keypad, direct typing and history (adds: calculator; deps: ui)
+-- calculator 1.3 - UI calculator with keypad, direct typing and history (adds: calculator; deps: ui)
 -- Supports + - * / % ^, parentheses, ans, pi, e and common math functions.
 -- CLI: calculator <expr> evaluates once and prints the result.
 local function TR(en, zh, ...)
@@ -167,7 +167,8 @@ local function fmt(v)
   return string.format("%.10g", v)
 end
 
-local g = fd("gpu")
+local realG = fd("gpu")
+local g
 
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
@@ -222,11 +223,12 @@ D.calculator = function(a)
     if r then W(r .. "\n") else W(TR("err: ", "错误: ") .. e .. "\n") end
     return
   end
-  if not g then
+  if not realG then
     W(TR("calculator: no screen\n", "计算器: 无屏幕\n"))
     return
   end
-  local W0, H0 = g.getResolution()
+  g = UI.canvas()
+  local W0, H0 = realG.getResolution()
   local nrows, ncols = #ROWS, #ROWS[1]
   local cw = math.floor((W0 - 2 - (ncols - 1)) / ncols)
   if cw > 10 then cw = 10 end
@@ -295,7 +297,6 @@ D.calculator = function(a)
   end
 
   local function draw()
-    clr()
     bg(0x0B1220) fg(0xFFFFFF)
     g.fill(1, 1, W0, H0, " ")
     local ansTxt = vars.ans ~= nil and fmt(vars.ans) or "-"
@@ -358,9 +359,9 @@ D.calculator = function(a)
     end
     g.set(1, H0, cut(hint, W0))
     bg(0) fg(0xFFFFFF)
+    g.flush()
   end
 
-  clr()
   draw()
   while true do
     local c, k = pk()

@@ -1,4 +1,4 @@
--- timer 1.1 - countdown timer (adds: timer)
+-- timer 1.2 - countdown timer (adds: timer)
 -- Usage: timer <seconds|mm:ss|hh:mm:ss>
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -45,16 +45,21 @@ D.timer = function(a)
   local last = computer.uptime()
   local shown = math.ceil(remain)
 
+  local screen = UI.screen()
   local function draw()
-    clr()
-    W("\n\n   " .. fmt(remain) .. "\n\n")
-    if done then W(TR("   time's up!\n", "   时间到!\n"))
-    elseif running then W(TR("   running\n", "   运行中\n"))
-    else W(TR("   paused\n", "   已暂停\n")) end
-    W(TR("\n   s/space pause-resume   r reset   q quit\n", "\n   s/空格 暂停-继续   r 重置   q 退出\n"))
+    local out = {}
+    out[#out + 1] = ""
+    out[#out + 1] = ""
+    out[#out + 1] = "   " .. fmt(remain)
+    out[#out + 1] = ""
+    if done then out[#out + 1] = TR("   time's up!", "   时间到!")
+    elseif running then out[#out + 1] = TR("   running", "   运行中")
+    else out[#out + 1] = TR("   paused", "   已暂停") end
+    out[#out + 1] = ""
+    out[#out + 1] = TR("   s/space pause-resume   r reset   q quit", "   s/空格 暂停-继续   r 重置   q 退出")
+    screen(out)
   end
 
-  clr()
   draw()
   while true do
     local ev, _, c, k = computer.pullSignal(running and 0.2 or nil)

@@ -1,4 +1,4 @@
--- mcu 1.2 - OpenComputers microcontroller / Mods device monitor (adds: mcu; deps: ui)
+-- mcu 1.3 - OpenComputers microcontroller / Mods device monitor (adds: mcu; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -70,31 +70,35 @@ end
 
 local SIDES = { [0] = "down", [1] = "up", [2] = "north", [3] = "south", [4] = "west", [5] = "east" }
 
-local function draw(addr, p, msg)
-  clr()
+local function draw(addr, p, msg, screen)
   local running = call(p, "isRunning")
   local state = running == true and TR("RUNNING", "运行中") or (running == false and TR("STOPPED", "已停止") or "n/a")
   local err = call(p, "lastError")
-  W(cut(TR("Microcontroller @", "微控制器 @") .. cut(tostring(addr), W0 - 18), W0) .. "\n")
-  W(cut(TR("State: ", "状态: ") .. state, W0) .. "\n")
-  if err and err ~= "" then W(cut(TR("LastError: ", "最近错误: ") .. tostring(err), W0 - 1) .. "\n") else W(TR("LastError: -\n", "最近错误: -\n")) end
-  W(TR("\nSides:\n", "\n侧面:\n"))
+  local out = {}
+  local function add(s) out[#out + 1] = s end
+  add(TR("Microcontroller @", "微控制器 @") .. cut(tostring(addr), W0 - 18))
+  add(TR("State: ", "状态: ") .. state)
+  if err and err ~= "" then add(TR("LastError: ", "最近错误: ") .. tostring(err)) else add(TR("LastError: -", "最近错误: -")) end
+  add("")
+  add(TR("Sides:", "侧面:"))
   for i = 0, 5 do
     local open = call(p, "isSideOpen", i)
     local lab = open == true and TR("OPEN", "打开") or (open == false and TR("closed", "关闭") or "n/a")
-    W(string.format("  %d %-5s  %s\n", i, SIDES[i], lab))
+    add(string.format("  %d %-5s  %s", i, SIDES[i], lab))
   end
-  W(TR("\ns start/stop  0-5 toggle side  r refresh  q quit\n", "\ns 启动/停止  0-5 切换侧面  r 刷新  q 退出\n"))
-  if msg and msg ~= "" then W(cut(" " .. msg, W0) .. "\n") end
+  add("")
+  add(TR("s start/stop  0-5 toggle side  r refresh  q quit", "s 启动/停止  0-5 切换侧面  r 刷新  q 退出"))
+  if msg and msg ~= "" then add(" " .. msg) end
+  screen(out)
 end
 
 D.mcu = function()
   local addr, p = findMcu()
   if not p then W(TR("no microcontroller found\n", "未找到微控制器\n")) return end
+  local screen = UI.screen()
   local msg = ""
-  clr()
   while true do
-    draw(addr, p, msg)
+    draw(addr, p, msg, screen)
     msg = ""
     local c, k = pk(1)
     if c or k then

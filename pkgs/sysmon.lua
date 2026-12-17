@@ -1,4 +1,4 @@
--- sysmon 1.3 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
+-- sysmon 1.4 - system dashboard: memory, disks, energy, devices (adds: sysmon; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -129,8 +129,7 @@ local function memUsed(t, f, arch)
   return total
 end
 
-local function draw()
-  clr()
+local function draw(screen)
   local out = {}
   local function add(s) out[#out + 1] = s end
   add(TR("MiniOS system monitor", "MiniOS 系统监视器"))
@@ -237,15 +236,13 @@ local function draw()
     for i = 2, #lines do add("          " .. lines[i]) end
   end
   add(TR("r refresh   q quit", "r 刷新   q 退出"))
-  for i = 1, math.min(#out, H0) do
-    W(cut(out[i], W0) .. "\n")
-  end
+  screen(out)
 end
 
 D.sysmon = function()
-  clr()
+  local screen = UI.screen()
   while true do
-    draw()
+    draw(screen)
     local c, k = pk(1)
     if c or k then
       local ch = chof(c)

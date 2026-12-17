@@ -1,9 +1,10 @@
--- 3d 1.2 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
+-- 3d 1.3 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
 -- Models: cube, cone, pyramid, sphere, cylinder, torus
 -- Keys: 1-6/m model, +/- size, arrows rotate, space pause, r reset, q quit
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 local PI = math.pi
 
 local function TR(en, zh, ...)
@@ -248,16 +249,17 @@ local function draw(modelName, points, size, yaw, pitch, auto, msg)
     "1-6/m 模型  +/- 尺寸  方向键 旋转  空格 暂停  r 重置  q 退出")
   g.set(1, H0 - 1, cut(help, cols))
   g.set(1, H0, cut(tostring(msg or ""), cols))
+  g.flush()
 end
 
 local function run3d()
+  g = UI.canvas()
   local mi = 1
   local size = 4
   local yaw, pitch = 0.6, 0.35
   local auto = true
   local msg = ""
   local points = MODELS[mi].gen()
-  clr()
   local last = computer.uptime()
   local nextFrame = 0
   while true do

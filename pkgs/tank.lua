@@ -1,4 +1,4 @@
--- tank 1.2 - tank_controller fluid tank monitor (adds: tank; deps: ui)
+-- tank 1.3 - tank_controller fluid tank monitor (adds: tank; deps: ui)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -52,31 +52,34 @@ local side, msg = 3, ""
 D.tank = function()
   tc = fd("tank_controller")
   if not tc then W(TR("no tank_controller component\n", "未找到 tank_controller 组件\n")) return end
-  clr()
+  local screen = UI.screen()
   while true do
     local cap, err = call("getTankCapacity", side)
     cap = tonumber(cap)
     local level, lerr = nil, nil
     if cap then level, lerr = call("getTankLevel", side) end
     level = tonumber(level)
-    clr()
-    W(cut(TR("Fluid tank side %d (%s)", "储罐 侧面 %d (%s)", side, SIDES[side]), W0) .. "\n")
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add(TR("Fluid tank side %d (%s)", "储罐 侧面 %d (%s)", side, SIDES[side]))
     if not cap then
-      W(cut("  " .. tostring(err or TR("no tank", "无储罐")), W0) .. "\n")
+      add("  " .. tostring(err or TR("no tank", "无储罐")))
     else
       local fl = call("getFluidInTank", side)
       local fname = type(fl) == "table" and (fl.label or fl.name) or nil
       if level then
         local pct = cap > 0 and math.floor(level * 100 / cap) or 0
-        W(cut(string.format("  %s / %s  (%d%%)\n", tostring(level), tostring(cap), pct), W0))
-        W("  [" .. bar(level, cap, math.max(8, math.min(40, W0 - 4))) .. "]\n")
+        add(string.format("  %s / %s  (%d%%)", tostring(level), tostring(cap), pct))
+        add("  [" .. bar(level, cap, math.max(8, math.min(40, W0 - 4))) .. "]")
       else
-        W(cut(TR("  level n/a ", "  液位 n/a ") .. tostring(lerr or ""), W0) .. "\n")
+        add(TR("  level n/a ", "  液位 n/a ") .. tostring(lerr or ""))
       end
-      W(cut(TR("  fluid: ", "  流体: ") .. tostring(fname or TR("(empty)", "(空)")), W0) .. "\n")
+      add(TR("  fluid: ", "  流体: ") .. tostring(fname or TR("(empty)", "(空)")))
     end
-    W(TR("\n<\"> side  r refresh  q quit\n", "\n<\"> 侧面  r 刷新  q 退出\n"))
-    if msg ~= "" then W(cut(" " .. msg, W0) .. "\n") end
+    add("")
+    add(TR("<\"> side  r refresh  q quit", "<\"> 侧面  r 刷新  q 退出"))
+    if msg ~= "" then add(" " .. msg) end
+    screen(out)
     msg = ""
     local c, k = pk(1)
     if c or k then

@@ -1,9 +1,10 @@
--- sheet 1.1 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
+-- sheet 1.2 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
 -- Usage: sheet [file]
 -- Formulas start with =, support A1 refs, ranges A1:B3 and SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -463,6 +464,7 @@ local function bar(s)
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 local function ask(label, init)
@@ -604,6 +606,7 @@ local function draw()
     "方向键移动  回车编辑  Del 清除  F9 菜单") .. "   " .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")) .. (dirty and " *" or ""))
   g.set(1, H0, cut(hint, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 local function manage()
@@ -658,6 +661,7 @@ local function manage()
 end
 
 D.sheet = function(a)
+  g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/sheet.csv")
   local need = true

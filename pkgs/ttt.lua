@@ -1,4 +1,4 @@
--- ttt 1.1 - tic-tac-toe against the computer (adds: ttt; deps: ui)
+-- ttt 1.2 - tic-tac-toe against the computer (adds: ttt; deps: ui)
 local g = fd("gpu")
 if not g then return end
 
@@ -86,30 +86,33 @@ local function aiMove(b)
   return best
 end
 
-local function show(b, msg)
-  clr()
-  W(TR("Tic-Tac-Toe   you: X   computer: O\n\n", "井字棋   你: X   电脑: O\n\n"))
+local function show(b, msg, screen)
+  local out = {}
+  local function add(s) out[#out + 1] = s end
+  add(TR("Tic-Tac-Toe   you: X   computer: O", "井字棋   你: X   电脑: O"))
+  add("")
   for r = 0, 2 do
     local row = {}
     for c = 0, 2 do
       local i = r * 3 + c + 1
       row[#row + 1] = " " .. b[i] .. " "
     end
-    W(" " .. table.concat(row, "|") .. "\n")
-    if r < 2 then W("---+---+---\n") end
+    add(" " .. table.concat(row, "|"))
+    if r < 2 then add("---+---+---") end
   end
-  W("\n")
-  if msg and msg ~= "" then W(msg .. "\n") end
+  add("")
+  if msg and msg ~= "" then add(msg) end
+  screen(out)
 end
 
 D.ttt = function(a)
-  clr()
+  local screen = UI.screen()
   local b, active = nil, true
   local function new()
     b = {}
     for i = 1, 9 do b[i] = " " end
     active = true
-    show(b, TR("Your move (1-9), r restart, q quit:", "你的回合 (1-9), r 重新开始, q 退出:"))
+    show(b, TR("Your move (1-9), r restart, q quit:", "你的回合 (1-9), r 重新开始, q 退出:"), screen)
   end
   new()
   while true do
@@ -123,28 +126,28 @@ D.ttt = function(a)
       elseif active and ch >= "1" and ch <= "9" then
         local i = tonumber(ch)
         if b[i] ~= " " then
-          show(b, TR("Taken! Pick another (1-9):", "已被占用! 请另选 (1-9):"))
+          show(b, TR("Taken! Pick another (1-9):", "已被占用! 请另选 (1-9):"), screen)
         else
           b[i] = "X"
           local w = winner(b)
           if w then
             active = false
-            show(b, TR("You win! r restart, q quit", "你赢了! r 重新开始, q 退出"))
+            show(b, TR("You win! r restart, q quit", "你赢了! r 重新开始, q 退出"), screen)
           elseif full(b) then
             active = false
-            show(b, TR("Draw! r restart, q quit", "平局! r 重新开始, q 退出"))
+            show(b, TR("Draw! r restart, q quit", "平局! r 重新开始, q 退出"), screen)
           else
             local m = aiMove(b)
             b[m] = "O"
             w = winner(b)
             if w then
               active = false
-              show(b, TR("Computer wins! r restart, q quit", "电脑获胜! r 重新开始, q 退出"))
+              show(b, TR("Computer wins! r restart, q quit", "电脑获胜! r 重新开始, q 退出"), screen)
             elseif full(b) then
               active = false
-              show(b, TR("Draw! r restart, q quit", "平局! r 重新开始, q 退出"))
+              show(b, TR("Draw! r restart, q quit", "平局! r 重新开始, q 退出"), screen)
             else
-              show(b, TR("Your move (1-9), r restart, q quit:", "你的回合 (1-9), r 重新开始, q 退出:"))
+              show(b, TR("Your move (1-9), r restart, q quit:", "你的回合 (1-9), r 重新开始, q 退出:"), screen)
             end
           end
         end

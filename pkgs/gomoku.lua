@@ -1,4 +1,4 @@
--- gomoku 1.0 - five in a row board game against the computer (adds: gomoku; deps: ui)
+-- gomoku 1.1 - five in a row board game against the computer (adds: gomoku; deps: ui)
 -- Usage: gomoku   (arrows/WASD move, enter place, u undo, r restart, q quit)
 local g = fd("gpu")
 if not g then return end
@@ -143,10 +143,25 @@ local function undo()
   win, draw = nil, false
 end
 
+local prevG = {}
+local function put(x, y, s, bcol, fcol)
+  s = tostring(s or "")
+  local key = y * 1000 + x
+  local val = tostring(bcol) .. ":" .. tostring(fcol) .. ":" .. s
+  if prevG[key] ~= val then
+    prevG[key] = val
+    if bcol then bg(bcol) end
+    if fcol then fg(fcol) end
+    g.set(x, y, s)
+  end
+end
+local function fit(s)
+  s = cut(s, W0)
+  return s .. string.rep(" ", math.max(0, W0 - #s))
+end
+
 local function drawScreen()
-  bg(0) fg(0xFFFFFF)
-  g.fill(1, 1, W0, H0, " ")
-  g.set(1, 1, cut(TR("Gomoku 15x15   You: X   AI: O", "五子棋 15x15   你: X   电脑: O"), W0))
+  put(1, 1, fit(TR("Gomoku 15x15   You: X   AI: O", "五子棋 15x15   你: X   电脑: O")), 0, 0xFFFFFF)
   local status
   if win == 1 then status = TR("You win!", "你赢了!")
   elseif win == 2 then status = TR("AI wins!", "电脑获胜!")
@@ -155,7 +170,7 @@ local function drawScreen()
     status = TR("Your turn  moves: %d  cursor %s%d", "轮到你  步数: %d  光标 %s%d",
       math.floor(#hist), string.char(64 + cx), cy)
   end
-  g.set(1, 2, cut(status, W0))
+  put(1, 2, fit(status), 0, 0xFFFFFF)
   for y = 1, N do
     for x = 1, N do
       local v = board[y][x]
@@ -164,13 +179,11 @@ local function drawScreen()
       elseif v == 2 then txt, col, bcol = " O", 0xFF5555, 0x553333
       else txt, col, bcol = " .", 0x555555, 0x151515 end
       if x == cx and y == cy and not win and not draw then bcol = 0x556677 end
-      bg(bcol) fg(col)
-      g.set(ox + (x - 1) * 2, oy + y - 1, txt)
+      put(ox + (x - 1) * 2, oy + y - 1, txt, bcol, col)
     end
   end
-  bg(0) fg(0xFFFFFF)
-  g.set(1, math.min(H0, oy + N + 1), cut(TR("arrows/WASD move  enter place  u undo  r restart  q quit",
-    "方向键/WASD 移动  回车 落子  u 撤销  r 重新开始  q 退出"), W0))
+  put(1, math.min(H0, oy + N + 1), fit(TR("arrows/WASD move  enter place  u undo  r restart  q quit",
+    "方向键/WASD 移动  回车 落子  u 撤销  r 重新开始  q 退出")), 0, 0xFFFFFF)
 end
 
 D.gomoku = function()
@@ -181,6 +194,7 @@ D.gomoku = function()
   ox = math.max(1, math.floor((W0 - N * 2) / 2) + 1)
   oy = 3
   clr()
+  prevG = {}
   newGame()
   drawScreen()
   while true do

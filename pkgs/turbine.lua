@@ -1,4 +1,4 @@
--- turbine 1.3 - turbine monitor and control (adds: turbine; deps: ui)
+-- turbine 1.4 - turbine monitor and control (adds: turbine; deps: ui)
 -- Usage: turbine [component-address]
 -- Works with Big Reactors / Extreme Reactors (br_turbine) and similar OC
 -- turbine components.
@@ -102,8 +102,7 @@ local function amount(a, b)
   return "n/a", ""
 end
 
-local function draw(p, addr, typ, msg)
-  clr()
+local function draw(p, addr, typ, msg, screen)
   local act = call(p, "isActive")
   if act == nil then act = call(p, "getActive") end
   local state = act == true and TR("ACTIVE", "运行中") or (act == false and TR("OFF", "关闭") or "n/a")
@@ -131,18 +130,16 @@ local function draw(p, addr, typ, msg)
   end
   if msg and msg ~= "" then add(msg) end
   add(TR("t toggle active   r refresh   q quit", "t 切换开关   r 刷新   q 退出"))
-  for i = 1, math.min(#out, H0) do
-    W(cut(out[i], W0) .. "\n")
-  end
+  screen(out)
 end
 
 D.turbine = function(a)
   local addr, p, typ = find("turbine", a)
   if not p then W(TR("no turbine\n", "未找到涡轮机\n")) return end
-  clr()
+  local screen = UI.screen()
   local msg = ""
   while true do
-    draw(p, addr, typ, msg)
+    draw(p, addr, typ, msg, screen)
     msg = ""
     local c, k = pk(1)
     if c or k then

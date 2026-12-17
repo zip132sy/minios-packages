@@ -1041,24 +1041,27 @@ local function waypointScreen(io, range)
     if sel > #wps then sel = math.max(1, #wps) end
   end
   reload()
+  local rows = math.max(1, H0 - 5)
+  local screen = newScreen()
   while true do
-    clr()
     local x, y, z, f = io.getPos()
-    W(cut(TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr, W0) .. "\n")
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add(TR("Waypoints - ", "路径点 - ") .. io.kind .. " " .. io.label .. " @" .. io.addr)
     local posTxt = type(x) == "number" and string.format(TR("Pos %d, %d, %d  facing %s  range %d", "位置 %d, %d, %d  朝向 %s  范围 %d"), x, y, z, facingName(f), range) or (TR("Pos n/a  range ", "位置 无  范围 ") .. range)
-    W(cut(posTxt, W0) .. "\n")
-    W(TR("arrows select   enter go to waypoint   a add here   r refresh   q back\n",
-      "方向键选择   回车前往路径点   a 添加路径点   r 刷新   q 返回\n"))
-    if #wps == 0 then W(TR("(no waypoints found within ", "(在 ") .. range .. TR(" blocks)\n", " 格内未找到路径点)\n")) end
-    local rows = math.max(1, H0 - 5)
+    add(posTxt)
+    add(TR("arrows select   enter go to waypoint   a add here   r refresh   q back",
+      "方向键选择   回车前往路径点   a 添加路径点   r 刷新   q 返回"))
+    if #wps == 0 then add(TR("(no waypoints found within ", "(在 ") .. range .. TR(" blocks)", " 格内未找到路径点)")) end
     local first = math.floor((sel - 1) / rows) * rows + 1
     for i = first, math.min(#wps, first + rows - 1) do
       local wp = wps[i]
       local pre = i == sel and "> " or "  "
       local target = type(x) == "number" and string.format("-> %d,%d,%d", x + wp.dx, y + wp.dy, z + wp.dz) or string.format("d=%d,%d,%d", wp.dx, wp.dy, wp.dz)
-      W(cut(pre .. i .. ". " .. wp.label .. "  " .. target, W0) .. "\n")
+      add(pre .. i .. ". " .. wp.label .. "  " .. target)
     end
-    W(cut(" " .. (msg ~= "" and msg or ""), W0) .. "\n")
+    add(" " .. (msg ~= "" and msg or ""))
+    screen(out)
     local c, k = pk()
     msg = ""
     if c or k then
@@ -1076,6 +1079,7 @@ local function waypointScreen(io, range)
         if type(ax) ~= "number" then
           msg = TR("position n/a", "位置不可用")
         else
+          clr()
           W(cut(TR("label (empty = auto): ", "标签(留空自动命名): "), W0))
           local label = trimstr(I())
           if label == "" then label = "wp" .. (#wps + 1) end
@@ -1101,6 +1105,7 @@ end
 -- ---------- control page helpers ----------
 
 local function ctrlPrompt(label)
+  clr()
   W(cut(label, W0))
   return trimstr(I())
 end
@@ -1113,14 +1118,14 @@ local function showTextView(title, text)
   if #lines == 0 then lines[1] = "" end
   local rows = math.max(1, H0 - 2)
   local off = 0
+  local screen = newScreen()
   while true do
-    clr()
     local out = { title }
     for i = off + 1, math.min(#lines, off + rows) do
       out[#out + 1] = lines[i]
     end
     out[#out + 1] = TR("up/down scroll   q back", "上下键滚动   q 返回")
-    for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
+    screen(out)
     local c, k = pk()
     local ch = chof(c)
     if k == 1 or c == 1 or c == 27 or ch == "q" then break end

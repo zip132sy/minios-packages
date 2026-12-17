@@ -1,12 +1,13 @@
--- notepad 1.3 - full-screen notepad with open/save (adds: notepad; deps: ui)
-local g = fd("gpu")
-if not g then return end
+-- notepad 1.4 - full-screen notepad with open/save (adds: notepad; deps: ui)
+local realG = fd("gpu")
+if not realG then return end
 local u = unicode or {
   len = function(s) return #s end,
   sub = function(s, i, j) return s:sub(i, j) end,
   char = function(c) return string.char(c) end,
 }
-local W0, H0 = g.getResolution()
+local W0, H0 = realG.getResolution()
+local g
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
@@ -75,6 +76,7 @@ local function bar(s)
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 local function redraw()
@@ -106,6 +108,7 @@ local function redraw()
       g.setBackground(BLACK) g.setForeground(WHITE)
     end
   end
+  g.flush()
 end
 
 local function ask(label, init)
@@ -236,6 +239,7 @@ local function insertStr(s)
 end
 
 D.notepad = function(a)
+  g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/notes.txt")
   local need = true

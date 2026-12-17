@@ -1,14 +1,15 @@
--- word 1.1 - word processor with markup rendering, wrap preview and save/load (adds: word; deps: ui)
+-- word 1.2 - word processor with markup rendering, wrap preview and save/load (adds: word; deps: ui)
 -- Usage: word [file]
 -- Markup: # heading, ## subheading, - bullet, > quote, **bold**, *italic*, `code`
-local g = fd("gpu")
-if not g then return end
+local realG = fd("gpu")
+if not realG then return end
 local u = unicode or {
   len = function(s) return #s end,
   sub = function(s, i, j) return s:sub(i, j) end,
   char = function(c) return string.char(c) end,
 }
-local W0, H0 = g.getResolution()
+local W0, H0 = realG.getResolution()
+local g
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -78,6 +79,7 @@ local function bar(s)
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 local function countWords()
@@ -139,6 +141,7 @@ local function redraw()
       g.setBackground(BLACK) g.setForeground(WHITE)
     end
   end
+  g.flush()
 end
 
 -- ---------- preview rendering ----------
@@ -315,6 +318,7 @@ local function preview()
       " 预览  第 %d/%d 页   上下键滚动   PgUp/PgDn 翻页   F9/q 返回"), page, pages)
     g.set(1, H0, cut(foot .. string.rep(" ", W0), W0))
     g.setBackground(BLACK) g.setForeground(WHITE)
+    g.flush()
   end
   drawPreview()
   while true do
@@ -496,6 +500,7 @@ local function insertStr(s)
 end
 
 D.word = function(a)
+  g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/document.doc")
   local need = true

@@ -1,4 +1,4 @@
--- stopwatch 1.2 - simple stopwatch (adds: stopwatch)
+-- stopwatch 1.3 - simple stopwatch (adds: stopwatch)
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -11,6 +11,17 @@ end
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
   return tostring(s or ""):sub(1, n)
+end
+
+local function fit(s)
+  s = cut(s, W0)
+  if STRW then
+    local d = W0 - STRW(s)
+    if d > 0 then s = s .. string.rep(" ", d) end
+  elseif #s < W0 then
+    s = s .. string.rep(" ", W0 - #s)
+  end
+  return s
 end
 
 local function clr()
@@ -51,18 +62,30 @@ D.stopwatch = function()
     if running then return base + (now() - start) end
     return base
   end
+  local prev = {}
+  if g.setBackground then g.setBackground(0) end
+  if g.setForeground then g.setForeground(0xFFFFFF) end
+  local function setRow(y, text)
+    local line = fit(text)
+    if prev[y] ~= line then
+      prev[y] = line
+      g.set(1, y, line)
+    end
+  end
   local function draw()
     local y = math.max(1, math.floor(H0 / 2) - 1)
     local text = fmt(elapsed())
-    if g.setBackground then g.setBackground(0) end
-    if g.setForeground then g.setForeground(0xFFFFFF) end
-    g.fill(1, 1, W0, H0, " ")
     local x = math.max(1, math.floor((W0 - #text) / 2) + 1)
-    g.set(x, y, text)
+    setRow(y, string.rep(" ", x - 1) .. text)
     local tip = running and TR("s stop   r reset   q quit", "s 停止   r 重置   q 退出") or TR("s start   r reset   q quit", "s 开始   r 重置   q 退出")
-    g.set(1, math.min(H0, y + 2), cut(tip, W0))
+    setRow(math.min(H0, y + 1), "")
+    setRow(math.min(H0, y + 2), tip)
+    for row = 1, H0 do
+      if row ~= y and row ~= math.min(H0, y + 1) and row ~= math.min(H0, y + 2) then
+        setRow(row, "")
+      end
+    end
   end
-  clr()
   draw()
   while true do
     local c, k = pk(running and 0.05 or nil)

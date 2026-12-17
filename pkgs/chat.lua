@@ -1,4 +1,4 @@
--- chat 1.11 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.12 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -15,6 +15,7 @@ local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
 local DEFAULT_BASE = "https://m.zip132sy.asia/chat"
+local forceH0 = false
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -282,6 +283,7 @@ local function spinStop()
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
   g.set(x, H0, "            ")
+  forceH0 = true
 end
 
 local function apiRaw(method, path, body)
@@ -291,7 +293,7 @@ local function apiRaw(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.11",
+    ["User-Agent"] = "MiniOS-Chat/1.12",
   }
   if ST.token then
     headers["Authorization"] = "Bearer " .. ST.token
@@ -516,11 +518,73 @@ local function acctLine()
 end
 
 -- ---------- key helpers ----------
+-- Seamless text frame: in interactive UI mode W() builds a virtual screen and
+-- flushes only changed rows through UI.screen(), so screens never blank/flicker.
+local realW = W
+local uiActive = false
+local screen = UI.screen()
+local fRow, fCol, fLines = 1, 1, {}
+local function frameReset()
+  fLines = {}
+  for y = 1, H0 do fLines[y] = {} end
+  fRow, fCol = 1, 1
+end
+frameReset()
+local function frameScroll()
+  table.remove(fLines, 1)
+  fLines[H0] = {}
+  fRow = H0
+end
+local function frameFlush()
+  local lines = {}
+  for y = 1, H0 do lines[y] = table.concat(fLines[y]) end
+  local force = forceH0 and { [H0] = true } or nil
+  forceH0 = false
+  screen(lines, force)
+end
+local W = function(s)
+  if not uiActive then return realW(s) end
+  for ch in tostring(s or ""):gmatch(".[\128-\191]*") do
+    if ch == "\n" then
+      fRow = fRow + 1
+      fCol = 1
+      if fRow > H0 then frameScroll() end
+    else
+      local cw = 1
+      if CHW then
+        local okw, n = pcall(CHW, ch)
+        if okw and type(n) == "number" and n > 0 then cw = n end
+      end
+      if fCol + cw - 1 > W0 then
+        fRow = fRow + 1
+        fCol = 1
+        if fRow > H0 then frameScroll() end
+      end
+      local row = fLines[fRow]
+      row[#row + 1] = ch
+      fCol = fCol + cw
+    end
+  end
+  frameFlush()
+end
+
 local function clr()
-  if UI and UI.clear then UI.clear() else L() end
+  if uiActive then
+    frameReset()
+  elseif UI and UI.clear then
+    UI.clear()
+  else
+    L()
+  end
 end
 
 local function pk(t)
+  if t == nil then
+    while true do
+      local ev, _, c, k = computer.pullSignal()
+      if ev == "key_down" then return c, k end
+    end
+  end
   local ev, _, c, k = computer.pullSignal(t)
   while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
   return c, k
@@ -544,6 +608,7 @@ local function ask(prompt)
     if g.setBackground then g.setBackground(0) end
     if g.setForeground then g.setForeground(0xFFFFFF) end
     g.fill(1, H0, W0, 1, " ")
+    forceH0 = true
   end
   local function disp()
     local txt = table.concat(buf)
@@ -1401,7 +1466,8 @@ local function mainMenu()
       end
     end
   end
-  clr()
+  uiActive = false
+  if UI and UI.clear then UI.clear() else L() end
   W(TR("chat: closed\n", "chat: 已关闭\n"))
 end
 
@@ -1624,7 +1690,12 @@ D.chat = function(a)
   local sub, rest = (a or ""):match("^%s*(%S*)%s*(.*)$")
   sub = (sub or ""):lower()
   rest = rest or ""
-  if sub == "" then mainMenu() return end
+  if sub == "" then
+    uiActive = true
+    frameReset()
+    mainMenu()
+    return
+  end
   if sub == "help" or sub == "-h" or sub == "--help" then cliHelp()
   elseif sub == "server" then
     local u = trim(rest)

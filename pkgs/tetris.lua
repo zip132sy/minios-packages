@@ -1,7 +1,8 @@
--- tetris 1.2 - falling blocks puzzle game (adds: tetris; deps: ui)
-local g = fd("gpu")
-if not g then return end
-local W0, H0 = g.getResolution()
+-- tetris 1.3 - falling blocks puzzle game (adds: tetris; deps: ui)
+local realG = fd("gpu")
+if not realG then return end
+local W0, H0 = realG.getResolution()
+local g
 
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
@@ -179,6 +180,7 @@ local function draw()
   else
     g.set(ox, fy, cut(TR("arrows move  up rotate  space drop  p pause  q quit", "方向键 移动  上 旋转  空格 落下  p 暂停  q 退出"), W0))
   end
+  g.flush()
 end
 
 local function newgame()
@@ -190,7 +192,7 @@ local function newgame()
 end
 
 D.tetris = function()
-  clr()
+  g = UI.canvas()
   newgame()
   draw()
   local nextDrop = now() + speed()

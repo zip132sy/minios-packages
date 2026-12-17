@@ -1,4 +1,4 @@
--- drone 1.4 - remote control panel for OC drones (adds: drone; deps: ui)
+-- drone 1.5 - remote control panel for OC drones (adds: drone; deps: ui)
 -- Usage: drone [component-address]
 local g = fd("gpu")
 if not g then return end
@@ -122,8 +122,7 @@ local function energyOf(p)
   end
 end
 
-local function draw(p, addr, typ, msg)
-  clr()
+local function draw(p, addr, typ, msg, screen)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
@@ -149,18 +148,16 @@ local function draw(p, addr, typ, msg)
   add(TR("arrows/wasd move   u up   j down   +/- accel", "方向键/wasd 移动   u 上升   j 下降   +/- 加速度"))
   add(TR("e dig   t use   p place   k suck   g drop", "e 挖掘   t 使用   p 放置   k 吸取   g 丢弃"))
   add(TR("r refresh   q quit", "r 刷新   q 退出"))
-  for i = 1, math.min(#out, H0) do
-    W(cut(out[i], W0) .. "\n")
-  end
+  screen(out)
 end
 
 D.drone = function(a)
   local addr, p, typ = find("drone", a)
   if not p then W(TR("no drone\n", "未找到无人机\n")) return end
-  clr()
+  local screen = UI.screen()
   local msg = ""
   while true do
-    draw(p, addr, typ, msg)
+    draw(p, addr, typ, msg, screen)
     msg = ""
     local c, k = pk(1)
     if c or k then
