@@ -1,4 +1,4 @@
--- chat 1.10 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.11 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -250,18 +250,57 @@ local function errCodeFromText(s)
   return tonumber(s:match("HTTP response code:%s*(%d+)") or s:match("HTTP/%d%.%d%s*(%d%d%d)") or s:match("(%d%d%d)"))
 end
 
-local function api(method, path, body)
+-- ---------- loading spinner ----------
+local SPIN_FRAMES = { "|", "/", "-", "\\" }
+local spinActive, spinN = false, 0
+local function spinDraw()
+  if not g then return end
+  local f = SPIN_FRAMES[(spinN % 4) + 1]
+  local txt = cut(TR(" loading ", " 加载中 ") .. f .. " ", 12)
+  local x = math.max(1, W0 - 11)
+  if g.setBackground then g.setBackground(0x1F2937) end
+  if g.setForeground then g.setForeground(0xFFD166) end
+  g.set(x, H0, txt .. string.rep(" ", math.max(0, 12 - strw(txt))))
+  if g.setBackground then g.setBackground(0) end
+  if g.setForeground then g.setForeground(0xFFFFFF) end
+end
+local function spinStart()
+  spinActive = true
+  spinN = 0
+  spinDraw()
+end
+local function spinTick()
+  if not spinActive then return end
+  spinN = spinN + 1
+  spinDraw()
+end
+local function spinStop()
+  if not spinActive then return end
+  spinActive = false
+  if not g then return end
+  local x = math.max(1, W0 - 11)
+  if g.setBackground then g.setBackground(0) end
+  if g.setForeground then g.setForeground(0xFFFFFF) end
+  g.set(x, H0, "            ")
+end
+
+local function apiRaw(method, path, body)
   local it = fd("internet")
   if not it then return nil, TR("no internet", "无网络") end
   -- Cloudflare rejects the Java/1.x default User-Agent used by OpenComputers'
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.10",
+    ["User-Agent"] = "MiniOS-Chat/1.11",
   }
-  if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
-  local post = nil
+  if ST.token then
+    headers["Authorization"] = "Bearer " .. ST.token
+    headers["X-Token"] = ST.token
+  end
+  local post = false
   if method == "POST" then post = jenc(body or {}) end
+  -- Pass false instead of nil for GET body so the headers table keeps its
+  -- argument slot on OpenComputers (nil placeholders can be dropped there).
   local h, e = it.request(ST.base .. path, post, headers)
   if not h then return nil, tostring(e or TR("request failed", "请求失败")) end
   -- OpenComputers returns a handle immediately; wait for the response before
@@ -273,6 +312,7 @@ local function api(method, path, body)
       if not ok then connErr = tostring(ready) break end
       if ready then break end
       computer.pullSignal(0.05)
+      spinTick()
     end
   end
   local code
@@ -288,7 +328,7 @@ local function api(method, path, body)
     if chunk == nil then break end
     if chunk ~= "" then chunks[#chunks + 1] = chunk end
     k = k + 1
-    if chunk == "" then computer.pullSignal(0.05) end
+    if chunk == "" then computer.pullSignal(0.05) spinTick() end
   end
   pcall(h.close)
   local raw = table.concat(chunks)
@@ -304,12 +344,25 @@ local function api(method, path, body)
   end
   if code < 200 or code >= 300 or (data and data.ok == false) then
     local msg = data and data.error and tostring(data.error) or readErr or statusErr(code)
+    if code == 401 and not (data and data.error) and (path == "/login" or path == "/register") then
+      msg = TR("account/UID or password incorrect", "账号/UID 或密码错误")
+    end
     return nil, msg, code, data or {}
   end
   if not data then
     return nil, TR("invalid server response (not JSON)", "服务器返回内容无法解析"), code
   end
   return data
+end
+
+local pack = table.pack or function(...) return { n = select("#", ...), ... } end
+local unpack = table.unpack or unpack
+local function api(...)
+  spinStart()
+  local r = pack(pcall(apiRaw, ...))
+  spinStop()
+  if not r[1] then error(r[2], 0) end
+  return unpack(r, 2, r.n)
 end
 
 -- ---------- text helpers ----------
