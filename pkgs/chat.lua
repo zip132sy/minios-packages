@@ -1,4 +1,4 @@
--- chat 1.8 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.9 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -257,7 +257,7 @@ local function api(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.8",
+    ["User-Agent"] = "MiniOS-Chat/1.9",
   }
   if ST.token then headers["Authorization"] = "Bearer " .. ST.token end
   local post = nil
@@ -480,8 +480,23 @@ end
 
 local function ask(prompt)
   W(prompt)
-  local s = I()
-  if s == nil then return nil end
+  -- Some clients send numpad Enter (156) or char 13; the shell line editor
+  -- only ends a line on key code 28, so normalize those while reading.
+  local cp = computer and computer.pullSignal
+  local hooked = false
+  if cp then
+    local pack = table.pack or function(...) return { n = select("#", ...), ... } end
+    local unpack = table.unpack or unpack
+    computer.pullSignal = function(...)
+      local r = pack(cp(...))
+      if r[1] == "key_down" and (r[4] == 156 or (r[4] ~= 28 and r[3] == 13)) then r[4] = 28 end
+      return unpack(r, 1, r.n)
+    end
+    hooked = true
+  end
+  local ok, s = pcall(I)
+  if hooked then computer.pullSignal = cp end
+  if not ok or s == nil then return nil end
   return s
 end
 
@@ -1185,6 +1200,18 @@ local function accountScreen()
     local d, err = api("GET", "/me")
     if not d then msg = showErr("err", err) me = nil else me = d end
   end
+  local function doLogin()
+    local acct = ask(TR("Account name (or UID): ", "账户名 (或 UID): "))
+    if not acct or trim(acct) == "" then msg = TR("cancelled", "已取消") return end
+    local pw = ask(TR("Password: ", "密码: ")) or ""
+    local d, err = api("POST", "/login", { account = trim(acct), password = pw })
+    if not d then msg = showErr("err", err)
+    else
+      applyAuth(d)
+      msg = TR("logged in as ", "已登录为 ") .. tostring(d.username)
+      loadMe()
+    end
+  end
   clr()
   loadMe()
   while true do
@@ -1201,7 +1228,7 @@ local function accountScreen()
         W(TR("Friends: %d  Pending: %d  Blocks: %d\n", "好友: %d  待处理: %d  黑名单: %d\n",
           tonumber(me.friends) or 0, tonumber(me.pending_friends) or 0, tonumber(me.blocks) or 0))
       end
-      W(TR("\nn rename   o logout   r refresh   q back\n", "\nn 改名   o 退出登录   r 刷新   q 返回\n"))
+      W(TR("\nl switch account   n rename   o logout   r refresh   q back\n", "\nl 切换账号   n 改名   o 退出登录   r 刷新   q 返回\n"))
     end
     if msg ~= "" then W("\n" .. cut(msg, W0) .. "\n") end
     W(TR("\nAccount names are unique; UID can be used as a login fallback.\n", "\n账户名唯一；可用 UID 作为登录备用方式。\n"))
@@ -1223,18 +1250,10 @@ local function accountScreen()
               else applyAuth(d) msg = TR("registered. Your UID: ", "注册成功。你的 UID: ") .. tostring(d.uid) loadMe() end
             end
           end
-        elseif ch == "l" then
-          local acct = ask(TR("Account name (or UID): ", "账户名 (或 UID): "))
-          if not acct or trim(acct) == "" then msg = TR("cancelled", "已取消")
-          else
-            local pw = ask(TR("Password: ", "密码: ")) or ""
-            local d, err = api("POST", "/login", { account = trim(acct), password = pw })
-            if not d then msg = showErr("err", err)
-            else applyAuth(d) msg = TR("logged in as ", "已登录为 ") .. tostring(d.username) loadMe() end
-          end
-        end
+        elseif ch == "l" then doLogin() end
       else
         if ch == "r" then msg = "" loadMe()
+        elseif ch == "l" then doLogin()
         elseif ch == "n" then
           local name = ask(TR("New username: ", "新用户名: "))
           if not name or trim(name) == "" then msg = TR("cancelled", "已取消")
