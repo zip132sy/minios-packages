@@ -18,7 +18,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `fortune` | 1.1 | - | print a random saying |
 | `clock` | 1.1 | - | live clock until a key is pressed |
 | `calendar` | 1.2 | `ui` | month calendar, `calendar [month year]`; arrows change month/year, `t` today |
-| `calculator` | 1.1 | - | calculator: run `calculator <expr>` or interactive; supports `ans`, `pi`, `e`, `sqrt`, `sin`, `cos`, `log`, ... |
+| `calculator` | 1.2 | `ui` | UI calculator: `calculator` opens a full-screen keypad (arrows move, enter/space press) with direct expression typing, history and `ans`; `calculator <expr>` evaluates one expression; supports `ans`, `pi`, `e`, `sqrt`, `sin`, `cos`, `log`, ... |
 | `diskfree` | 1.1 | - | view disk capacity, used and remaining space for every filesystem; aliases `df`, `dfree`; supports English/Chinese |
 | `weather` | 1.1 | - | current weather from wttr.in: `weather [city]` (approx. location when omitted) |
 | `timer` | 1.1 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit |

@@ -1,5 +1,6 @@
--- calculator 1.1 - interactive calculator (adds: calculator)
+-- calculator 1.2 - UI calculator with keypad, direct typing and history (adds: calculator; deps: ui)
 -- Supports + - * / % ^, parentheses, ans, pi, e and common math functions.
+-- CLI: calculator <expr> evaluates once and prints the result.
 local function TR(en, zh, ...)
   local s = LANG == "zh" and zh or en
   if select("#", ...) > 0 then return string.format(s, ...) end
@@ -166,6 +167,47 @@ local function fmt(v)
   return string.format("%.10g", v)
 end
 
+local g = fd("gpu")
+
+local function cut(s, n)
+  if CUTW then return CUTW(s, n) end
+  return tostring(s or ""):sub(1, n)
+end
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
+end
+local function clr()
+  if UI and UI.clear then UI.clear() else L() end
+end
+local function pk(t)
+  local ev, _, c, k = computer.pullSignal(t)
+  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
+  return c, k
+end
+local function bg(c) if g and g.setBackground then g.setBackground(c) end end
+local function fg(c) if g and g.setForeground then g.setForeground(c) end end
+
+local ROWS = {
+  { { "7" }, { "8" }, { "9" }, { "/" }, { "(" }, { ")" }, { "C", act = "clear" } },
+  { { "4" }, { "5" }, { "6" }, { "*" }, { "%" }, { "^" }, { "DEL", act = "del" } },
+  { { "1" }, { "2" }, { "3" }, { "-" }, { "sqrt", fn = true }, { "sin", fn = true }, { "cos", fn = true } },
+  { { "0" }, { "." }, { "=", act = "eval" }, { "+" }, { "tan", fn = true }, { "log", fn = true }, { "pi" } },
+  { { "ans" }, { "e" }, { "abs", fn = true }, { "asin", fn = true }, { "acos", fn = true }, { "atan", fn = true }, { "exp", fn = true } },
+}
+
+local function buttonBg(b)
+  local a = b.act
+  if a == "eval" then return 0x1E6E3A, 0xFFFFFF end
+  if a == "clear" or a == "del" then return 0x7A2A2A, 0xFFFFFF end
+  if b.fn then return 0x2C3446, 0xE6EDF3 end
+  local l = b[1]
+  if l == "/" or l == "*" or l == "%" or l == "^" or l == "-" or l == "+" or l == "(" or l == ")" then
+    return 0x263244, 0xFFFFFF
+  end
+  return 0x1F2937, 0xE6EDF3
+end
+
 D.calculator = function(a)
   local q = (a or ""):match("^%s*(.-)%s*$")
   local vars = {}
@@ -180,17 +222,198 @@ D.calculator = function(a)
     if r then W(r .. "\n") else W(TR("err: ", "错误: ") .. e .. "\n") end
     return
   end
-  W(TR("calculator: ans, pi, e, sqrt/sin/cos/...; empty or q quits\n", "计算器: ans, pi, e, sqrt/sin/cos/...; 空行或 q 退出\n"))
-  while true do
-    W("> ")
-    local line = I() or ""
-    line = line:match("^%s*(.-)%s*$")
-    if line == "" or line == "q" or line == "quit" then break end
-    local r, e = calc(line)
-    if r then
-      W("= " .. r .. "\n")
+  if not g then
+    W(TR("calculator: no screen\n", "计算器: 无屏幕\n"))
+    return
+  end
+  local W0, H0 = g.getResolution()
+  local nrows, ncols = #ROWS, #ROWS[1]
+  local cw = math.floor((W0 - 2 - (ncols - 1)) / ncols)
+  if cw > 10 then cw = 10 end
+  if W0 < 36 or H0 < 11 or cw < 4 then
+    W(TR("screen too small\n", "屏幕太小\n"))
+    return
+  end
+  local padX = math.max(1, math.floor((W0 - (ncols * cw + ncols - 1)) / 2) + 1)
+  local expr, result, err, lastVal = "", nil, nil, nil
+  local justEval = false
+  local history = {}
+  local selR, selC = 1, 1
+  local mode = "keypad"
+
+  local function insert(s)
+    if justEval then
+      local first = s:sub(1, 1)
+      if first:match("[%+%-%*/%%%^]") then
+        expr = (lastVal or "") .. s
+      else
+        expr = s
+      end
+      justEval = false
     else
-      W(TR("err: ", "错误: ") .. e .. "\n")
+      expr = expr .. s
+    end
+    err = nil
+  end
+
+  local function doEval()
+    local s = (expr:match("^%s*(.-)%s*$"))
+    local v, e = evaluate(s, vars)
+    if not v then
+      err = e
+      result = nil
+      justEval = false
+    else
+      vars.ans = v
+      local txt = fmt(v)
+      result = txt
+      err = nil
+      lastVal = txt
+      justEval = true
+      history[#history + 1] = { e = s, r = txt }
+      if #history > 30 then table.remove(history, 1) end
     end
   end
+
+  local function clearAll()
+    expr, result, err, lastVal = "", nil, nil, nil
+    justEval = false
+  end
+
+  local function backspace()
+    if #expr > 0 then expr = expr:sub(1, -2) end
+    result, err = nil, nil
+    justEval = false
+  end
+
+  local function press(b)
+    local act = b.act
+    if act == "eval" then doEval()
+    elseif act == "clear" then clearAll()
+    elseif act == "del" then backspace()
+    else insert(b.fn and (b[1] .. "(") or b[1]) end
+  end
+
+  local function draw()
+    clr()
+    bg(0x0B1220) fg(0xFFFFFF)
+    g.fill(1, 1, W0, H0, " ")
+    local ansTxt = vars.ans ~= nil and fmt(vars.ans) or "-"
+    bg(0x0B1220) fg(0x9CDCFE)
+    g.set(1, 1, cut(TR("Calculator   ans = %s", "计算器   ans = %s", ansTxt), W0))
+    bg(0x1B2433) fg(0xFFFFFF)
+    g.fill(1, 2, W0, 1, " ")
+    local maxE = math.max(1, W0 - 4)
+    local ex = expr
+    if #ex > maxE then ex = "..." .. ex:sub(-(maxE - 3)) end
+    g.set(1, 2, cut(" > " .. ex, W0))
+    bg(0x0B1220)
+    if err and err ~= "" then
+      fg(0xFF6B6B)
+      g.set(1, 3, cut(" ! " .. tostring(err), W0))
+    elseif result and result ~= "" then
+      fg(0x7EE787)
+      g.set(1, 3, cut(" = " .. result, W0))
+    end
+    local top = 5
+    for r = 1, nrows do
+      local y = top + r - 1
+      for ci = 1, ncols do
+        local x = padX + (ci - 1) * (cw + 1)
+        local b = ROWS[r][ci]
+        if mode == "keypad" and r == selR and ci == selC then
+          bg(0x3B82F6) fg(0xFFFFFF)
+        else
+          local bc, fc = buttonBg(b)
+          bg(bc) fg(fc)
+        end
+        g.fill(x, y, cw, 1, " ")
+        local label = cut(b[1], cw)
+        local pad = math.max(0, math.floor((cw - strw(label)) / 2))
+        g.set(x + pad, y, label)
+      end
+    end
+    local hTop, hEnd = 11, H0 - 1
+    if hTop <= hEnd and hEnd - hTop >= 1 then
+      bg(0x0B1220) fg(0x64748B)
+      g.set(1, hTop, cut(TR("History", "历史记录"), W0))
+      local n = 0
+      for i = #history, 1, -1 do
+        local y = hEnd - n
+        if y <= hTop then break end
+        bg(0x0B1220) fg(0x9CA3AF)
+        g.set(1, y, cut(" " .. history[i].e .. " = " .. history[i].r, W0))
+        n = n + 1
+      end
+    end
+    bg(0x1B2433) fg(0xE6EDF3)
+    g.fill(1, H0, W0, 1, " ")
+    local hint
+    if mode == "keypad" then
+      hint = TR("arrows: move   enter/space: press   type: direct input   q: quit",
+        "方向键: 选择  回车/空格: 按键  直接输入: 计算   q: 退出")
+    else
+      hint = TR("type expression   enter/=: calculate   backspace: delete   arrows: keypad   q: quit",
+        "输入表达式  回车/=: 计算  退格: 删除  方向键: 键盘区   q: 退出")
+    end
+    g.set(1, H0, cut(hint, W0))
+    bg(0) fg(0xFFFFFF)
+  end
+
+  clr()
+  draw()
+  while true do
+    local c, k = pk()
+    local ch = (c and c >= 32 and c < 127) and string.char(c) or ""
+    local lch = ch:lower()
+    local dirty = false
+    if k == 1 or c == 1 or c == 27 or lch == "q" then
+      break
+    elseif k == 200 or c == 200 then
+      mode = "keypad"
+      selR = selR > 1 and selR - 1 or nrows
+      dirty = true
+    elseif k == 208 or c == 208 then
+      mode = "keypad"
+      selR = selR < nrows and selR + 1 or 1
+      dirty = true
+    elseif k == 203 or c == 203 then
+      mode = "keypad"
+      selC = selC > 1 and selC - 1 or ncols
+      dirty = true
+    elseif k == 205 or c == 205 then
+      mode = "keypad"
+      selC = selC < ncols and selC + 1 or 1
+      dirty = true
+    elseif k == 28 or k == 156 or c == 13 or c == 28 then
+      if mode == "keypad" then press(ROWS[selR][selC]) else doEval() end
+      dirty = true
+    elseif c == 32 or k == 57 then
+      if mode == "keypad" then
+        press(ROWS[selR][selC])
+        dirty = true
+      end
+    elseif k == 14 or c == 14 or c == 8 or c == 127 then
+      backspace()
+      mode = "type"
+      dirty = true
+    elseif k == 211 or c == 211 then
+      clearAll()
+      dirty = true
+    elseif ch ~= "" then
+      if lch == "=" then
+        doEval()
+        mode = "type"
+        dirty = true
+      elseif ch:match("[%d%+%-%*/%%%^%(%),%.]") or lch:match("[%a_]") then
+        insert(lch)
+        mode = "type"
+        dirty = true
+      end
+    end
+    if dirty then draw() end
+  end
+  bg(0) fg(0xFFFFFF)
+  clr()
+  W(TR("calculator: closed\n", "计算器: 已关闭\n"))
 end

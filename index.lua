@@ -23,11 +23,11 @@ return {
     deps = { "ui" },
   },
   calculator = {
-    ver = "1.1",
-    desc = "interactive calculator with functions and ans",
-    desc_zh = "交互式计算器，支持函数与 ans",
+    ver = "1.2",
+    desc = "UI calculator with arrow/enter keypad, direct expression typing, history and ans",
+    desc_zh = "UI 交互式计算器：方向键/回车按键区、直接输入表达式、历史记录与 ans",
     file = "pkgs/calculator.lua",
-    deps = {},
+    deps = { "ui" },
   },
   chat = {
     ver = "1.9",
