@@ -1,4 +1,4 @@
--- robot 2.5 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.6 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, direct control keys
 -- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
 -- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit (deps: ui)
@@ -483,13 +483,35 @@ local function makeLocalIO(kind, addr, p)
     if not ok then return false, tostring(r) end
     return true, tostring(r or "")
   end
+  local function invFromSections(src)
+    if not (src and src.getInventory) then return nil end
+    local ok, arr = pcall(src.getInventory)
+    if not ok or type(arr) ~= "table" then return nil end
+    local lines = {}
+    for _, st in ipairs(arr) do
+      if type(st) == "table" and st.name then
+        lines[#lines + 1] = string.format("%2d: %s x%d", tonumber(st.slot) or (#lines + 1),
+          tostring(st.name), tonumber(st.count) or 1)
+      end
+    end
+    if #lines == 0 then return TR("empty", "空") end
+    return table.concat(lines, "\n")
+  end
   function io.inventory()
     local mp = modsProxy()
-    local fn = (mp and mp.inventoryText) or (p and p.inventoryText)
-    if not fn then return false, TR("inventory not available", "物品栏不可用") end
-    local ok, r = pcall(fn)
-    if not ok then return false, tostring(r) end
-    return true, tostring(r or "")
+    local okg, gm = pcall(function() return mods end)
+    local gmods = (okg and type(gm) == "table") and gm or nil
+    local fn = (p and p.inventoryText) or (mp and mp.inventoryText) or (gmods and gmods.inventoryText)
+    if fn then
+      local ok, r = pcall(fn)
+      if ok then return true, tostring(r or "") end
+      return false, tostring(r)
+    end
+    for _, src in ipairs({ p, mp, gmods }) do
+      local txt = invFromSections(src)
+      if txt then return true, txt end
+    end
+    return false, TR("inventory not available", "物品栏不可用")
   end
   return io
 end
@@ -1531,9 +1553,25 @@ local function makeRemoteIO(m, target, info)
   end
   function io.detect(side) return remoteAction("D", tonumber(side) or 3) end
   function io.compare(side) return remoteAction("F", tonumber(side) or 3) end
-  function io.craft(name, count) return remoteAction("R", name, tonumber(count) or 1) end
-  function io.recipes() return remoteAction("Q") end
-  function io.inventory() return remoteAction("I") end
+  local function naHint(ok, res, en, zh)
+    if not ok and tostring(res) == "n/a" then return false, TR(en, zh) end
+    return ok, res
+  end
+  function io.craft(name, count)
+    local ok, res = remoteAction("R", name, tonumber(count) or 1)
+    return naHint(ok, res, "device has no crafting API (restart device / update emulator)",
+      "设备缺少合成接口（请重启该设备并确认模拟器已更新）")
+  end
+  function io.recipes()
+    local ok, res = remoteAction("Q")
+    return naHint(ok, res, "device has no recipe API (restart device / update emulator)",
+      "设备缺少配方接口（请重启该设备并确认模拟器已更新）")
+  end
+  function io.inventory()
+    local ok, res = remoteAction("I")
+    return naHint(ok, res, "device has no inventory API (restart device / update emulator)",
+      "设备缺少物品栏接口（请重启该设备并确认模拟器已更新）")
+  end
   function io.getWaypoints(range)
     if not sendCmd(m, target, "W", tonumber(range) or 32) then return {} end
     local list, total, deadline = {}, nil, computer.uptime() + 1.5
