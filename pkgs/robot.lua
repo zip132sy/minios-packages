@@ -1,9 +1,11 @@
--- robot 2.10 - robot center: install EFI, control local/remote robots and drones,
+-- robot 2.11 - robot center: install EFI, control local/remote robots and drones,
 -- realtime energy/coordinates/light/speed, online status, direct control keys
 -- (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto),
 -- command console, goto, Lua scripts and waypoints, packed modem replies for OC's 8-arg limit;
 -- v4 firmware addresses commands to the target modem so nearby devices ignore them;
--- the device list repeats discovery pings and keeps all known remote devices (offline too) (deps: ui)
+-- the device list repeats discovery pings and keeps all known remote devices (offline too);
+-- pages render incrementally through gpu only changed rows and wait for real key_down
+-- events (OC-Emulator heartbeat ticks returning nil no longer trigger redraws) (deps: ui)
 -- Main menu:
 --   1. Install EFI  - build the MR1 firmware for robots/drones and flash EEPROM
 --   2. Control      - discover local and remote robots/drones and pick one
@@ -34,14 +36,46 @@ local REMOTE_PORT = 7788
 -- wireless modem and executes remote control commands.
 local FW = [[local P,T,K,Y,N,J,C=7788,tostring,pcall,type,tonumber,math.floor,component local Z="n/a" local function u(x)return Y(x)=="number"end local function F(t)local o,i=K(C.list,t)if not(o and i)then return end local a=i()if not a then return end local p,q=K(C.proxy,a)if p then return q,a end end local p=F("robot")local k="robot"if not p then p=F("drone")k="drone"end while not p do computer.pullSignal(1)end local O=k local o,n=K(p.name)if o and Y(n)=="string"and n~=""then O=n end local m,ma=F("modem")if m then K(m.open,P)end local M=F("mods")local L=F("navigation")or M and M.navigation local function S(a,...)if m then K(m.send,a,P,"MR1",...)end end local function G(f,...)if not f then return end local o,r=K(f,...)if o then return r end end local function E(n)local o,e,x local q=M and M.getEnergy if q then o,e,x=K(q)if u(e)then if n=="energy"then return e end if u(x)then return x end end end if n~="energy"and M and M.getMaxEnergy then o,e=K(M.getMaxEnergy)if u(e)then return e end end local f=computer[n]if f then o,e=K(f)if u(e)then return e end end return G(p[n])end local function Q()local s=L local o,x,y,z if s then o,x,y,z=K(s.getPosition)end if not u(x)then if not(M and M.getPosition)then return-1,-1,-1,-1 end s=M o,x,y,z=K(M.getPosition)if not u(x)then return-1,-1,-1,-1 end local I,f=K(M.getFacing)if u(f)then f=({3,4,2,5})[J(f)]end return J(x),J(y or 0),J(z or 0),u(f)and J(f)or-1 end local I,f=K(s.getFacing)return J(x),J(y or 0),J(z or 0),I and u(f)and J(f)or-1 end local function R(t,a,k,v,e)S(t,"A",a,k and 1 or 0,T(k and(v==false and"fail"or v or e or"k")or v))end local A={E="swing",U="use",L="place",K="suck"}while true do local e,_,D,W,_,V,U,B,H,X,V1=computer.pullSignal()if e=="modem_message"and W==P and V=="MR1"then if U=="P"then S(D,"H",k,O,"v4")elseif U==ma then U,B,H,X=B,H,X,V1 if U=="S"then local e=E("energy")or-1 local r=E("maxEnergy")or-1 local l=G(p.getLightColor)or-1 local v=G(p.getVelocity)or-1 local x,y,z,f=Q()S(D,"S",k,O,table.concat({J(e),J(r),J(l),x,y,z,f,v},","))elseif U=="W"then local w=L and L.findWaypoints and G(L.findWaypoints,N(B)or 32)local n=Y(w)=="table"and#w or 0 if n==0 then S(D,"W",k,0,0)else for i,z in ipairs(w)do local q=Y(z)=="table"and Y(z.position)=="table"and z.position or{}local a,d,f=N(q[1]or q.x)or 0,N(q[2]or q.y)or 0,N(q[3]or q.z)or 0 local b=Y(z)=="table"and z.label or("wp"..i)S(D,"W",k,i,n,T(b),a..","..d..","..f)end end elseif U=="M"then local o,v,e if k=="robot"then o,v,e=K(p.move,B)else o,v,e=K(p.move,B,H,X)end R(D,U,o,v,e)elseif U=="T"then local o,v,e=K(p.turn,B==1 or B==true)R(D,U,o,v,e)elseif A[U]then local q=A[U]local o,v,e=K(p[q],3)R(D,U,o,v,e)elseif U=="G"then local o,v,e=K(p.drop,3,64)R(D,U,o,v,e)elseif U=="C"then local c=G(p.getAcceleration)local o,v,e if u(c)then local x=c+(N(B)or 0)if x<0 then x=0 end o,v,e=K(p.setAcceleration,x)else o,v,e=false,nil,Z end R(D,U,o,v,e)elseif U=="R"then local f=M and M.craft or p.craft if not f then local c=F("crafting")if c then f=function(_,n)return c.craft(n)end end end if f then local r={K(f,B,N(H)or 1)}if not r[1]then R(D,U,false,r[2])elseif r[2]==true then R(D,U,true,T(r[3]or"ok")..(r[4]and(" x"..T(r[4]))or""))else R(D,U,false,T(r[3]or"fail"))end else R(D,U,false,Z)end elseif U=="Q"or U=="I"then local f,o,v,t if U=="Q"then f=M and(M.recipeText or M.crafting and M.crafting.text)or p.recipeText else f=M and M.inventoryText or p.inventoryText end if f then o,v=K(f) v=Y(v)=="string"and v or T(v) elseif U=="I"then local c=F("inventory_controller")if c then t={}for i=1,G(p.inventorySize)or 0 do local s=G(c.getStackInInternalSlot,i)if s then t[#t+1]=i..": "..s.name.." x"..(N(s.size)or 1)end end o=true v=table.concat(t,"\n")end end R(D,U,o,v or Z) elseif U=="V"then local f=M and M.addWaypoint if not f then R(D,U,false,Z)else local x,y,z=Q()R(D,U,K(f,x,y,z,T(B or"wp")))end elseif U=="D"or U=="F"then local f=U=="D"and(p.detect or(M and M.detect))or(p.compare or(M and M.compare))if not f then R(D,U,false,Z)else local o,v,e=K(f,N(B)or 3)if not o then R(D,U,false,v)else R(D,U,true,T(v)..(e~=nil and(" "..T(e))or""))end end end end end end]]
 
+local screenEpoch = 0
 local function clr()
+  screenEpoch = screenEpoch + 1
   if UI and UI.clear then UI.clear() else L() end
 end
 
-local function pk(t)
-  local ev, _, c, k = computer.pullSignal(t)
-  while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(t) end
-  return c, k
+-- Incremental screen: writes each full-width row directly via gpu only when its
+-- text changed, so telemetry updates and key presses never clear/redraw the whole
+-- screen. Any other screen that called clr() bumps screenEpoch and forces a full
+-- repaint when this screen is shown again.
+local function newScreen()
+  screenEpoch = screenEpoch + 1
+  local prev = {}
+  local seenEpoch
+  return function(lines)
+    if not g then return end
+    if seenEpoch ~= screenEpoch then
+      seenEpoch = screenEpoch
+      prev = {}
+    end
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+    for y = 1, H0 do
+      local line = cut(lines[y] or "", W0)
+      line = cut(line .. string.rep(" ", W0), W0)
+      if prev[y] ~= line then
+        prev[y] = line
+        g.set(1, y, line)
+      end
+    end
+  end
+end
+
+-- OC-Emulator returns nil from pullSignal() on its periodic heartbeat tick even
+-- when no timeout was passed, so keep waiting until a real key_down arrives.
+local function pk()
+  while true do
+    local ev, _, c, k = computer.pullSignal()
+    if ev == "key_down" then return c, k end
+  end
 end
 
 local function chof(c)
@@ -1201,8 +1235,7 @@ end
 
 -- ---------- local control pages ----------
 
-local function drawLocalRobot(p, addr, msg, lastCheck)
-  clr()
+local function drawLocalRobot(p, addr, msg, lastCheck, screen)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
@@ -1238,17 +1271,17 @@ local function drawLocalRobot(p, addr, msg, lastCheck)
   add(string.format(TR("%-10s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
   if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
   for _, h in ipairs(controlHintLines("robot", false)) do add(h) end
-  for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
+  screen(out)
 end
 
 local function controlLocalRobot(addr, p)
   local io = makeLocalIO("robot", addr, p)
-  clr()
+  local screen = newScreen()
   local msg = ""
   local lastCheck = nowSec()
   local slot = tonumber(call(p, "selectedSlot")) or tonumber(call(p, "select")) or 1
   while true do
-    drawLocalRobot(p, addr, msg, lastCheck)
+    drawLocalRobot(p, addr, msg, lastCheck, screen)
     msg = ""
     local c, k = pk()
     if c or k then
@@ -1286,8 +1319,7 @@ local function controlLocalRobot(addr, p)
   end
 end
 
-local function drawLocalDrone(p, addr, msg, lastCheck)
-  clr()
+local function drawLocalDrone(p, addr, msg, lastCheck, screen)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local name = call(p, "name")
@@ -1316,16 +1348,16 @@ local function drawLocalDrone(p, addr, msg, lastCheck)
   add(string.format(TR("%-9s%s", "%-12s%s"), TR("Light", "灯光"), hex(call(p, "getLightColor"))))
   if msg and msg ~= "" then add(TR("Last  ", "最近  ") .. cut(msg, math.max(1, W0 - 6))) end
   for _, h in ipairs(controlHintLines("drone", false)) do add(h) end
-  for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
+  screen(out)
 end
 
 local function controlLocalDrone(addr, p)
   local io = makeLocalIO("drone", addr, p)
-  clr()
+  local screen = newScreen()
   local msg = ""
   local lastCheck = nowSec()
   while true do
-    drawLocalDrone(p, addr, msg, lastCheck)
+    drawLocalDrone(p, addr, msg, lastCheck, screen)
     msg = ""
     local c, k = pk()
     if c or k then
@@ -1774,7 +1806,7 @@ end
 local function controlRemote(m, d)
   local info = { kind = d.kind, label = d.label, addr = d.addr, fw = d.fw, online = false, lastCheck = nowSec(), lastSeen = nil }
   local msg = ""
-  local lastScreen
+  local screen = newScreen()
   local function draw()
     local out = {}
     local function add(s) out[#out + 1] = s end
@@ -1820,11 +1852,7 @@ local function controlRemote(m, d)
       add(TR("Device reported no state: reinstall EFI on it", "设备未上报状态：请在设备上重新安装 EFI"))
     end
     for _, h in ipairs(controlHintLines(info.kind, true)) do add(h) end
-    local text = table.concat(out, "\n")
-    if text == lastScreen then return end
-    lastScreen = text
-    clr()
-    for i = 1, math.min(#out, H0) do W(cut(out[i], W0) .. "\n") end
+    screen(out)
   end
   local io = makeRemoteIO(m, d.target, info)
   -- The device replies to our modem address on REMOTE_PORT, so the port has to
@@ -1922,6 +1950,7 @@ end
 local function controlDevices()
   local m
   local quit = false
+  local screen = newScreen()
   while not quit do
     clr()
     W(TR("Scanning robots and drones...\n", "正在扫描机器人和无人机...\n"))
@@ -1929,22 +1958,27 @@ local function controlDevices()
     list, m = discover()
     local sel = 1
     while true do
-      clr()
       local now = nowSec()
+      local out = {}
+      local function add(s) out[#out + 1] = s end
       if #list == 0 then
-        W(TR("No robot or drone found.\n\n", "未找到机器人或无人机。\n\n"))
-        W(TR("r rescan   q back\n", "r 重新扫描   q 返回\n"))
+        add(TR("No robot or drone found.", "未找到机器人或无人机。"))
+        add("")
+        add(TR("r rescan   q back", "r 重新扫描   q 返回"))
       else
-        W(TR("Select device\n\n", "选择设备\n\n"))
+        add(TR("Select device", "选择设备"))
+        add("")
         for i, d in ipairs(list) do
           local prefix = i == sel and "> " or "  "
           local src = d.local_ and TR("local", "本地") or TR("remote", "远程")
           local st = onlineText(d.online ~= false) .. " " .. agoText(d.lastCheck, now)
           local fwtxt = (d.remote and d.fw) and (" " .. d.fw) or ""
-          W(cut(prefix .. i .. ". [" .. st .. "] " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")" .. fwtxt, W0) .. "\n")
+          add(cut(prefix .. i .. ". [" .. st .. "] " .. d.kind .. " " .. d.label .. " @" .. d.addr .. " (" .. src .. ")" .. fwtxt, W0))
         end
-        W(TR("\narrows select   enter control   r rescan   q back\n", "\n方向键选择   回车控制   r 重新扫描   q 返回\n"))
+        add("")
+        add(TR("arrows select   enter control   r rescan   q back", "方向键选择   回车控制   r 重新扫描   q 返回"))
       end
+      screen(out)
       local c, k = pk()
       if c or k then
         local ch = chof(c)
@@ -1977,21 +2011,26 @@ end
 
 -- ---------- main menu ----------
 
-local function drawMenu(sel)
-  clr()
-  W(TR("MiniOS Robot Center\n", "MiniOS 机器人中心\n"))
+local function drawMenu(sel, screen)
+  local out = {}
+  local function add(s) out[#out + 1] = s end
+  add(TR("MiniOS Robot Center", "MiniOS 机器人中心"))
   local x, y, z, f = readNavPos()
   local posTxt = type(x) == "number" and string.format(TR("Position: %d, %d, %d  %s", "位置: %d, %d, %d  %s"), x, y, z, facingName(f)) or TR("Position: n/a", "位置: 无")
-  W(cut(posTxt, W0) .. "\n\n")
-  W((sel == 1 and "> " or "  ") .. TR("1. Install EFI (robot/drone firmware)\n", "1. 安装 EFI (机器人/无人机固件)\n"))
-  W((sel == 2 and "> " or "  ") .. TR("2. Control devices\n\n", "2. 控制设备\n\n"))
-  W(TR("arrows select   enter confirm   q quit\n", "方向键选择   回车确认   q 退出\n"))
+  add(cut(posTxt, W0))
+  add("")
+  add((sel == 1 and "> " or "  ") .. TR("1. Install EFI (robot/drone firmware)", "1. 安装 EFI (机器人/无人机固件)"))
+  add((sel == 2 and "> " or "  ") .. TR("2. Control devices", "2. 控制设备"))
+  add("")
+  add(TR("arrows select   enter confirm   q quit", "方向键选择   回车确认   q 退出"))
+  screen(out)
 end
 
 D.robot = function()
   local sel = 1
+  local screen = newScreen()
   while true do
-    drawMenu(sel)
+    drawMenu(sel, screen)
     local c, k = pk()
     if c or k then
       local ch = chof(c)
