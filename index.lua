@@ -177,9 +177,9 @@ return {
     deps = { "ui" },
   },
   robot = {
-    ver = "2.6",
-    desc = "robot center: firmware install, realtime energy/coords/light/speed, online status, direct control keys (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto), inventory fallback via getInventory, clearer remote n/a hints, command console, goto, scripts, waypoints (add/scan), crafting",
-    desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光/速度、在线状态、控制页快捷键（检测/比较/物品栏/配方/合成/灯光/状态文本/侧移/槽位/朝向/前往）、物品栏 getInventory 回退、远程 n/a 提示优化、命令控制台、goto、脚本、路径点（添加/扫描）、合成",
+    ver = "2.7",
+    desc = "robot center: firmware install, realtime energy/coords/light/speed, online status, direct control keys (detect/compare/inventory/recipes/craft/light/status/strafe/slot/facing/goto), inventory fallback via getInventory and real OpenComputers robot inventorySize + inventory_controller, command console, goto, scripts, waypoints (add/scan), crafting",
+    desc_zh = "机器人中心：固件安装、实时电量/坐标/灯光/速度、在线状态、控制页快捷键（检测/比较/物品栏/配方/合成/灯光/状态文本/侧移/槽位/朝向/前往）、物品栏兼容 getInventory 与真实 OpenComputers 的 inventorySize + inventory_controller、命令控制台、goto、脚本、路径点（添加/扫描）、合成",
     file = "pkgs/robot.lua",
     deps = { "ui" },
   },
