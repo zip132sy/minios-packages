@@ -219,9 +219,9 @@ return {
     deps = { "ui" },
   },
   tankwar = {
-    ver = "1.1",
-    desc = "pixel tank battle game: drive your tank (arrows/WASD, space/J fire) against several AI tanks (scout/hunter/heavy), destroy bricks, protect HQ, 3 levels, pause/restart, seamless canvas refresh and low-depth/monochrome fallback",
-    desc_zh = "像素坦克大战：驾驶坦克（方向键/WASD 移动，空格/J 开火）对战多个 AI 坦克（侦察/猎手/重装），打碎砖墙、保护基地，共 3 关，支持暂停/重开、无缝刷新与低色深/单色屏幕降级",
+    ver = "1.2",
+    desc = "pixel tank battle game: difficulty menu (Easy/Normal/Hard), high score, 4 AI tank types (scout/hunter/sniper/heavy), 6 power-ups (shield/life/bomb/freeze/repair/firepower), water terrain, explosions, bricks/steel/HQ, 3 levels, pause/restart/menu, seamless canvas refresh and low-depth/monochrome fallback",
+    desc_zh = "像素坦克大战：难度菜单（简单/普通/困难）、最高分记录、4 种 AI 坦克（侦察/猎手/狙击/重装）、6 种道具（护盾/生命/炸弹/冰冻/修墙/火力）、水域地形、爆炸特效、砖墙/钢墙/基地、3 关，支持暂停/重开/返回菜单、无缝刷新与低色深/单色降级",
     file = "pkgs/tankwar.lua",
     deps = { "ui" },
   },
