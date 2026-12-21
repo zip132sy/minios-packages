@@ -1,6 +1,7 @@
--- mindmap 1.5 - outline/mindmap editor with tree preview and UTF-8/Chinese input (adds: mindmap; deps: ui)
--- Usage: mindmap [file]
+-- mindmap 1.6 - outline/mindmap editor with tree preview, built-in example and UTF-8/Chinese input (adds: mindmap; deps: ui)
+-- Usage: mindmap [file|example]
 -- Outline: "- root", "  - child" (2 spaces per level); F5 or F9 menu p shows the tree
+-- Menu (F9): s save a save as o open n new e example p preview q quit c cancel
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -372,9 +373,98 @@ local function newBuf()
   msg = TR("new buffer", "新缓冲区")
 end
 
+local MINDMAP_EXAMPLE = [=[
+- MiniOS 项目规划
+  - 目标与范围
+    - 打造离线可用的终端办公套件
+    - 覆盖文档、表格、演示与思维导图
+    - 低配置设备也能流畅运行
+  - 用户与场景
+    - 学生
+      - 课堂笔记
+      - 复习提纲
+      - 小组展示
+    - 开发者
+      - 技术方案
+      - 接口文档
+      - 项目复盘
+    - 办公人员
+      - 会议纪要
+      - 周报月报
+      - 数据汇总
+  - 核心应用
+    - word
+      - 标题与列表
+      - 行内样式
+      - 分页预览
+      - 查找与另存
+    - sheet
+      - 中文单元格
+      - 公式与函数
+      - CSV 读写
+    - ppt
+      - 幻灯片编辑
+      - 主题与布局
+      - 演讲者备注
+      - 演示计时
+    - mindmap
+      - 大纲编辑
+      - 树形预览
+      - 缩进层级
+  - 技术架构
+    - MiniOS 终端环境
+      - 键盘操作
+      - 中英文输入
+      - 低色深与单色适配
+    - 文件系统
+      - 本地磁盘
+      - RAM 临时空间
+      - 多磁盘支持
+    - 应用管理
+      - pkg 安装与更新
+      - 依赖解析
+      - 空间检测
+  - 开发计划
+    - 第一阶段：基础框架
+      - 编辑器内核
+      - 主题与配色
+      - 文件保存
+    - 第二阶段：功能完善
+      - 公式计算
+      - 演示模式
+      - 思维导图预览
+    - 第三阶段：体验优化
+      - 中文排版
+      - 键盘快捷键
+      - 内置示例
+  - 风险与应对
+    - 屏幕空间有限
+      - 分页与滚动
+      - 自动紧凑排版
+    - 设备性能差异
+      - 低色深降级
+      - 增量刷新
+    - 磁盘空间不足
+      - 安装前检查
+      - 备选位置与 RAM
+  - 验收标准
+    - 四个办公应用均可独立运行
+    - 中文与英文内容正常显示
+    - 文件可保存与重新打开
+    - 提供完整内置示例
+    - 关键操作有快捷键与提示
+]=]
+
+local function loadExample()
+  T = split(MINDMAP_EXAMPLE)
+  fn = "" dirty = false
+  cy, cx, top, hoff = 1, 1, 1, 0
+  msg = TR("example loaded - press F5 to preview", "已加载内置示例（按 F5 预览）")
+end
+
 local function manage()
-  bar(TR(" F9 menu: s save  a save as  o open  n new  p preview  q quit  c cancel",
-    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  p 预览  q 退出  c 取消"))
+  bar(TR(" F9 menu: s save  a save as  o open  n new  e example  p preview  q quit  c cancel",
+    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  e 示例  p 预览  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
@@ -406,6 +496,14 @@ local function manage()
       elseif r == "c" then return "stay" end
       newBuf()
       return "stay"
+    elseif ch == "e" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      loadExample()
+      return "stay"
     elseif ch == "p" then
       preview()
       return "stay"
@@ -436,7 +534,11 @@ D.mindmap = function(a)
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
-  loadFile(arg ~= "" and arg or "/mindmap.map")
+  if arg:lower() == "example" then
+    loadExample()
+  else
+    loadFile(arg ~= "" and arg or "/mindmap.map")
+  end
   local need = true
   while true do
     if need then

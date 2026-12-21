@@ -1,6 +1,7 @@
--- word 1.5 - word processor with markup rendering, wrap preview, UTF-8/Chinese input and save/load (adds: word; deps: ui)
--- Usage: word [file]
+-- word 1.6 - word processor with markup rendering, wrap preview, built-in example, UTF-8/Chinese input and save/load (adds: word; deps: ui)
+-- Usage: word [file|example]
 -- Markup: # heading, ## subheading, - bullet, > quote, **bold**, *italic*, `code`
+-- Menu (F9): s save a save as o open n new e example f find p preview q quit c cancel
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -452,6 +453,92 @@ local function newBuf()
   msg = TR("new buffer", "新缓冲区")
 end
 
+local WORD_EXAMPLE = [=[
+# MiniOS 办公套件使用指南
+## 版本 1.0 | 适用于 MiniOS 终端环境
+
+---
+
+## 一、简介
+MiniOS 办公套件是一组**轻量、离线可用**的终端办公应用，包含文档、表格、演示和思维导图工具。所有文件都保存在本机磁盘中，也可以通过 fm 文件管理器查看和运行。
+
+> 设计目标：用键盘完成从记录想法到正式汇报的全过程。
+
+---
+
+## 二、应用一览
+
+### 1. word 文档编辑
+- 支持 # 一级标题、## 二级标题、### 三级标题
+- 支持 - 无序列表与 > 引用
+- 支持 **加粗**、*斜体* 和 `等宽代码`
+- 按 F5 进入预览排版，按 F9 打开菜单
+
+### 2. sheet 表格计算
+- 单元格支持中文与数字，可保存为 CSV
+- 公式以 = 开头，例如：`=SUM(B2:B5)`
+- 支持 SUM、AVG、MIN、MAX、COUNT、PRODUCT、ABS、ROUND、SQRT 等函数
+
+### 3. ppt 幻灯片演示
+- 使用 --- 分隔每一页幻灯片
+- 支持标题页、要点、引用、代码块和演讲者备注
+- 按 F5 从当前页开始演示，按 F1 查看帮助
+
+### 4. mindmap 思维导图
+- 使用两个空格表示下一级缩进
+- 按 F5 可预览树形结构
+- 适合整理计划、知识体系和会议提纲
+
+---
+
+## 三、快速开始
+
+1. 在 MiniOS 终端输入 `word` 打开默认文档
+2. 输入 `word example` 可加载内置完整示例
+3. 在任意办公应用中按 F9 打开菜单，选择 e 加载示例
+4. 编辑完成后按 F9，再按 s 保存；未命名时会提示输入文件名
+5. 按 F5 预览排版，按 F9 再按 q 退出
+
+## 四、编辑技巧
+- 方向键移动光标，Home 到行首，End 到行尾
+- PgUp / PgDn 翻页，回车换行，退格删除前一个字符
+- Tab 插入缩进，方便编写提纲
+- 输入支持中文、繁体中文和常见 Unicode 字符
+
+> 提示：示例文件只是一个开始，你可以另存为自己的文档后自由修改。
+
+---
+
+## 五、常用文件约定
+- word 默认文件：/document.doc
+- sheet 默认文件：/sheet.csv
+- ppt 默认文件：/slides.ppt
+- mindmap 默认文件：/mindmap.map
+- notepad 默认文件：/notes.txt
+
+## 六、常见问题
+**问：文件保存在哪里？**
+答：保存在 MiniOS 当前磁盘的文件系统中，可以使用 fm 查看和管理。
+
+**问：保存失败怎么办？**
+答：检查磁盘剩余空间，或使用 pkg 的空间检测功能查看可用位置。
+
+**问：如何分享文档？**
+答：可以把文件保存到共享路径，或通过 chat 应用发送内容。
+
+---
+
+## 七、结语
+希望 MiniOS 办公套件能帮助你更专注地整理思路、记录内容和展示成果。现在，试着修改这份示例并保存一个新文件吧！
+]=]
+
+local function loadExample()
+  T = split(WORD_EXAMPLE)
+  fn = "" dirty = false
+  cy, cx, top, hoff = 1, 1, 1, 0
+  msg = TR("example loaded - edit and save as your own file", "已加载内置示例（可编辑后另存为）")
+end
+
 local function find()
   local needle = ask(TR("Find: ", "查找: "), "")
   if not needle or needle == "" then return end
@@ -473,8 +560,8 @@ local function find()
 end
 
 local function manage()
-  bar(TR(" F9 menu: s save  a save as  o open  n new  f find  p preview  q quit  c cancel",
-    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  f 查找  p 预览  q 退出  c 取消"))
+  bar(TR(" F9 menu: s save  a save as  o open  n new  e example  f find  p preview  q quit  c cancel",
+    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  e 示例  f 查找  p 预览  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
@@ -505,6 +592,14 @@ local function manage()
         if not saveAs(fn) then return "stay" end
       elseif r == "c" then return "stay" end
       newBuf()
+      return "stay"
+    elseif ch == "e" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      loadExample()
       return "stay"
     elseif ch == "f" then
       find()
@@ -539,7 +634,11 @@ D.word = function(a)
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
-  loadFile(arg ~= "" and arg or "/document.doc")
+  if arg:lower() == "example" then
+    loadExample()
+  else
+    loadFile(arg ~= "" and arg or "/document.doc")
+  end
   local need = true
   while true do
     if need then

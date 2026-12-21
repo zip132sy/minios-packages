@@ -1,4 +1,5 @@
--- notepad 1.6 - full-screen notepad with open/save and UTF-8/Chinese input (adds: notepad; deps: ui)
+-- notepad 1.7 - full-screen notepad with open/save, built-in example and UTF-8/Chinese input (adds: notepad; deps: ui)
+-- Usage: notepad [file|example]   Menu (F9): s save a save as o open n new e example q quit c cancel
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -208,8 +209,85 @@ local function newBuf()
   msg = TR("new buffer", "新缓冲区")
 end
 
+local NOTEPAD_EXAMPLE = [=[
+MiniOS 办公套件 · 快速备忘
+========================================
+版本：1.0
+适用：word / sheet / ppt / mindmap / notepad
+
+【一、常用快捷键】
+F9        打开当前应用菜单
+e         在 F9 菜单中加载内置完整示例
+F5        预览（word / ppt / mindmap）
+方向键    移动光标或选择菜单项目
+回车      换行、确认输入或编辑单元格
+退格      删除光标前一个字符
+PgUp/PgDn 向上/向下翻页
+Home/End  行首/行尾
+
+【二、办公应用及默认文件】
+word      /document.doc   文档编写与排版预览
+sheet     /sheet.csv      表格与公式计算
+ppt       /slides.ppt     幻灯片编辑与演示
+mindmap   /mindmap.map    思维导图大纲与预览
+notepad   /notes.txt      纯文本便签与备忘
+
+【三、保存与打开】
+1. 按 F9 打开菜单
+2. 按 s 保存当前文件；未命名时会询问文件名
+3. 按 a 另存为其他文件名
+4. 按 o 打开已有文件
+5. 按 n 新建空白文件
+6. 按 e 加载内置示例（可直接修改并另存）
+7. 按 q 退出；如有未保存修改会询问是否保存
+
+【四、内置示例内容】
+1. word 示例：说明文档格式、标题、列表、引用、行内样式、预览与保存
+2. sheet 示例：项目预算表，包含预算、实际、差额、合计、平均、最高和公式示例
+3. ppt 示例：完整演讲幻灯片，包含主题、标题页、要点页、代码块、备注与结束页
+4. mindmap 示例：MiniOS 项目规划思维导图，包含目标、用户、应用、架构、计划与验收
+5. notepad 示例：本文件，包含快捷键、应用说明与操作步骤
+
+【五、常用表格函数】
+SUM    求和           =SUM(E3:E7)
+AVG    平均值         =AVG(E3:E7)
+MIN    最小值         =MIN(G3:G7)
+MAX    最大值         =MAX(E3:E7)
+COUNT  计数           =COUNT(G3:G7)
+ROUND  四舍五入       =ROUND(AVG(E3:E7),2)
+PRODUCT 乘积          =PRODUCT(B2:B4)
+ABS    绝对值         =ABS(G3)
+SQRT   平方根         =SQRT(E3)
+
+【六、文件管理】
+在终端输入 fm 打开文件管理器：
+- 方向键选择文件
+- 回车查看文本内容
+- x 运行 .lua 文件（1 作为 Lua 脚本，2 作为 MiniOS 应用）
+- 文件列表右侧显示文件大小，空文件显示 0B
+
+【七、中文输入】
+所有办公应用都支持中文、繁体中文和常见 Unicode 字符输入。
+在编辑器中直接输入即可，退格键会按完整字符删除。
+
+【八、小提示】
+- 示例文件不会自动覆盖默认文件，可放心编辑
+- 磁盘空间不足时，pkg 会检测其他磁盘和 RAM 空间
+- 低色深或单色屏幕会自动切换为黑白字符显示
+
+现在，试着在下面写一条自己的备忘，然后按 F9 再按 a 另存为新文件！
+]=]
+
+local function loadExample()
+  T = split(NOTEPAD_EXAMPLE)
+  fn = "" dirty = false
+  cy, cx, top, hoff = 1, 1, 1, 0
+  msg = TR("example loaded - edit and save as your own file", "已加载内置示例（可编辑后另存为）")
+end
+
 local function manage()
-  bar(TR(" F9 menu: s save  a save as  o open  n new  q quit  c cancel", " F9 菜单: s 保存  a 另存为  o 打开  n 新建  q 退出  c 取消"))
+  bar(TR(" F9 menu: s save  a save as  o open  n new  e example  q quit  c cancel",
+    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  e 示例  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
@@ -241,6 +319,14 @@ local function manage()
       elseif r == "c" then return "stay" end
       newBuf()
       return "stay"
+    elseif ch == "e" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      loadExample()
+      return "stay"
     elseif ch == "q" then
       if not dirty then return "quit" end
       local r = confirm()
@@ -267,7 +353,11 @@ end
 D.notepad = function(a)
   g = UI.canvas()
   local arg = (a or ""):match("^%s*(.-)%s*$")
-  loadFile(arg ~= "" and arg or "/notes.txt")
+  if arg:lower() == "example" then
+    loadExample()
+  else
+    loadFile(arg ~= "" and arg or "/notes.txt")
+  end
   local need = true
   while true do
     if need then

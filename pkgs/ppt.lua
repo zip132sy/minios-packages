@@ -1,6 +1,6 @@
--- ppt 1.6 - practical terminal slide deck editor and presenter with command menu, help guide,
--- speaker notes, presenter timer/black-screen, slide management and 5 themes (adds: ppt; deps: ui)
--- Usage: ppt [file]   (default /slides.ppt; slides are separated by ---)
+-- ppt 1.7 - practical terminal slide deck editor and presenter with command menu, help guide,
+-- built-in example, speaker notes, presenter timer/black-screen, slide management and 5 themes (adds: ppt; deps: ui)
+-- Usage: ppt [file|example]   (default /slides.ppt; slides are separated by ---)
 -- Markup: # title, ## subtitle, - bullet (indent for sub-bullets), 1. numbered item,
 --         > quote, ``` code block, // speaker note, @layout: title|content|section,
 --         @theme: midnight|ocean|amber|forest|paper
@@ -159,6 +159,7 @@ local function bar(s)
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0, cut(s .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
+  g.flush()
 end
 
 -- ---------- deck parsing ----------
@@ -572,10 +573,11 @@ local function helpLines()
     TR("== COMMAND MENU ==", "== 命令菜单 =="),
     TR("Play from current (P) / from first slide (B)", "从当前页演示 (P) / 从第一页演示 (B)"),
     TR("Save (S), Save as (A), Open (O), New deck (N)", "保存 (S)、另存为 (A)、打开 (O)、新建 (N)"),
+    TR("Load built-in example (E): a complete demo deck with notes and code", "加载内置示例 (E)：包含备注与代码块的完整演示"),
     TR("Theme next (T), Insert slide (I), Duplicate slide (D)", "切换主题 (T)、插入新页 (I)、复制当前页 (D)"),
     TR("Move slide up (U), Move slide down (J), Delete slide (X)", "上移当前页 (U)、下移当前页 (J)、删除当前页 (X)"),
     TR("Slide overview (V), Help (H), Quit (Q), Close (Esc)", "幻灯片总览 (V)、帮助 (H)、退出 (Q)、关闭 (Esc)"),
-    TR("Menu: Up/Down select, Enter run, or press the shortcut letter", "菜单: 上下键选择，回车执行，或直接按对应字母快捷键"),
+    TR("Menu: Up/Down select, Enter run, shortcut letters; Esc/F9/Backspace closes", "菜单: 上下键选择，回车执行，也可按快捷键字母；Esc/F9/退格 关闭"),
     "",
     TR("== PRESENTER KEYS ==", "== 演示快捷键 =="),
     TR("Left / Right / PgUp / PgDn : previous / next slide", "左 / 右 / PgUp / PgDn : 上一页 / 下一页"),
@@ -803,7 +805,7 @@ local function redraw()
   g.setBackground(BLACK) g.setForeground(WHITE)
   local hint = TR(" Esc/F9: menu  F1: help  F5: play  F6: new  F7: dup  F8: list  [ ] slide",
     " Esc/F9 菜单  F1 帮助  F5 演示  F6 新页  F7 复制  F8 总览  [ ] 翻页")
-  if msg ~= "" then hint = hint .. "   " .. msg end
+  if msg ~= "" then hint = msg .. "   " .. hint end
   g.setForeground(mono and WHITE or theme.muted)
   g.set(1, H0, cut(hint, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
@@ -897,6 +899,119 @@ local function newBuf()
   cy, cx, top, hoff = 1, 1, 1, 0
   applyThemeRuntime("midnight")
   msg = TR("new buffer", "新缓冲区")
+end
+
+local PPT_EXAMPLE = [=[
+@theme: ocean
+@layout: title
+# MiniOS 终端办公套件
+## 从文档到演示的一站式工作流
+// 开场：介绍 MiniOS 办公套件的组成
+// 建议停留约 30 秒，说明本次分享的目标
+
+---
+@layout: content
+# 目录
+- 为什么选择 MiniOS 办公套件
+  - 轻量、离线可用、纯键盘操作
+  - 支持中文与繁体中文输入
+- 核心应用一览
+  1. word：文档编写与排版预览
+  2. sheet：表格与公式计算
+  3. ppt：幻灯片编辑与演示
+  4. mindmap：思维导图整理思路
+- 实战工作流：完成一份项目周报
+
+---
+@layout: content
+# 核心应用：word 文档编辑
+- 支持多级标题
+  - 一级标题 #，二级标题 ##，三级标题 ###
+- 支持列表与引用
+  - 无序列表、引用块、水平分隔线
+- 支持行内样式
+  - **加粗**、*斜体*、`等宽代码`
+- F5 预览排版效果，F9 菜单保存或另存为
+> 提示：示例文件可编辑后另存为自己的文档
+
+---
+@layout: content
+# 核心应用：sheet 表格计算
+- 单元格支持中文与数字，可保存为 CSV
+- 公式以 = 开头
+  - 四则运算、括号、百分号与乘方
+  - 常用函数：SUM、AVG、MIN、MAX、COUNT、PRODUCT
+  - 数学函数：ABS、ROUND、SQRT、INT、CEIL
+- 示例：项目预算表
+```
+项目,预算,实际,差额
+网站,1200,1150,=B2-C2
+服务器,2400,2600,=B3-C3
+合计,=SUM(B2:B3),=SUM(C2:C3),=SUM(D2:D3)
+```
+// 演示时可以切换到 sheet 打开预算表示例
+
+---
+@layout: content
+# 核心应用：mindmap 思维导图
+- 使用两个空格表示下一级缩进
+- 示例结构：
+  - 项目启动
+    - 目标与范围
+    - 成员分工
+  - 开发阶段
+    - 界面设计
+    - 功能实现
+    - 测试验收
+  - 发布上线
+    - 部署检查
+    - 用户反馈
+- F5 预览树形结构，F9 菜单保存
+- 适合整理计划、知识体系与会议提纲
+
+---
+# 工作流：完成一份项目周报
+1. 用 mindmap 梳理本周进展与问题
+2. 用 word 编写周报正文
+3. 用 sheet 汇总工时与预算
+4. 用 ppt 制作汇报幻灯片
+5. 保存到本地磁盘或通过 chat 分享
+> 提示：每个应用都内置完整示例，可在 F9 菜单中选择示例
+
+---
+# 演示与编辑技巧
+- 编辑器：方向键移动，回车换行，退格删除
+- [ / ] 跳转上一页 / 下一页，F8 查看幻灯片总览
+- F5 从当前页演示，B 键黑白屏，N 键显示演讲者备注
+- 演示中左右翻页，上下滚动，T 键切换主题，H 键查看帮助
+- 保存：F9 菜单选择 S 保存或 A 另存为
+
+---
+@layout: quote
+# 好的工具应该让思路更清晰，而不是增加负担。
+## MiniOS 办公套件设计原则
+- 本地优先：文件保存在自己的磁盘
+- 键盘优先：常用操作都有快捷键
+- 兼容优先：低色深与单色屏幕也能正常显示
+
+---
+@layout: title
+# 谢谢观看
+## 按 Q 返回编辑器，按 F1 查看完整帮助
+// 结束页：邀请观众自己打开示例并尝试编辑保存
+]=]
+
+local function loadExample()
+  T = split(PPT_EXAMPLE)
+  fn = "" dirty = false
+  cy, cx, top, hoff = 1, 1, 1, 0
+  local th = nil
+  for _, l in ipairs(T) do
+    local nm = trim(l):match("^@theme:%s*(%S+)")
+    if nm and THEMES[nm] then th = nm end
+  end
+  applyThemeRuntime(th or "ocean")
+  msg = TR("example loaded - press F5 to present", "已加载内置示例（按 F5 演示）")
 end
 
 local function currentSlideRange()
@@ -1060,6 +1175,7 @@ local function menuItems()
     { key = "a", label = TR("Save as...", "另存为..."), hint = "A" },
     { key = "o", label = TR("Open...", "打开..."), hint = "O" },
     { key = "n", label = TR("New deck", "新建演示文稿"), hint = "N" },
+    { key = "e", label = TR("Load built-in example", "加载内置示例"), hint = "E" },
     { key = "t", label = TR("Theme: %s (next)", "主题: %s (切换)", themeName), hint = "T" },
     { key = "i", label = TR("Insert slide break", "插入新页分隔"), hint = "I / F6" },
     { key = "d", label = TR("Duplicate slide", "复制当前页"), hint = "D / F7" },
@@ -1113,8 +1229,8 @@ local function drawCommandMenu(items, sel, topIdx)
     end
   end
   bg(bgc) fg(tc("muted"))
-  g.set(3, H0 - 1, cut(TR("Up/Down select  Enter run  shortcut letters work  Esc close",
-    "上下选择 回车执行 也可按快捷键字母 Esc 关闭"), innerW))
+  g.set(3, H0 - 1, cut(TR("Up/Down select  Enter run  shortcut letters  Esc/Backspace close",
+    "上下选择 回车执行 也可按快捷键字母 Esc/退格 关闭"), innerW))
   bg(bgc) fg(WHITE)
   g.flush()
 end
@@ -1132,7 +1248,8 @@ local function runCommandMenu(startSel)
     local c, k = pk()
     if c or k then
       local ch = chof(c)
-      if k == 1 or c == 1 or c == 27 or ch == "m" or k == 67 or k == 68 then return nil end
+      if k == 1 or c == 1 or c == 27 or ch == "m" or k == 67 or k == 68
+        or k == 14 or c == 14 or k == 8 or c == 8 or c == 127 then return nil end
       if k == 28 or k == 156 or c == 13 or c == 28 then return items[sel].key end
       if k == 200 or c == 200 then sel = sel > 1 and sel - 1 or #items
       elseif k == 208 or c == 208 then sel = sel < #items and sel + 1 or 1
@@ -1184,6 +1301,14 @@ local function manage()
       if not saveAs(fn) then return "stay" end
     elseif r == "c" then return "stay" end
     newBuf()
+    return "stay"
+  elseif key == "e" then
+    local r = "n"
+    if dirty then r = confirm() end
+    if r == "y" then
+      if not saveAs(fn) then return "stay" end
+    elseif r == "c" then return "stay" end
+    loadExample()
     return "stay"
   elseif key == "p" or key == "b" then
     local slides = parseSlides()
@@ -1253,7 +1378,11 @@ D.ppt = function(a)
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
-  loadFile(arg ~= "" and arg or "/slides.ppt")
+  if arg:lower() == "example" then
+    loadExample()
+  else
+    loadFile(arg ~= "" and arg or "/slides.ppt")
+  end
   local need = true
   while true do
     if need then

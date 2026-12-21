@@ -1,6 +1,7 @@
--- sheet 1.5 - spreadsheet with formulas, UTF-8/Chinese cell text and CSV save/load (adds: sheet; deps: ui)
--- Usage: sheet [file]
+-- sheet 1.6 - spreadsheet with formulas, UTF-8/Chinese cell text, built-in example and CSV save/load (adds: sheet; deps: ui)
+-- Usage: sheet [file|example]
 -- Formulas start with =, support A1 refs, ranges A1:B3 and SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT
+-- Menu (F9): s save a save as o open n new e example q quit c cancel
 local realG = fd("gpu")
 if not realG then return end
 local W0, H0 = realG.getResolution()
@@ -567,6 +568,37 @@ local function newSheet()
   msg = TR("new sheet", "新工作表")
 end
 
+local SHEET_EXAMPLE = [=[
+MiniOS 项目预算表,,,,,,,,
+序号,项目,类别,负责人,预算,实际,差额,状态,备注
+1,网站改版,设计,张三,1200,1150,=E3-F3,正常,已完成
+2,服务器托管,运维,李四,2400,2600,=E4-F4,超支,需复核
+3,软件许可,采购,王五,800,760,=E5-F5,正常,已付款
+4,差旅费用,行政,赵六,500,620,=E6-F6,超支,需审批
+5,设备折旧,财务,钱七,350,350,=E7-F7,正常,按计划
+6,合计,,,=SUM(E3:E7),=SUM(F3:F7),=SUM(G3:G7),=COUNT(G3:G7),项目数量
+7,平均值,,,=AVG(E3:E7),=AVG(F3:F7),=AVG(G3:G7),=MIN(G3:G7),最小差额
+8,最高值,,,=MAX(E3:E7),=MAX(F3:F7),=MAX(G3:G7),=ROUND(AVG(E3:E7),2),平均预算
+说明,修改 E3:F7 的预算或实际金额后 合计与公式会自动重算,,,,,,
+公式示例,=SUM(E3:E7),=AVG(E3:E7),=MIN(G3:G7),=MAX(E3:E7),=COUNT(G3:G7),=ROUND(AVG(E3:E7),2)
+其他函数,PRODUCT,ABS,SQRT,INT,FLOOR,CEIL,,,, 
+]=]
+
+local function loadExample()
+  cells = {}
+  cr, cc, topR, leftC = 1, 1, 1, 1
+  fn = "" dirty = false
+  local rows = parseCSV(SHEET_EXAMPLE)
+  for r, row in ipairs(rows) do
+    if r <= MAXR then
+      for c, v in ipairs(row) do
+        if c <= MAXC and v ~= "" then setRaw(r, c, v) end
+      end
+    end
+  end
+  msg = TR("example loaded - edit and save as your own file", "已加载内置示例（可编辑后另存为）")
+end
+
 local function editCell()
   local raw = rawCell(cr, cc)
   local s = ask(colName(cc) .. cr .. ": ", raw)
@@ -655,8 +687,8 @@ local function draw()
 end
 
 local function manage()
-  bar(TR(" F9 menu: s save  a save as  o open  n new  q quit  c cancel",
-    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  q 退出  c 取消"))
+  bar(TR(" F9 menu: s save  a save as  o open  n new  e example  q quit  c cancel",
+    " F9 菜单: s 保存  a 另存为  o 打开  n 新建  e 示例  q 退出  c 取消"))
   while true do
     local c, k = pk()
     local ch = chof(c)
@@ -688,6 +720,14 @@ local function manage()
       elseif r == "c" then return "stay" end
       newSheet()
       return "stay"
+    elseif ch == "e" then
+      local r = "n"
+      if dirty then r = confirm() end
+      if r == "y" then
+        if not saveAs(fn) then return "stay" end
+      elseif r == "c" then return "stay" end
+      loadExample()
+      return "stay"
     elseif ch == "q" then
       if not dirty then return "quit" end
       local r = confirm()
@@ -709,7 +749,11 @@ D.sheet = function(a)
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
-  loadFile(arg ~= "" and arg or "/sheet.csv")
+  if arg:lower() == "example" then
+    loadExample()
+  else
+    loadFile(arg ~= "" and arg or "/sheet.csv")
+  end
   local need = true
   local visRows = math.max(1, H0 - 3)
   while true do
