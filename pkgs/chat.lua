@@ -1,4 +1,4 @@
--- chat 1.14 - MiniOS social: centered loading spinner, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.15 - MiniOS social: centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -198,9 +198,9 @@ local function loadState()
   if ss then
     for line in ss:gmatch("[^\n]+") do
       local k, v = line:match("^([%w_]+)=(.*)$")
-      if k == "uid" then ST.uid = v
+      if k == "uid" and v ~= "" then ST.uid = v
       elseif k == "username" then ST.username = v
-      elseif k == "token" then ST.token = v end
+      elseif k == "token" and v ~= "" then ST.token = v end
     end
   end
 end
@@ -219,7 +219,9 @@ end
 
 loadState()
 
-local function isLogin() return ST.token ~= nil and ST.uid ~= nil end
+local function isLogin()
+  return type(ST.token) == "string" and ST.token ~= "" and type(ST.uid) == "string" and ST.uid ~= ""
+end
 local function clearAuth()
   ST.uid, ST.username, ST.token = nil, nil, nil
   saveSession()
@@ -291,74 +293,94 @@ end
 local function apiRaw(method, path, body)
   local it = fd("internet")
   if not it then return nil, TR("no internet", "无网络") end
-  -- Cloudflare rejects the Java/1.x default User-Agent used by OpenComputers'
-  -- internet card with 403 (error 1010), so always send a custom one.
-  local headers = {
-    ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.14",
-  }
-  if ST.token then
-    headers["Authorization"] = "Bearer " .. ST.token
-    headers["X-Token"] = ST.token
-  end
   local post = false
   if method == "POST" then post = jenc(body or {}) end
-  -- Pass false instead of nil for GET body so the headers table keeps its
-  -- argument slot on OpenComputers (nil placeholders can be dropped there).
-  local h, e = it.request(ST.base .. path, post, headers)
-  if not h then return nil, tostring(e or TR("request failed", "请求失败")) end
-  -- OpenComputers returns a handle immediately; wait for the response before
-  -- reading. finishConnect can throw on failed HTTP status codes (4xx/5xx).
-  local connErr
-  if h.finishConnect then
-    for _ = 1, 200 do
-      local ok, ready = pcall(h.finishConnect)
-      if not ok then connErr = tostring(ready) break end
-      if ready then break end
-      computer.pullSignal(0.05)
-      spinTick()
+  -- Cloudflare rejects the Java/1.x default User-Agent used by OpenComputers'
+  -- internet card with 403 (error 1010), so always send a custom one.
+  local useQueryToken = false
+  local lastCode, lastData
+  for attempt = 1, 2 do
+    local headers = {
+      ["Content-Type"] = "application/json",
+      ["User-Agent"] = "MiniOS-Chat/1.15",
+    }
+    if ST.token then
+      headers["Authorization"] = "Bearer " .. ST.token
+      headers["X-Token"] = ST.token
+    end
+    local url = ST.base .. path
+    if useQueryToken and ST.token then
+      url = url .. (path:find("?", 1, true) and "&" or "?") .. "_token=" .. urlq(ST.token)
+    end
+    -- Pass false instead of nil for GET body so the headers table keeps its
+    -- argument slot on OpenComputers (nil placeholders can be dropped there).
+    local h, e = it.request(url, post, headers)
+    if not h then
+      if useQueryToken then break end
+      return nil, tostring(e or TR("request failed", "请求失败"))
+    end
+    -- OpenComputers returns a handle immediately; wait for the response before
+    -- reading. finishConnect can throw on failed HTTP status codes (4xx/5xx).
+    local connErr
+    if h.finishConnect then
+      for _ = 1, 200 do
+        local ok, ready = pcall(h.finishConnect)
+        if not ok then connErr = tostring(ready) break end
+        if ready then break end
+        computer.pullSignal(0.05)
+        spinTick()
+      end
+    end
+    local code
+    if h.response then
+      local ok, c = pcall(h.response)
+      if ok and type(c) == "number" then code = c end
+    end
+    if not code and connErr then code = errCodeFromText(connErr) end
+    local chunks, k, readErr = {}, 0, nil
+    while k < 600 do
+      local ok, chunk = pcall(h.read, 4096)
+      if not ok then readErr = tostring(chunk) break end
+      if chunk == nil then break end
+      if chunk ~= "" then chunks[#chunks + 1] = chunk end
+      k = k + 1
+      if chunk == "" then computer.pullSignal(0.05) spinTick() end
+    end
+    pcall(h.close)
+    local raw = table.concat(chunks)
+    local okj, data = pcall(jdec, raw)
+    if not okj or type(data) ~= "table" then data = nil end
+    if not code then
+      if readErr and not connErr then connErr = readErr end
+      return nil, TR("request failed: ", "请求失败: ") .. tostring(connErr or TR("no response", "无响应"))
+    end
+    -- Some OpenComputers setups drop custom HTTP headers on the internet card.
+    -- If an authenticated call comes back 401, retry once with the token in the
+    -- query string so the server can still identify the session.
+    if code == 401 and ST.token and path ~= "/login" and path ~= "/register" and not useQueryToken then
+      useQueryToken = true
+      lastCode, lastData = code, data or {}
+    else
+      -- Keep the saved session on 401: a single rejected request (wrong server,
+      -- temporary proxy/auth problem) must not silently turn the user into a guest.
+      -- Only an explicit logout or a new login/register changes the session.
+      if code == 401 and ST.token and path ~= "/login" and path ~= "/register" then
+        return nil, statusErr(code), code, data or {}
+      end
+      if code < 200 or code >= 300 or (data and data.ok == false) then
+        local msg = data and data.error and tostring(data.error) or readErr or statusErr(code)
+        if code == 401 and not (data and data.error) and (path == "/login" or path == "/register") then
+          msg = TR("account/UID or password incorrect", "账号/UID 或密码错误")
+        end
+        return nil, msg, code, data or {}
+      end
+      if not data then
+        return nil, TR("invalid server response (not JSON)", "服务器返回内容无法解析"), code
+      end
+      return data
     end
   end
-  local code
-  if h.response then
-    local ok, c = pcall(h.response)
-    if ok and type(c) == "number" then code = c end
-  end
-  if not code and connErr then code = errCodeFromText(connErr) end
-  local chunks, k, readErr = {}, 0, nil
-  while k < 600 do
-    local ok, chunk = pcall(h.read, 4096)
-    if not ok then readErr = tostring(chunk) break end
-    if chunk == nil then break end
-    if chunk ~= "" then chunks[#chunks + 1] = chunk end
-    k = k + 1
-    if chunk == "" then computer.pullSignal(0.05) spinTick() end
-  end
-  pcall(h.close)
-  local raw = table.concat(chunks)
-  local okj, data = pcall(jdec, raw)
-  if not okj or type(data) ~= "table" then data = nil end
-  if not code then
-    if readErr and not connErr then connErr = readErr end
-    return nil, TR("request failed: ", "请求失败: ") .. tostring(connErr or TR("no response", "无响应"))
-  end
-  -- Keep the saved session on 401: a single rejected request (wrong server,
-  -- temporary proxy/auth problem) must not silently turn the user into a guest.
-  -- Only an explicit logout or a new login/register changes the session.
-  if code == 401 and ST.token and path ~= "/login" and path ~= "/register" then
-    return nil, statusErr(code), code, data or {}
-  end
-  if code < 200 or code >= 300 or (data and data.ok == false) then
-    local msg = data and data.error and tostring(data.error) or readErr or statusErr(code)
-    if code == 401 and not (data and data.error) and (path == "/login" or path == "/register") then
-      msg = TR("account/UID or password incorrect", "账号/UID 或密码错误")
-    end
-    return nil, msg, code, data or {}
-  end
-  if not data then
-    return nil, TR("invalid server response (not JSON)", "服务器返回内容无法解析"), code
-  end
-  return data
+  return nil, statusErr(lastCode or 401), lastCode or 401, lastData or {}
 end
 
 local pack = table.pack or function(...) return { n = select("#", ...), ... } end
