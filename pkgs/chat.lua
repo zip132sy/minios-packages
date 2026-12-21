@@ -1,4 +1,4 @@
--- chat 1.13 - MiniOS social: feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.14 - MiniOS social: centered loading spinner, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -253,15 +253,18 @@ end
 
 -- ---------- loading spinner ----------
 local SPIN_FRAMES = { "|", "/", "-", "\\" }
+local SPIN_W = 12
+local SPIN_X = math.max(1, math.floor((W0 - SPIN_W) / 2) + 1)
+local SPIN_Y = math.max(1, math.ceil(H0 / 2))
 local spinActive, spinN = false, 0
+local forceSpin = false
 local function spinDraw()
   if not g then return end
   local f = SPIN_FRAMES[(spinN % 4) + 1]
-  local txt = cut(TR(" loading ", " 加载中 ") .. f .. " ", 12)
-  local x = math.max(1, W0 - 11)
+  local txt = cut(TR(" loading ", " 加载中 ") .. f .. " ", SPIN_W)
   if g.setBackground then g.setBackground(0x1F2937) end
   if g.setForeground then g.setForeground(0xFFD166) end
-  g.set(x, H0, txt .. string.rep(" ", math.max(0, 12 - strw(txt))))
+  g.set(SPIN_X, SPIN_Y, txt .. string.rep(" ", math.max(0, SPIN_W - strw(txt))))
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
 end
@@ -279,11 +282,10 @@ local function spinStop()
   if not spinActive then return end
   spinActive = false
   if not g then return end
-  local x = math.max(1, W0 - 11)
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
-  g.set(x, H0, "            ")
-  forceH0 = true
+  g.set(SPIN_X, SPIN_Y, string.rep(" ", SPIN_W))
+  forceSpin = true
 end
 
 local function apiRaw(method, path, body)
@@ -293,7 +295,7 @@ local function apiRaw(method, path, body)
   -- internet card with 403 (error 1010), so always send a custom one.
   local headers = {
     ["Content-Type"] = "application/json",
-    ["User-Agent"] = "MiniOS-Chat/1.13",
+    ["User-Agent"] = "MiniOS-Chat/1.14",
   }
   if ST.token then
     headers["Authorization"] = "Bearer " .. ST.token
@@ -569,8 +571,14 @@ end
 local function frameFlush()
   local lines = {}
   for y = 1, H0 do lines[y] = table.concat(fLines[y]) end
-  local force = forceH0 and { [H0] = true } or nil
+  local force
+  if forceH0 or forceSpin then
+    force = {}
+    if forceH0 then force[H0] = true end
+    if forceSpin then force[SPIN_Y] = true end
+  end
   forceH0 = false
+  forceSpin = false
   if not screen then screen = makeScreen() end
   screen(lines, force)
 end

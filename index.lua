@@ -30,8 +30,8 @@ return {
     deps = { "ui" },
   },
   chat = {
-    ver = "1.13",
-    desc = "MiniOS social: seamless virtual-frame refresh (changed rows only), keeps saved session on rejected requests instead of logging out, lazy/fallback UI screen loading (safe during pkg update), Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
+    ver = "1.14",
+    desc = "MiniOS social: centered loading spinner, seamless virtual-frame refresh (changed rows only), keeps saved session on rejected requests instead of logging out, lazy/fallback UI screen loading (safe during pkg update), Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
     desc_zh = "MiniOS 社交：Markdown 动态、指定好友可见、唯一账号登录、UID 备用登录、好友/黑名单、群组、私聊",
     file = "pkgs/chat.lua",
     deps = { "ui" },
