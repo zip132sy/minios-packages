@@ -1,5 +1,6 @@
--- fm 1.3 - simple file manager (adds: fm; deps: ui)
+-- fm 1.4 - simple file manager with two-mode run (Lua script / MiniOS application) (adds: fm; deps: ui)
 -- Usage: fm [path]
+-- Keys: arrows move, enter open, x run .lua file (1 Lua script / 2 MiniOS app), backspace up, r reload, q quit
 local g = fd("gpu")
 if not g then return end
 local W0, H0 = g.getResolution()
@@ -27,6 +28,24 @@ end
 local function chof(c)
   if c and c >= 32 and c < 127 then return string.char(c):lower() end
   return ""
+end
+
+local function bg(c) if g.setBackground then g.setBackground(c) end end
+local function fg(c) if g.setForeground then g.setForeground(c) end end
+
+local function flat(s)
+  return (tostring(s or ""):gsub("%s+", " "))
+end
+
+local function resetScreen()
+  bg(0) fg(0xFFFFFF)
+  if UI and UI.clear then UI.clear() else L() end
+end
+
+local function waitReturn()
+  bg(0) fg(0xFFFFFF)
+  W(TR("Press any key to return to fm...", "按任意键返回文件管理..."))
+  pk()
 end
 
 local function listDir(path)
@@ -111,6 +130,112 @@ local function viewFile(path)
   end
 end
 
+local function askRunMode(path)
+  local items = {
+    { key = "script", title = TR("1. Run as Lua script", "1. 作为 Lua 脚本运行"),
+      desc = TR("Execute the file directly as Lua code", "直接作为 Lua 代码执行文件内容") },
+    { key = "app", title = TR("2. Run as MiniOS application", "2. 作为 MiniOS 应用程序运行"),
+      desc = TR("Load the file and launch its MiniOS command", "加载文件并启动对应的 MiniOS 应用命令") },
+  }
+  local sel = 1
+  local screen = UI.screen()
+  while true do
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add(TR("Run: ", "运行: ") .. cut(path, math.max(1, W0 - 6)))
+    add(string.rep("-", math.min(W0, 40)))
+    add("")
+    for i, it in ipairs(items) do
+      add((i == sel and "> " or "  ") .. it.title)
+      add("    " .. cut(it.desc, math.max(1, W0 - 4)))
+      add("")
+    end
+    add(TR("Up/Down select   Enter run   1/2 quick choose   Esc cancel",
+      "上下选择   回车运行   1/2 快速选择   Esc 取消"))
+    screen(out)
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" then return nil end
+      if k == 200 or c == 200 or ch == "w" or ch == "k" then
+        sel = sel > 1 and sel - 1 or #items
+      elseif k == 208 or c == 208 or ch == "s" or ch == "j" then
+        sel = sel < #items and sel + 1 or 1
+      elseif ch == "1" then return "script"
+      elseif ch == "2" then return "app"
+      elseif k == 28 or k == 156 or c == 13 or c == 28 or c == 32 or k == 57 or ch == " " then
+        return items[sel].key
+      end
+    end
+  end
+end
+
+local function runAsScript(path)
+  local src = R(path)
+  if src == nil then return false, TR("cannot read file", "无法读取文件") end
+  local chunk, err = load(src, "@" .. path, "t", _ENV)
+  if not chunk then return false, tostring(err) end
+  resetScreen()
+  local ok, e = pcall(chunk)
+  bg(0) fg(0xFFFFFF)
+  if ok then
+    W(TR("fm: script finished.\n", "fm: 脚本执行完毕。\n"))
+  else
+    W(TR("fm: script error: ", "fm: 脚本错误: ") .. flat(e) .. "\n")
+  end
+  waitReturn()
+  if UI and UI.invalidate then UI.invalidate() end
+  if ok then return true, "" end
+  return false, flat(e)
+end
+
+local function runAsApp(path)
+  local fileName = path:match("([^/]+)$") or path
+  local appName = fileName:match("^(.-)%.[Ll][Uu][Aa]$") or fileName
+  local cmd = (D and type(D[appName]) == "function") and D[appName] or nil
+  if not cmd then
+    local src = R(path)
+    if src == nil then return false, TR("cannot read file", "无法读取文件") end
+    local chunk, err = load(src, "@" .. path, "t", _ENV)
+    if not chunk then return false, tostring(err) end
+    local before = {}
+    for k, v in pairs(D) do before[k] = v end
+    local ok, e = pcall(chunk)
+    if not ok then
+      resetScreen()
+      bg(0) fg(0xFFFFFF)
+      W(TR("fm: app load error: ", "fm: 应用加载错误: ") .. flat(e) .. "\n")
+      waitReturn()
+      return false, flat(e)
+    end
+    cmd = (type(D[appName]) == "function") and D[appName] or nil
+    if not cmd then
+      local added = {}
+      for k, v in pairs(D) do
+        if type(v) == "function" and before[k] ~= v then added[#added + 1] = k end
+      end
+      table.sort(added)
+      if #added == 1 then
+        appName = added[1]
+        cmd = D[appName]
+      end
+    end
+  end
+  if not cmd then
+    return false, TR("no MiniOS command named '", "找不到对应的 MiniOS 命令: ") .. appName .. "'"
+  end
+  resetScreen()
+  local ok, e = pcall(cmd, "")
+  bg(0) fg(0xFFFFFF)
+  if not ok then
+    W(TR("fm: app error: ", "fm: 应用错误: ") .. flat(e) .. "\n")
+  end
+  waitReturn()
+  if UI and UI.invalidate then UI.invalidate() end
+  if ok then return true, appName end
+  return false, flat(e)
+end
+
 D.fm = function(a)
   local arg = (a or ""):match("^%s*(.-)%s*$")
   if arg ~= "" then
@@ -123,6 +248,7 @@ D.fm = function(a)
   if not cwd or cwd == "" then cwd = "/" end
   cursor = 1
   reload()
+  local notice = ""
   local screen = UI.screen()
   local function draw()
     local out = {}
@@ -137,14 +263,20 @@ D.fm = function(a)
       local prefix = i == cursor and "> " or "  "
       add(prefix .. e.name .. (e.dir and "/" or ""))
     end
-    add(TR("%d/%d  arrows move  enter open  backspace up  r reload  q quit", "%d/%d  方向键 移动  回车 打开  退格 上级  r 刷新  q 退出",
-      cursor, #entries))
+    if notice ~= "" then
+      add(cut(flat(notice), W0))
+    else
+      add(TR("%d/%d  arrows move  enter open  x run  backspace up  r reload  q quit",
+        "%d/%d  方向键 移动  回车 打开  x 运行  退格 上级  r 刷新  q 退出",
+        cursor, #entries))
+    end
     screen(out)
   end
   while true do
     draw()
     local c, k = pk()
     if c or k then
+      notice = ""
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break end
       if k == 200 or c == 200 or ch == "k" then
@@ -169,6 +301,33 @@ D.fm = function(a)
             else
               viewFile(p)
             end
+          end
+        end
+      elseif ch == "x" then
+        local e = entries[cursor]
+        if not e or e.up then
+          notice = TR("select a file to run", "请选择一个要运行的文件")
+        elseif e.dir then
+          notice = TR("select a file, not a folder", "请选择文件而不是文件夹")
+        elseif not e.name:lower():match("%.lua$") then
+          notice = TR("only .lua files can be run", "只能运行 .lua 文件")
+        else
+          local p = join(cwd, e.name)
+          local mode = askRunMode(p)
+          if mode == "script" then
+            local ok, err = runAsScript(p)
+            if not ok then notice = "script error: " .. tostring(err) end
+          elseif mode == "app" then
+            local ok, info = runAsApp(p)
+            if ok then
+              notice = TR("ran ", "已运行 ") .. tostring(info)
+            else
+              notice = TR("app error: ", "应用错误: ") .. tostring(info)
+            end
+          end
+          if mode then
+            reload()
+            if UI and UI.invalidate then UI.invalidate() end
           end
         end
       elseif ch == "r" then
