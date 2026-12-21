@@ -1,4 +1,4 @@
--- mines 1.4 - minesweeper game with difficulty picker and flicker-free incremental redraw (adds: mines; deps: ui)
+-- mines 1.5 - minesweeper game with difficulty picker and flicker-free incremental redraw (adds: mines; deps: ui)
 -- Usage: mines [easy|medium|hard]   (no argument opens the difficulty menu)
 local g = fd("gpu")
 if not g then return end
@@ -168,6 +168,7 @@ end
 local cellCache, lastHeader, lastHelp = nil, nil, nil
 
 local function draw(full)
+  local mono = (UI and UI.mono and UI.mono()) or false
   local hy = oy + ny
   if hy > H0 then hy = H0 end
   local function putLine(y, txt)
@@ -196,25 +197,51 @@ local function draw(full)
     if not crow then crow = {} cellCache.cells[y] = crow end
     for x = 1, nx do
       local txt, fcol, bcol
-      if open[y][x] then
-        if mine[y][x] then
-          txt, fcol, bcol = " *", 0xFF4444, 0xA00000
-        elseif near[y][x] > 0 then
-          txt, fcol, bcol = " " .. near[y][x], NUMCOL[near[y][x]] or 0xFFFFFF, 0x222222
+      if mono then
+        -- Low depth / monochrome screens: white on black, inverse video for
+        -- the cursor; symbols (numbers, F, *, ##) replace color coding.
+        fcol, bcol = 0xFFFFFF, 0
+        if open[y][x] then
+          if mine[y][x] then
+            txt = " *"
+          elseif near[y][x] > 0 then
+            txt = " " .. near[y][x]
+          else
+            txt = "  "
+          end
+        elseif flag[y][x] then
+          txt = " F"
+        elseif exploded and mine[y][x] then
+          txt = " *"
+        elseif won and mine[y][x] then
+          txt = " F"
         else
-          txt, fcol, bcol = "  ", 0xFFFFFF, 0x222222
+          txt = "##"
         end
-      elseif flag[y][x] then
-        txt, fcol, bcol = " F", 0xFFFF00, 0x333333
-      elseif exploded and mine[y][x] then
-        txt, fcol, bcol = " *", 0xFF4444, 0xA00000
-      elseif won and mine[y][x] then
-        txt, fcol, bcol = " F", 0xFFFF00, 0x333333
+        if x == cx and y == cy and not won and not exploded then
+          bcol, fcol = 0xFFFFFF, 0
+        end
       else
-        txt, fcol, bcol = "##", 0xAAAAAA, 0x333333
-      end
-      if x == cx and y == cy and not won and not exploded then
-        bcol = 0x556677
+        if open[y][x] then
+          if mine[y][x] then
+            txt, fcol, bcol = " *", 0xFF4444, 0xA00000
+          elseif near[y][x] > 0 then
+            txt, fcol, bcol = " " .. near[y][x], NUMCOL[near[y][x]] or 0xFFFFFF, 0x222222
+          else
+            txt, fcol, bcol = "  ", 0xFFFFFF, 0x222222
+          end
+        elseif flag[y][x] then
+          txt, fcol, bcol = " F", 0xFFFF00, 0x333333
+        elseif exploded and mine[y][x] then
+          txt, fcol, bcol = " *", 0xFF4444, 0xA00000
+        elseif won and mine[y][x] then
+          txt, fcol, bcol = " F", 0xFFFF00, 0x333333
+        else
+          txt, fcol, bcol = "##", 0xAAAAAA, 0x333333
+        end
+        if x == cx and y == cy and not won and not exploded then
+          bcol = 0x556677
+        end
       end
       local old = crow[x]
       if not old or old[1] ~= txt or old[2] ~= fcol or old[3] ~= bcol then
@@ -241,6 +268,7 @@ local function draw(full)
 end
 
 local function pickLevel(cur)
+  local mono = (UI and UI.mono and UI.mono()) or false
   local sel = 1
   for i, n in ipairs(LEVEL_ORDER) do
     if n == cur then sel = i break end
@@ -250,19 +278,23 @@ local function pickLevel(cur)
     bg(0) fg(0xFFFFFF)
     clr()
     g.fill(1, 1, W0, H0, " ")
-    bg(0) fg(0x9CDCFE)
+    if mono then bg(0) fg(0xFFFFFF) else bg(0) fg(0x9CDCFE) end
     g.set(1, 1, cut(TR("Minesweeper - select difficulty", "扫雷 - 选择难度"), W0))
     for i, n in ipairs(LEVEL_ORDER) do
       local lv = LEVELS[n]
       local label = TR(LEVEL_LABEL[n][1], LEVEL_LABEL[n][2])
       local txt = string.format("%s %d. %-6s  %2dx%-2d  %2d %s",
         i == sel and ">" or " ", i, label, lv[1], lv[2], lv[3], TR("mines", "雷"))
-      if i == sel then bg(0x2563EB) fg(0xFFFFFF) else bg(0) fg(0xE6EDF3) end
+      if i == sel then
+        if mono then bg(0xFFFFFF) fg(0) else bg(0x2563EB) fg(0xFFFFFF) end
+      else
+        if mono then bg(0) fg(0xFFFFFF) else bg(0) fg(0xE6EDF3) end
+      end
       g.set(1, 2 + i, cut(" " .. txt, W0))
     end
     bg(0) fg(0xFFFFFF)
     if msg ~= "" then
-      fg(0xFF6B6B)
+      if not mono then fg(0xFF6B6B) end
       g.set(1, 3 + #LEVEL_ORDER, cut(msg, W0))
       fg(0xFFFFFF)
     end

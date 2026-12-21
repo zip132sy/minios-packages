@@ -1,4 +1,4 @@
--- 2048 1.3 - slide and merge number tiles (adds: 2048; deps: ui)
+-- 2048 1.4 - slide and merge number tiles (adds: 2048; deps: ui)
 local realG = fd("gpu")
 if not realG then return end
 local W0, H0 = realG.getResolution()
@@ -151,6 +151,7 @@ local function center(v)
 end
 
 local function draw()
+  local mono = (UI and UI.mono and UI.mono()) or false
   g.setBackground(0) g.setForeground(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
   g.set(ox, 1, cut(TR("2048   score ", "2048   得分 ") .. score .. TR("   best ", "   最高 ") .. best, W0))
@@ -165,14 +166,20 @@ local function draw()
     g.set(ox, ty, "|")
     for x = 1, 4 do
       local v = grid[y][x]
-      local col = COLORS[v]
       local bcol, fcol
-      if v == 0 then
-        bcol, fcol = 0xCDC1B4, 0x776E65
-      elseif col then
-        bcol, fcol = col[1], col[2]
+      if mono then
+        -- Low depth / monochrome screens: white numbers on black, the grid
+        -- borders and the numbers themselves carry the layout.
+        bcol, fcol = 0, 0xFFFFFF
       else
-        bcol, fcol = 0x3C3A32, 0xFFFFFF
+        local col = COLORS[v]
+        if v == 0 then
+          bcol, fcol = 0xCDC1B4, 0x776E65
+        elseif col then
+          bcol, fcol = col[1], col[2]
+        else
+          bcol, fcol = 0x3C3A32, 0xFFFFFF
+        end
       end
       g.setBackground(bcol) g.setForeground(fcol)
       g.set(ox + 1 + (x - 1) * (CW + 1), ty, v == 0 and string.rep(" ", CW) or center(v))

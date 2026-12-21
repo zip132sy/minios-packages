@@ -1,4 +1,4 @@
--- tetris 1.3 - falling blocks puzzle game (adds: tetris; deps: ui)
+-- tetris 1.4 - falling blocks puzzle game (adds: tetris; deps: ui)
 local realG = fd("gpu")
 if not realG then return end
 local W0, H0 = realG.getResolution()
@@ -138,22 +138,34 @@ local function step()
 end
 
 local function draw()
+  local mono = (UI and UI.mono and UI.mono()) or false
   bg(0) fg(0xFFFFFF)
   g.fill(1, 1, W0, H0, " ")
   g.set(ox, 1, cut(TR("TETRIS  score ", "俄罗斯方块  得分 ") .. score, W0))
   for y = 0, BH - 1 do
     for x = 0, BW - 1 do
       local v = board[y + 1][x + 1]
-      if v ~= 0 then bg(v) else bg(0x141414) end
-      g.set(ox + x * 2, oy + y, "  ")
+      if mono then
+        -- Low depth / monochrome screens: no colored cells, use characters.
+        bg(0) fg(0xFFFFFF)
+        g.set(ox + x * 2, oy + y, v ~= 0 and "##" or " .")
+      else
+        if v ~= 0 then bg(v) else bg(0x141414) end
+        g.set(ox + x * 2, oy + y, "  ")
+      end
     end
   end
   if cur and not over then
     for _, p in ipairs(cur.cells) do
       local x, y = px + p[1], py + p[2]
       if y >= 0 then
-        bg(cur.color)
-        g.set(ox + x * 2, oy + y, "  ")
+        if mono then
+          bg(0) fg(0xFFFFFF)
+          g.set(ox + x * 2, oy + y, "[]")
+        else
+          bg(cur.color)
+          g.set(ox + x * 2, oy + y, "  ")
+        end
       end
     end
   end
@@ -165,8 +177,13 @@ local function draw()
   g.set(tx, oy + 4, TR("next:", "下一个:"))
   if nextP then
     for _, p in ipairs(nextP.cells) do
-      bg(nextP.color)
-      g.set(tx + p[1] * 2, oy + 5 + p[2], "  ")
+      if mono then
+        bg(0) fg(0xFFFFFF)
+        g.set(tx + p[1] * 2, oy + 5 + p[2], "[]")
+      else
+        bg(nextP.color)
+        g.set(tx + p[1] * 2, oy + 5 + p[2], "  ")
+      end
     end
     bg(0) fg(0xFFFFFF)
   end

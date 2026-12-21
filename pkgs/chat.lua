@@ -1,4 +1,4 @@
--- chat 1.18 - MiniOS social: refreshed layout with post/comment publish times, UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.19 - MiniOS social: refreshed layout with post/comment publish times, UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, low color depth/monochrome safe rendering (inverse spinner and input bar), auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -264,8 +264,14 @@ local function spinDraw()
   if not g then return end
   local f = SPIN_FRAMES[(spinN % 4) + 1]
   local txt = cut(TR(" loading ", " 加载中 ") .. f .. " ", SPIN_W)
-  if g.setBackground then g.setBackground(0x1F2937) end
-  if g.setForeground then g.setForeground(0xFFD166) end
+  if UI and UI.mono and UI.mono() then
+    -- Low depth / monochrome screens: inverse video instead of custom colors.
+    if g.setBackground then g.setBackground(0xFFFFFF) end
+    if g.setForeground then g.setForeground(0) end
+  else
+    if g.setBackground then g.setBackground(0x1F2937) end
+    if g.setForeground then g.setForeground(0xFFD166) end
+  end
   g.set(SPIN_X, SPIN_Y, txt .. string.rep(" ", math.max(0, SPIN_W - strw(txt))))
   if g.setBackground then g.setBackground(0) end
   if g.setForeground then g.setForeground(0xFFFFFF) end
@@ -302,7 +308,7 @@ local function apiRaw(method, path, body)
   for attempt = 1, 2 do
     local headers = {
       ["Content-Type"] = "application/json",
-      ["User-Agent"] = "MiniOS-Chat/1.18",
+      ["User-Agent"] = "MiniOS-Chat/1.19",
     }
     if ST.token then
       headers["Authorization"] = "Bearer " .. ST.token
@@ -703,8 +709,14 @@ local function ask(prompt)
     local avail = W0 - strw(prompt)
     if avail < 4 then avail = 4 end
     txt = trimLeft(txt, avail)
-    if g.setBackground then g.setBackground(0x1F2937) end
-    if g.setForeground then g.setForeground(0xFFFFFF) end
+    if UI and UI.mono and UI.mono() then
+      -- Low depth / monochrome screens: inverse input bar.
+      if g.setBackground then g.setBackground(0xFFFFFF) end
+      if g.setForeground then g.setForeground(0) end
+    else
+      if g.setBackground then g.setBackground(0x1F2937) end
+      if g.setForeground then g.setForeground(0xFFFFFF) end
+    end
     g.fill(1, H0, W0, 1, " ")
     g.set(1, H0, cut(prompt .. txt, W0))
     if g.setBackground then g.setBackground(0) end

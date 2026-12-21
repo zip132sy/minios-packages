@@ -1,4 +1,4 @@
--- paint 1.3 - simple drawing app with save/load (adds: paint; deps: ui)
+-- paint 1.4 - simple drawing app with save/load (adds: paint; deps: ui)
 -- Usage: paint [file]   (default /paint.txt)
 local realG = fd("gpu")
 if not realG then return end
@@ -41,6 +41,7 @@ local COLORS = { 0xFF5555, 0x55FF55, 0x5588FF, 0xFFFF55, 0xFF66FF, 0x55FFFF, 0xF
 
 local canvas = {}
 local fn, sel, cx, cy, msg = "/paint.txt", 1, 1, 1, ""
+local mono = false
 
 local function clearAll()
   for y = 1, bh do
@@ -51,6 +52,20 @@ end
 
 local function drawCell(x, y, cur)
   local v = canvas[y][x]
+  if mono then
+    -- Low depth / monochrome screens: colors cannot be told apart, so each
+    -- painted cell shows its color number; the cursor is inverse video.
+    local ch = v > 0 and tostring(v) or " "
+    if cur then
+      bg(0xFFFFFF) fg(0)
+      g.set(ox + x - 1, oy + y - 1, v > 0 and ch or "+")
+    else
+      bg(0) fg(0xFFFFFF)
+      g.set(ox + x - 1, oy + y - 1, ch)
+    end
+    bg(0) fg(0xFFFFFF)
+    return
+  end
   local col = v > 0 and COLORS[v] or 0
   bg(col) fg(0xFFFFFF)
   g.set(ox + x - 1, oy + y - 1, cur and "+" or " ")
@@ -128,6 +143,7 @@ end
 
 D.paint = function(a)
   g = UI.canvas()
+  mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
   if arg ~= "" then fn = arg end
   clearAll()

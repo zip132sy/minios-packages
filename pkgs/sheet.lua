@@ -1,4 +1,4 @@
--- sheet 1.2 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
+-- sheet 1.3 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
 -- Usage: sheet [file]
 -- Formulas start with =, support A1 refs, ranges A1:B3 and SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT
 local realG = fd("gpu")
@@ -52,6 +52,7 @@ local fn = ""
 local dirty = false
 local msg = ""
 local valCache = {}
+local mono = false
 
 local function colName(c)
   local s = ""
@@ -565,7 +566,13 @@ local function draw()
   if leftC < 1 then leftC = 1 end
   g.setBackground(BLACK) g.setForeground(WHITE)
   g.fill(1, 1, W0, H0, " ")
-  g.setBackground(0x1F2937) g.setForeground(0x9CDCFE)
+  if mono then
+    -- Low depth / monochrome screens: inverse video marks the header row and
+    -- the selected cell; everything else is white on black.
+    g.setBackground(WHITE) g.setForeground(BLACK)
+  else
+    g.setBackground(0x1F2937) g.setForeground(0x9CDCFE)
+  end
   local hdr = string.rep(" ", GUT)
   for j = 0, visCols - 1 do hdr = hdr .. center(colName(leftC + j), COLW) end
   g.set(1, 1, cut(hdr, W0))
@@ -573,7 +580,7 @@ local function draw()
     local r = topR + i
     if r > MAXR then break end
     local y = 2 + i
-    g.setBackground(BLACK) g.setForeground(0x9CA3AF)
+    g.setBackground(BLACK) g.setForeground(mono and WHITE or 0x9CA3AF)
     g.set(1, y, string.format("%3d ", r))
     for j = 0, visCols - 1 do
       local cs = leftC + j
@@ -584,10 +591,18 @@ local function draw()
       local padn = COLW - strw(txt)
       if padn > 0 then txt = txt .. string.rep(" ", padn) end
       if r == cr and cs == cc then
-        g.setBackground(0x5C9CFF) g.setForeground(0xFFFFFF)
+        if mono then
+          g.setBackground(WHITE) g.setForeground(BLACK)
+        else
+          g.setBackground(0x5C9CFF) g.setForeground(0xFFFFFF)
+        end
       else
         g.setBackground(BLACK)
-        g.setForeground(disp:sub(1, 1) == "#" and 0xFF5555 or 0xE6EDF3)
+        if mono then
+          g.setForeground(WHITE)
+        else
+          g.setForeground(disp:sub(1, 1) == "#" and 0xFF5555 or 0xE6EDF3)
+        end
       end
       g.set(x, y, cut(txt, COLW))
     end
@@ -599,9 +614,13 @@ local function draw()
     if err then info = info .. " -> " .. err
     elseif v ~= nil then info = info .. " -> " .. (type(v) == "number" and fmtNum(v) or tostring(v)) end
   end
-  g.setBackground(0x111827) g.setForeground(0xE6EDF3)
+  if mono then
+    g.setBackground(BLACK) g.setForeground(WHITE)
+  else
+    g.setBackground(0x111827) g.setForeground(0xE6EDF3)
+  end
   g.set(1, H0 - 1, cut(info .. string.rep(" ", W0), W0))
-  g.setBackground(BLACK) g.setForeground(0x9CA3AF)
+  g.setBackground(BLACK) g.setForeground(mono and WHITE or 0x9CA3AF)
   local hint = msg ~= "" and msg or (TR("arrows move  enter edit  del clear  F9 menu",
     "方向键移动  回车编辑  Del 清除  F9 菜单") .. "   " .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")) .. (dirty and " *" or ""))
   g.set(1, H0, cut(hint, W0))
@@ -662,6 +681,7 @@ end
 
 D.sheet = function(a)
   g = UI.canvas()
+  mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/sheet.csv")
   local need = true

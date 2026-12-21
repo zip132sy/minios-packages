@@ -1,4 +1,4 @@
--- ppt 1.2 - slide deck editor and presenter (adds: ppt; deps: ui)
+-- ppt 1.3 - slide deck editor and presenter (adds: ppt; deps: ui)
 -- Usage: ppt [file]   (# title, - bullet, > subtitle, --- separates slides, F5 presents)
 local realG = fd("gpu")
 if not realG then return end
@@ -44,6 +44,7 @@ local cy, cx, top, hoff = 1, 1, 1, 0
 local fn = ""
 local dirty = false
 local msg = ""
+local mono = false
 
 local function split(d)
   local t = {}
@@ -157,7 +158,17 @@ end
 local BG, FG_TITLE, FG_ACCENT, FG_TEXT, FG_SUB, FG_MUTED = 0x0B1220, 0xFFD166, 0x5C9CFF, 0xE6EDF3, 0x9CDCFE, 0x9CA3AF
 
 local function drawSlide(slide, idx, total)
-  g.setBackground(BG) g.setForeground(FG_TEXT)
+  -- Low depth / monochrome screens: black background, white text, inverse
+  -- only where needed; layout (centering, underline, bullets) keeps structure.
+  local function fc(c)
+    if mono then return WHITE end
+    return c
+  end
+  if mono then
+    g.setBackground(BLACK) g.setForeground(WHITE)
+  else
+    g.setBackground(BG) g.setForeground(FG_TEXT)
+  end
   g.fill(1, 1, W0, H0, " ")
   local title = slide.title ~= "" and slide.title or TR("(untitled)", "(无标题)")
   local subtitle = slide.subtitle
@@ -169,14 +180,14 @@ local function drawSlide(slide, idx, total)
       if strw(l) > maxw then maxw = strw(l) end
     end
     local linew = math.min(math.max(4, maxw), W0 - 4)
-    g.setForeground(FG_ACCENT)
+    g.setForeground(fc(FG_ACCENT))
     g.set(math.max(1, math.floor((W0 - linew) / 2) + 1), row, string.rep("-", linew))
   end
   if #bullets == 0 then
     local subRows = subtitle ~= "" and wrapPlain(subtitle, math.max(8, W0 - 6)) or {}
     local totalRows = #titleRows + 1 + (subtitle ~= "" and (#subRows + 1) or 0)
     local row = math.max(2, math.floor((H0 - totalRows) / 2) + 1)
-    g.setForeground(FG_TITLE)
+    g.setForeground(fc(FG_TITLE))
     for _, l in ipairs(titleRows) do
       local x = math.max(1, math.floor((W0 - strw(l)) / 2) + 1)
       g.set(x, row, cut(l, W0))
@@ -185,7 +196,7 @@ local function drawSlide(slide, idx, total)
     underline(row)
     row = row + 2
     if subtitle ~= "" then
-      g.setForeground(FG_SUB)
+      g.setForeground(fc(FG_SUB))
       for _, l in ipairs(subRows) do
         local x = math.max(1, math.floor((W0 - strw(l)) / 2) + 1)
         g.set(x, row, cut(l, W0))
@@ -194,7 +205,7 @@ local function drawSlide(slide, idx, total)
     end
   else
     local row = 2
-    g.setForeground(FG_TITLE)
+    g.setForeground(fc(FG_TITLE))
     for _, l in ipairs(titleRows) do
       local x = math.max(1, math.floor((W0 - strw(l)) / 2) + 1)
       g.set(x, row, cut(l, W0))
@@ -212,10 +223,10 @@ local function drawSlide(slide, idx, total)
       for li, l in ipairs(wrapped) do
         if row > maxRow then overflow = true break end
         if li == 1 then
-          g.setForeground(FG_ACCENT)
+          g.setForeground(fc(FG_ACCENT))
           g.set(leftX, row, "-")
         end
-        g.setForeground(FG_TEXT)
+        g.setForeground(fc(FG_TEXT))
         g.set(textX, row, cut(l, width))
         row = row + 1
       end
@@ -223,14 +234,14 @@ local function drawSlide(slide, idx, total)
       row = row + 1
     end
     if overflow and maxRow >= 1 then
-      g.setForeground(FG_MUTED)
+      g.setForeground(fc(FG_MUTED))
       g.set(textX, maxRow, "...")
     end
   end
-  g.setForeground(FG_MUTED)
+  g.setForeground(fc(FG_MUTED))
   g.set(1, H0, cut(TR("left/right switch   e edit   q back", "左右键切换   e 编辑   q 返回"), W0))
   local counter = string.format("%d / %d", idx, total)
-  g.setForeground(FG_ACCENT)
+  g.setForeground(fc(FG_ACCENT))
   g.set(math.max(1, W0 - #counter), H0, counter)
   g.setBackground(BLACK) g.setForeground(WHITE)
   g.flush()
@@ -266,6 +277,7 @@ end
 -- ---------- editor ----------
 
 local function lineColor(l)
+  if mono then return WHITE end
   if l:match("^#%s") then return 0xFFD166 end
   if l == "---" then return 0x5C9CFF end
   if l:match("^%-%s") or l:match("^%*%s") then return 0xDDDDDD end
@@ -444,6 +456,7 @@ end
 
 D.ppt = function(a)
   g = UI.canvas()
+  mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/slides.ppt")
   local need = true

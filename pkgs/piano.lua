@@ -1,4 +1,4 @@
--- piano 1.1 - on-screen piano that beeps notes (adds: piano; deps: ui)
+-- piano 1.2 - on-screen piano that beeps notes (adds: piano; deps: ui)
 -- Keys: a s d f g h j k white, w e t y u black, [ ] octave, q quit
 local g = fd("gpu")
 if not g then return end
@@ -66,6 +66,7 @@ D.piano = function()
     W(TR("screen too small\n", "屏幕太小\n"))
     return
   end
+  local mono = (UI and UI.mono and UI.mono()) or false
   local oct = 4
   local lastKey = nil
   local lastLabel, lastFreq = "--", nil
@@ -106,8 +107,14 @@ D.piano = function()
     for i, w in ipairs(WHITE) do
       local col = ox + (i - 1) * 4
       local pressed = lastKey == w[1]
-      local bcol = pressed and 0x5C9CFF or 0xE8E8E8
-      local fcol = pressed and 0xFFFFFF or 0x000000
+      local bcol, fcol
+      if mono then
+        -- Low depth / monochrome screens: white on black, pressed key inverted.
+        bcol, fcol = pressed and 0xFFFFFF or 0, pressed and 0 or 0xFFFFFF
+      else
+        bcol = pressed and 0x5C9CFF or 0xE8E8E8
+        fcol = pressed and 0xFFFFFF or 0x000000
+      end
       local wmidi = midiOf(oct, w[2])
       put(col, top + 2, center(NOTES[wmidi % 12] .. tostring(math.floor(wmidi / 12) - 1), 4), bcol, fcol)
       put(col, top + 3, center(w[1], 4), bcol, fcol)
@@ -115,9 +122,14 @@ D.piano = function()
     for _, b in ipairs(BLACK) do
       local col = ox + b[3] * 4 + 3
       local pressed = lastKey == b[1]
-      local bcol = pressed and 0xFF5555 or 0x222222
-      put(col, top, cut(NOTES[midiOf(oct, b[2]) % 12], 2), bcol, 0xFFFFFF)
-      put(col, top + 1, center(b[1], 2), bcol, 0xFFFFFF)
+      local bcol, fcol
+      if mono then
+        bcol, fcol = pressed and 0xFFFFFF or 0, pressed and 0 or 0xFFFFFF
+      else
+        bcol, fcol = pressed and 0xFF5555 or 0x222222, 0xFFFFFF
+      end
+      put(col, top, cut(NOTES[midiOf(oct, b[2]) % 12], 2), bcol, fcol)
+      put(col, top + 1, center(b[1], 2), bcol, fcol)
     end
     put(1, top + 6, fit(TR("a s d f g h j k: white keys   w e t y u: black keys   [ ] octave   q quit",
       "a s d f g h j k: 白键   w e t y u: 黑键   [ ] 八度   q 退出")), 0, 0xFFFFFF)

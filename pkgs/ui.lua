@@ -1,4 +1,4 @@
--- ui 1.2 - small screen helpers for MiniOS apps (global UI)
+-- ui 1.3 - small screen helpers for MiniOS apps (global UI)
 UI = {}
 
 local function TR(en, zh, ...)
@@ -15,6 +15,41 @@ function UI.width()
     if ok2 and w then return w end
   end
   return 80
+end
+
+-- ---------- display color capability ----------
+-- Full color output needs 8-bit depth (256 colors). Screens that report a
+-- lower current or maximum depth (4-bit / 16 colors, or 1-bit monochrome)
+-- cannot be trusted to show custom RGB colors: shades collapse, light text on
+-- a light tile can vanish, and different colors look identical. Apps query
+-- UI.mono() and switch to a monochrome-safe layout using only black/white,
+-- inverse video for highlights and characters/markers to tell items apart.
+function UI.colorDepth()
+  local ok, g = pcall(fd, "gpu")
+  if ok and g and g.getDepth then
+    local okd, d = pcall(g.getDepth)
+    if okd and type(d) == "number" then return d end
+  end
+  return 8
+end
+
+function UI.maxColorDepth()
+  local ok, g = pcall(fd, "gpu")
+  if ok and g and g.maxDepth then
+    local okd, d = pcall(g.maxDepth)
+    if okd and type(d) == "number" then return d end
+  end
+  return 8
+end
+
+-- True when the display cannot reliably show full 8-bit color output.
+function UI.mono()
+  return UI.colorDepth() < 8 or UI.maxColorDepth() < 8
+end
+
+-- True when the display supports full 8-bit color output.
+function UI.highColor()
+  return not UI.mono()
 end
 
 function UI.line(c)
@@ -36,6 +71,11 @@ end
 
 function UI.clear()
   screenEpoch = screenEpoch + 1
+  local ok, g = pcall(fd, "gpu")
+  if ok and g then
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+  end
   L()
 end
 

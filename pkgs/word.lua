@@ -1,4 +1,4 @@
--- word 1.2 - word processor with markup rendering, wrap preview and save/load (adds: word; deps: ui)
+-- word 1.3 - word processor with markup rendering, wrap preview and save/load (adds: word; deps: ui)
 -- Usage: word [file]
 -- Markup: # heading, ## subheading, - bullet, > quote, **bold**, *italic*, `code`
 local realG = fd("gpu")
@@ -45,6 +45,7 @@ local cy, cx, top, hoff = 1, 1, 1, 0
 local fn = ""
 local dirty = false
 local msg = ""
+local mono = false
 
 local function split(d)
   local t = {}
@@ -100,6 +101,7 @@ local function countWords()
 end
 
 local function lineColor(l)
+  if mono then return WHITE end
   if l:match("^###%s") or l:match("^##%s") or l:match("^#%s") then return 0xFFD166 end
   if l:match("^%-%s") or l:match("^%*%s") then return 0xDDDDDD end
   if l:match("^>") then return 0x9CA3AF end
@@ -170,6 +172,9 @@ local function parseInline(s, baseFg)
       if code then col = CODE_FG
       elseif bold then col = BOLD_FG
       elseif ital then col = ITAL_FG end
+      -- Low depth / monochrome screens: keep everything white on black;
+      -- markup prefixes/symbols still show the structure.
+      if mono then col = WHITE end
       out[#out + 1] = { ch = c, fg = col }
       i = i + 1
     end
@@ -254,6 +259,7 @@ local function renderDoc()
       local lvl = l:match("^###%s") and 3 or (l:match("^##%s") and 2 or 1)
       local txt = l:gsub("^#+%s*", "")
       local fg = lvl == 1 and 0xFFD166 or (lvl == 2 and 0x5C9CFF or CODE_FG)
+      if mono then fg = WHITE end
       local chars = parseInline(txt, fg)
       local wrapped = wrapStyled(chars, width)
       for _, wl in ipairs(wrapped) do
@@ -274,12 +280,16 @@ local function renderDoc()
       push({})
     elseif l:match("^%-%s") or l:match("^%*%s") then
       local txt = l:gsub("^[-*]%s", "")
-      pushStyled(parseInline(txt, 0xDDDDDD), 0xDDDDDD, { { text = "- ", fg = 0x5C9CFF } }, 2)
+      local bulletFg = mono and WHITE or 0xDDDDDD
+      local accentFg = mono and WHITE or 0x5C9CFF
+      pushStyled(parseInline(txt, bulletFg), bulletFg, { { text = "- ", fg = accentFg } }, 2)
     elseif l:match("^>") then
       local txt = l:gsub("^>%s?", "")
-      pushStyled(parseInline(txt, 0x9CA3AF), 0x9CA3AF, { { text = "| ", fg = 0x9CA3AF } }, 2)
+      local quoteFg = mono and WHITE or 0x9CA3AF
+      pushStyled(parseInline(txt, quoteFg), quoteFg, { { text = "| ", fg = quoteFg } }, 2)
     elseif l == "---" then
-      push({ { text = string.rep("-", math.min(width, W0 - margin * 2)), fg = 0x5C9CFF } })
+      local sepFg = mono and WHITE or 0x5C9CFF
+      push({ { text = string.rep("-", math.min(width, W0 - margin * 2)), fg = sepFg } })
     else
       pushStyled(parseInline(l, BASE_FG), BASE_FG, nil, 0)
     end
@@ -501,6 +511,7 @@ end
 
 D.word = function(a)
   g = UI.canvas()
+  mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/document.doc")
   local need = true

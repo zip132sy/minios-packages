@@ -13,19 +13,19 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 
 | name | version | deps | description |
 |---|---|---|---|
-| `ui` | 1.2 | - | small screen helpers, global `UI` table; seamless incremental `UI.screen()` row renderer and buffered `UI.canvas()` cell renderer |
+| `ui` | 1.3 | - | small screen helpers, global `UI` table; seamless incremental `UI.screen()` row renderer and buffered `UI.canvas()` cell renderer; color depth detection (`UI.mono()`, `UI.highColor()`, `UI.colorDepth()`, `UI.maxColorDepth()`) for low-depth/monochrome screens |
 | `hello` | 1.1 | - | print a greeting (`hello [name]`) |
 | `fortune` | 1.1 | - | print a random saying |
 | `clock` | 1.2 | - | live clock until a key is pressed; seamless refresh |
 | `calendar` | 1.3 | `ui` | month calendar, `calendar [month year]`; arrows change month/year, `t` today; seamless refresh |
-| `calculator` | 1.3 | `ui` | UI calculator: `calculator` opens a full-screen keypad (arrows move, enter/space press) with direct expression typing, history and `ans`; `calculator <expr>` evaluates one expression; supports `ans`, `pi`, `e`, `sqrt`, `sin`, `cos`, `log`, ... |
+| `calculator` | 1.4 | `ui` | UI calculator: `calculator` opens a full-screen keypad (arrows move, enter/space press) with direct expression typing, history and `ans`; `calculator <expr>` evaluates one expression; supports `ans`, `pi`, `e`, `sqrt`, `sin`, `cos`, `log`, ...; falls back to black/white + inverse highlight on low-depth/monochrome screens |
 | `diskfree` | 1.1 | - | view disk capacity, used and remaining space for every filesystem; aliases `df`, `dfree`; supports English/Chinese |
 | `weather` | 1.1 | - | current weather from wttr.in: `weather [city]` (approx. location when omitted) |
 | `timer` | 1.2 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit; seamless refresh |
 | `fm` | 1.3 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload; seamless refresh |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
 | `notepad` | 1.4 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh |
-| `paint` | 1.3 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load |
+| `paint` | 1.4 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load; on low-depth/monochrome screens cells show their color number and the cursor uses inverse video |
 | `stopwatch` | 1.3 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit); seamless refresh |
 | `guess` | 1.1 | - | guess a number from 1 to 100 |
 | `sysmon` | 1.4 | `ui` | system dashboard: memory, disks, energy and component list; seamless refresh |
@@ -36,22 +36,22 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `3d` | 1.3 | `ui` | rotating 3D model viewer (`3d` or `cube`): models cube, cone, pyramid, sphere, cylinder, torus with `1`-`6`/`m`; `+`/`-` size; arrows rotate; space pause; `r` reset |
 | `life` | 1.3 | `ui` | Conway's Game of Life: space pause, `n` step, `r` random, `c` clear, `q` quit; seamless refresh |
 | `snake` | 1.3 | `ui` | snake game (arrow keys, `q` quits); seamless refresh |
-| `2048` | 1.3 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit); seamless refresh |
-| `tetris` | 1.3 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit); seamless refresh |
-| `mines` | 1.4 | `ui` | minesweeper, `mines [easy|medium|hard]` (no argument opens a difficulty menu; `m` switches difficulty in-game; arrows, enter open, `f` flag; only changed cells are redrawn, so hard mode has no full-screen flicker) |
+| `2048` | 1.4 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit); seamless refresh; white-on-black numbers on low-depth/monochrome screens |
+| `tetris` | 1.4 | `ui` | falling blocks puzzle (arrows, space drop, `p` pause, `q` quit); seamless refresh; character blocks (`##`/`[]`/`.`) on low-depth/monochrome screens |
+| `mines` | 1.5 | `ui` | minesweeper, `mines [easy|medium|hard]` (no argument opens a difficulty menu; `m` switches difficulty in-game; arrows, enter open, `f` flag; only changed cells are redrawn, so hard mode has no full-screen flicker); white-on-black symbols with inverse cursor on low-depth/monochrome screens |
 | `ttt` | 1.2 | `ui` | tic-tac-toe against the computer (1-9 move, `r` restart, `q` quit); seamless refresh |
-| `chat` | 1.18 | `ui` | MiniOS social app backed by Cloudflare Worker (`https://m.zip132sy.asia/chat/` web UI, API base `https://m.zip132sy.asia/chat`): register/login with unique account name + password, UID as fallback login, User/Admin/Owner role nameplates (default User), admin console, Markdown posts/comments/messages, public/friends/selected-friends posts, comments/likes, friends and blacklist (shown only when logged in), friend quick-message button, blacklist public-feed setting, IP registration limit (default 2), admin server status, groups, private messages; guests can browse public posts but cannot interact; `chat` interactive or `chat help` for CLI commands |
+| `chat` | 1.19 | `ui` | MiniOS social app backed by Cloudflare Worker (`https://m.zip132sy.asia/chat/` web UI, API base `https://m.zip132sy.asia/chat`): register/login with unique account name + password, UID as fallback login, User/Admin/Owner role nameplates (default User), admin console, Markdown posts/comments/messages, public/friends/selected-friends posts, comments/likes, friends and blacklist (shown only when logged in), friend quick-message button, blacklist public-feed setting, IP registration limit (default 2), admin server status, groups, private messages; guests can browse public posts but cannot interact; `chat` interactive or `chat help` for CLI commands; inverse spinner/input bar on low-depth/monochrome screens |
 | `inv` | 1.3 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1; seamless refresh |
 | `mcu` | 1.3 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop; seamless refresh |
 | `tank` | 1.3 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name; seamless refresh |
-| `gomoku` | 1.1 | `ui` | five in a row against the computer: arrows/WASD move, enter place, `u` undo, `r` restart, `q` quit; seamless refresh |
+| `gomoku` | 1.2 | `ui` | five in a row against the computer: arrows/WASD move, enter place, `u` undo, `r` restart, `q` quit; seamless refresh; white `X`/`O` symbols with inverse cursor on low-depth/monochrome screens |
 | `hex` | 1.1 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit; seamless refresh |
-| `piano` | 1.1 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit; seamless refresh |
+| `piano` | 1.2 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit; seamless refresh; white keys with inverse pressed key on low-depth/monochrome screens |
 | `plot` | 1.1 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset; seamless refresh |
-| `ppt` | 1.2 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q` back); F9 menu save/open/new |
-| `word` | 1.2 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find |
-| `sheet` | 1.2 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT` |
-| `mindmap` | 1.2 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new |
+| `ppt` | 1.3 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q` back); F9 menu save/open/new; black/white presentation on low-depth/monochrome screens |
+| `word` | 1.3 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find; black/white preview on low-depth/monochrome screens |
+| `sheet` | 1.3 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT`; inverse header/selection on low-depth/monochrome screens |
+| `mindmap` | 1.3 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new; black/white preview with ASCII tree connectors on low-depth/monochrome screens |
 
 ## Language switching
 

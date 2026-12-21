@@ -1,4 +1,4 @@
--- calculator 1.3 - UI calculator with keypad, direct typing and history (adds: calculator; deps: ui)
+-- calculator 1.4 - UI calculator with keypad, direct typing and history (adds: calculator; deps: ui)
 -- Supports + - * / % ^, parentheses, ans, pi, e and common math functions.
 -- CLI: calculator <expr> evaluates once and prints the result.
 local function TR(en, zh, ...)
@@ -228,6 +228,7 @@ D.calculator = function(a)
     return
   end
   g = UI.canvas()
+  local mono = (UI and UI.mono and UI.mono()) or false
   local W0, H0 = realG.getResolution()
   local nrows, ncols = #ROWS, #ROWS[1]
   local cw = math.floor((W0 - 2 - (ncols - 1)) / ncols)
@@ -297,23 +298,35 @@ D.calculator = function(a)
   end
 
   local function draw()
-    bg(0x0B1220) fg(0xFFFFFF)
+    if mono then
+      bg(0) fg(0xFFFFFF)
+    else
+      bg(0x0B1220) fg(0xFFFFFF)
+    end
     g.fill(1, 1, W0, H0, " ")
     local ansTxt = vars.ans ~= nil and fmt(vars.ans) or "-"
-    bg(0x0B1220) fg(0x9CDCFE)
+    if mono then
+      bg(0) fg(0xFFFFFF)
+    else
+      bg(0x0B1220) fg(0x9CDCFE)
+    end
     g.set(1, 1, cut(TR("Calculator   ans = %s", "计算器   ans = %s", ansTxt), W0))
-    bg(0x1B2433) fg(0xFFFFFF)
+    if mono then
+      bg(0xFFFFFF) fg(0)
+    else
+      bg(0x1B2433) fg(0xFFFFFF)
+    end
     g.fill(1, 2, W0, 1, " ")
     local maxE = math.max(1, W0 - 4)
     local ex = expr
     if #ex > maxE then ex = "..." .. ex:sub(-(maxE - 3)) end
     g.set(1, 2, cut(" > " .. ex, W0))
-    bg(0x0B1220)
+    bg(0) fg(0xFFFFFF)
     if err and err ~= "" then
-      fg(0xFF6B6B)
+      if not mono then fg(0xFF6B6B) end
       g.set(1, 3, cut(" ! " .. tostring(err), W0))
     elseif result and result ~= "" then
-      fg(0x7EE787)
+      if not mono then fg(0x7EE787) end
       g.set(1, 3, cut(" = " .. result, W0))
     end
     local top = 5
@@ -323,7 +336,9 @@ D.calculator = function(a)
         local x = padX + (ci - 1) * (cw + 1)
         local b = ROWS[r][ci]
         if mode == "keypad" and r == selR and ci == selC then
-          bg(0x3B82F6) fg(0xFFFFFF)
+          if mono then bg(0xFFFFFF) fg(0) else bg(0x3B82F6) fg(0xFFFFFF) end
+        elseif mono then
+          bg(0) fg(0xFFFFFF)
         else
           local bc, fc = buttonBg(b)
           bg(bc) fg(fc)
@@ -336,18 +351,22 @@ D.calculator = function(a)
     end
     local hTop, hEnd = 11, H0 - 1
     if hTop <= hEnd and hEnd - hTop >= 1 then
-      bg(0x0B1220) fg(0x64748B)
+      if mono then bg(0) fg(0xFFFFFF) else bg(0x0B1220) fg(0x64748B) end
       g.set(1, hTop, cut(TR("History", "历史记录"), W0))
       local n = 0
       for i = #history, 1, -1 do
         local y = hEnd - n
         if y <= hTop then break end
-        bg(0x0B1220) fg(0x9CA3AF)
+        if mono then bg(0) fg(0xFFFFFF) else bg(0x0B1220) fg(0x9CA3AF) end
         g.set(1, y, cut(" " .. history[i].e .. " = " .. history[i].r, W0))
         n = n + 1
       end
     end
-    bg(0x1B2433) fg(0xE6EDF3)
+    if mono then
+      bg(0xFFFFFF) fg(0)
+    else
+      bg(0x1B2433) fg(0xE6EDF3)
+    end
     g.fill(1, H0, W0, 1, " ")
     local hint
     if mode == "keypad" then

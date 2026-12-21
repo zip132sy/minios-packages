@@ -1,4 +1,4 @@
--- gomoku 1.1 - five in a row board game against the computer (adds: gomoku; deps: ui)
+-- gomoku 1.2 - five in a row board game against the computer (adds: gomoku; deps: ui)
 -- Usage: gomoku   (arrows/WASD move, enter place, u undo, r restart, q quit)
 local g = fd("gpu")
 if not g then return end
@@ -38,6 +38,7 @@ local DIRS = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } }
 
 local board, hist, cx, cy, win, draw
 local ox, oy
+local mono = false
 
 local function newGame()
   board, hist = {}, {}
@@ -175,10 +176,22 @@ local function drawScreen()
     for x = 1, N do
       local v = board[y][x]
       local txt, col, bcol
-      if v == 1 then txt, col, bcol = " X", 0x5C9CFF, 0x334455
-      elseif v == 2 then txt, col, bcol = " O", 0xFF5555, 0x553333
-      else txt, col, bcol = " .", 0x555555, 0x151515 end
-      if x == cx and y == cy and not win and not draw then bcol = 0x556677 end
+      if mono then
+        -- Low depth / monochrome screens: white symbols on black, inverse
+        -- video for the cursor; X/O/. already tell cells apart.
+        if v == 1 then txt = " X"
+        elseif v == 2 then txt = " O"
+        else txt = " ." end
+        col, bcol = 0xFFFFFF, 0
+        if x == cx and y == cy and not win and not draw then
+          bcol, col = 0xFFFFFF, 0
+        end
+      else
+        if v == 1 then txt, col, bcol = " X", 0x5C9CFF, 0x334455
+        elseif v == 2 then txt, col, bcol = " O", 0xFF5555, 0x553333
+        else txt, col, bcol = " .", 0x555555, 0x151515 end
+        if x == cx and y == cy and not win and not draw then bcol = 0x556677 end
+      end
       put(ox + (x - 1) * 2, oy + y - 1, txt, bcol, col)
     end
   end
@@ -187,6 +200,7 @@ local function drawScreen()
 end
 
 D.gomoku = function()
+  mono = (UI and UI.mono and UI.mono()) or false
   if H0 < 19 or W0 < 34 then
     W(TR("screen too small\n", "屏幕太小\n"))
     return

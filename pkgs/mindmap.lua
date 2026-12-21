@@ -1,4 +1,4 @@
--- mindmap 1.2 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
+-- mindmap 1.3 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
 -- Usage: mindmap [file]
 -- Outline: "- root", "  - child" (2 spaces per level); F5 or F9 menu p shows the tree
 local realG = fd("gpu")
@@ -45,6 +45,7 @@ local cy, cx, top, hoff = 1, 1, 1, 0
 local fn = ""
 local dirty = false
 local msg = ""
+local mono = false
 
 local function split(d)
   local t = {}
@@ -128,10 +129,18 @@ end
 
 local function renderTree(roots)
   local R = {}
+  -- On low depth / monochrome screens use plain ASCII tree connectors so the
+  -- preview stays readable without relying on box-drawing glyphs/colors.
   local function emit(node, prefix, isLast, isRoot)
-    local connector = isRoot and "" or (isLast and "\226\148\148\226\148\128 " or "\226\148\156\226\148\128 ")
+    local connector, childPrefix
+    if mono then
+      connector = isRoot and "" or (isLast and "`- " or "|- ")
+      childPrefix = isRoot and "" or (prefix .. (isLast and "   " or "|  "))
+    else
+      connector = isRoot and "" or (isLast and "\226\148\148\226\148\128 " or "\226\148\156\226\148\128 ")
+      childPrefix = isRoot and "" or (prefix .. (isLast and "   " or "\226\148\130  "))
+    end
     R[#R + 1] = { prefix = prefix .. connector, text = node.text, root = isRoot }
-    local childPrefix = isRoot and "" or (prefix .. (isLast and "   " or "\226\148\130  "))
     for i, ch in ipairs(node.children) do
       emit(ch, childPrefix, i == #node.children, false)
     end
@@ -150,9 +159,13 @@ local function preview()
   local pages = math.max(1, math.ceil(#R / rowsP))
   local topP = 1
   local function drawPreview()
-    g.setBackground(0x0B1220) g.setForeground(0xE6EDF3)
+    if mono then
+      g.setBackground(BLACK) g.setForeground(WHITE)
+    else
+      g.setBackground(0x0B1220) g.setForeground(0xE6EDF3)
+    end
     g.fill(1, 1, W0, H0, " ")
-    g.setForeground(0xFFD166)
+    g.setForeground(mono and WHITE or 0xFFD166)
     g.set(1, 1, cut(TR("Mindmap  ", "思维导图  ") .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")), W0))
     for r = 1, rowsP do
       local idx = topP + r - 1
@@ -161,12 +174,16 @@ local function preview()
         local y = 1 + r
         local x = 2
         if item.prefix and item.prefix ~= "" then
-          g.setForeground(0x5C9CFF)
+          g.setForeground(mono and WHITE or 0x5C9CFF)
           g.set(x, y, cut(item.prefix, W0 - x + 1))
           x = x + strw(item.prefix)
         end
         if item.text and item.text ~= "" and x <= W0 then
-          g.setForeground(item.root and 0xFFD166 or 0xE6EDF3)
+          if mono then
+            g.setForeground(WHITE)
+          else
+            g.setForeground(item.root and 0xFFD166 or 0xE6EDF3)
+          end
           g.set(x, y, cut(item.text, W0 - x + 1))
         end
       end
@@ -205,6 +222,7 @@ local function preview()
 end
 
 local function lineColor(l)
+  if mono then return WHITE end
   if not l:match("%S") then return WHITE end
   local indent = 0
   local i = 1
@@ -390,6 +408,7 @@ end
 
 D.mindmap = function(a)
   g = UI.canvas()
+  mono = (UI and UI.mono and UI.mono()) or false
   local arg = (a or ""):match("^%s*(.-)%s*$")
   loadFile(arg ~= "" and arg or "/mindmap.map")
   local need = true
