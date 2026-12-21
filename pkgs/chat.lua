@@ -1,4 +1,4 @@
--- chat 1.16 - MiniOS social: like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.17 - MiniOS social: UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -302,7 +302,7 @@ local function apiRaw(method, path, body)
   for attempt = 1, 2 do
     local headers = {
       ["Content-Type"] = "application/json",
-      ["User-Agent"] = "MiniOS-Chat/1.16",
+      ["User-Agent"] = "MiniOS-Chat/1.17",
     }
     if ST.token then
       headers["Authorization"] = "Bearer " .. ST.token
@@ -672,11 +672,19 @@ local function ask(prompt)
     g.fill(1, H0, W0, 1, " ")
     forceH0 = true
   end
+  local function trimLeft(s, maxw)
+    while strw(s) > maxw do
+      local ch = s:match("^.[\128-\191]*")
+      if not ch then break end
+      s = s:sub(#ch + 1)
+    end
+    return s
+  end
   local function disp()
     local txt = table.concat(buf)
     local avail = W0 - strw(prompt)
     if avail < 4 then avail = 4 end
-    while #txt > 0 and strw(txt) > avail do txt = txt:sub(2) end
+    txt = trimLeft(txt, avail)
     if g.setBackground then g.setBackground(0x1F2937) end
     if g.setForeground then g.setForeground(0xFFFFFF) end
     g.fill(1, H0, W0, 1, " ")
@@ -696,8 +704,9 @@ local function ask(prompt)
         return nil
       elseif k == 14 or c == 14 or c == 8 or c == 127 then
         if #buf > 0 then table.remove(buf) disp() end
-      elseif c and c >= 32 and c < 127 then
-        buf[#buf + 1] = string.char(c)
+      elseif type(c) == "number" and c >= 32 and c ~= 127
+        and c <= 0x10FFFF and not (c >= 0xD800 and c <= 0xDFFF) then
+        buf[#buf + 1] = utf8char(c)
         disp()
       end
     end
@@ -880,7 +889,9 @@ local function feedScreen()
       W(cut(head, W0) .. "\n")
       W(cut("  " .. oneLine(mdInline(p.content)), W0) .. "\n")
     end
-    W(cut(msg ~= "" and msg or TR("guest view: public posts only", "访客仅可浏览公开帖子"), W0) .. "\n")
+    local footer = msg ~= ""
+    if not footer and not isLogin() then footer = TR("guest view: public posts only", "访客仅可浏览公开帖子") end
+    W(cut(footer or "", W0) .. "\n")
     local c, k = pk()
     if c or k then
       local ch = chof(c)
