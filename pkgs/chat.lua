@@ -1,4 +1,4 @@
--- chat 1.15 - MiniOS social: centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.16 - MiniOS social: like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -302,7 +302,7 @@ local function apiRaw(method, path, body)
   for attempt = 1, 2 do
     local headers = {
       ["Content-Type"] = "application/json",
-      ["User-Agent"] = "MiniOS-Chat/1.15",
+      ["User-Agent"] = "MiniOS-Chat/1.16",
     }
     if ST.token then
       headers["Authorization"] = "Bearer " .. ST.token
@@ -791,7 +791,8 @@ local function postDetailScreen(id)
     clr()
     local p = post
     W(cut(TR("Post #", "帖子 #") .. tostring(id) .. (p and ("  [" .. visLabel(p.visibility) .. "]") or ""), W0) .. "\n")
-    W(TR("l like  c comment  d delete  r refresh  up/down scroll  q back\n", "l 赞  c 评论  d 删除  r 刷新  上下滚动  q 返回\n"))
+    local likeHint = p and p.liked and TR("l unlike", "l 取消赞") or TR("l like", "l 赞")
+    W(TR("%s  c comment  d delete  r refresh  up/down scroll  q back\n", "%s  c 评论  d 删除  r 刷新  上下滚动  q 返回\n", likeHint))
     if not p then
       W(cut(msg ~= "" and msg or TR("not loaded", "未加载"), W0) .. "\n")
     else
@@ -863,7 +864,9 @@ local function feedScreen()
   while true do
     clr()
     W(cut(TR("Feed [", "动态 [") .. scope .. "]  " .. acctLine(), W0) .. "\n")
-    W(TR("n new  l like  enter view  f scope  r refresh  q back\n", "n 发帖  l 赞  回车查看  f 范围  r 刷新  q 返回\n"))
+    local selPost = posts[sel]
+    local likeHint = selPost and selPost.liked and TR("l unlike", "l 取消赞") or TR("l like", "l 赞")
+    W(TR("n new  %s  enter view  f scope  r refresh  q back\n", "n 发帖  %s  回车查看  f 范围  r 刷新  q 返回\n", likeHint))
     if #posts == 0 then
       W(TR("(no posts)  n: write a post\n", "(暂无帖子)  n: 发帖\n"))
     end
