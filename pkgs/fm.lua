@@ -1,4 +1,4 @@
--- fm 1.4 - simple file manager with two-mode run (Lua script / MiniOS application) (adds: fm; deps: ui)
+-- fm 1.5 - file manager with file sizes and two-mode run (Lua script / MiniOS application) (adds: fm; deps: ui)
 -- Usage: fm [path]
 -- Keys: arrows move, enter open, x run .lua file (1 Lua script / 2 MiniOS app), backspace up, r reload, q quit
 local g = fd("gpu")
@@ -13,6 +13,11 @@ end
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
   return tostring(s or ""):sub(1, n)
+end
+
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
 end
 
 local function clr()
@@ -71,6 +76,22 @@ local function parent(dir)
   return p
 end
 
+local function fileSize(path)
+  local ok, n = pcall(fs.size, path)
+  if ok and type(n) == "number" then return n end
+  local d = R(path)
+  if type(d) == "string" then return #d end
+  return nil
+end
+
+local function fmtSize(n)
+  n = tonumber(n) or 0
+  if n < 1024 then return string.format("%dB", n) end
+  if n < 1024 * 1024 then return string.format("%.1fK", n / 1024) end
+  if n < 1024 * 1024 * 1024 then return string.format("%.2fM", n / (1024 * 1024)) end
+  return string.format("%.2fG", n / (1024 * 1024 * 1024))
+end
+
 local cwd, cursor, entries = "/", 1, {}
 
 local function reload()
@@ -80,7 +101,7 @@ local function reload()
   for _, n in ipairs(listDir(cwd)) do
     local p = join(cwd, n)
     if isDir(p) then dirs[#dirs + 1] = { name = n, dir = true }
-    else files[#files + 1] = { name = n, dir = false } end
+    else files[#files + 1] = { name = n, dir = false, size = fileSize(p) } end
   end
   table.sort(dirs, function(a, b) return a.name < b.name end)
   table.sort(files, function(a, b) return a.name < b.name end)
@@ -105,7 +126,8 @@ local function viewFile(path)
   local screen = UI.screen()
   while true do
     local out = {}
-    out[#out + 1] = TR("fm: ", "文件管理: ") .. path
+    out[#out + 1] = TR("fm: ", "文件管理: ") .. path .. "  " ..
+      TR("size: ", "大小: ") .. fmtSize(#d) .. " (" .. tostring(#d) .. TR(" bytes)", " 字节)")
     for i = 1, rows do
       local l = lines[off + i]
       out[#out + 1] = l or ""
@@ -253,7 +275,12 @@ D.fm = function(a)
   local function draw()
     local out = {}
     local function add(s) out[#out + 1] = s end
-    add(TR("fm ", "文件管理 ") .. cwd)
+    local sel = entries[cursor]
+    local head = TR("fm ", "文件管理 ") .. cwd
+    if sel and not sel.dir and sel.size then
+      head = head .. "  " .. fmtSize(sel.size) .. " (" .. tostring(sel.size) .. TR(" B)", " 字节)")
+    end
+    add(head)
     local rows = math.max(1, H0 - 2)
     local top = 1
     if cursor > rows then top = cursor - rows + 1 end
@@ -261,7 +288,16 @@ D.fm = function(a)
       local e = entries[i]
       if not e then break end
       local prefix = i == cursor and "> " or "  "
-      add(prefix .. e.name .. (e.dir and "/" or ""))
+      local label = e.name .. (e.dir and "/" or "")
+      local sz = (not e.dir and e.size ~= nil) and fmtSize(e.size) or ""
+      local maxName = math.max(1, W0 - strw(sz) - 3)
+      local line = prefix .. cut(label, maxName)
+      if sz ~= "" then
+        local pad = W0 - strw(line) - strw(sz)
+        if pad < 1 then pad = 1 end
+        line = line .. string.rep(" ", pad) .. sz
+      end
+      add(line)
     end
     if notice ~= "" then
       add(cut(flat(notice), W0))

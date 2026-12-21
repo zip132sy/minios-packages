@@ -22,7 +22,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `diskfree` | 1.1 | - | view disk capacity, used and remaining space for every filesystem; aliases `df`, `dfree`; supports English/Chinese |
 | `weather` | 1.1 | - | current weather from wttr.in: `weather [city]` (approx. location when omitted) |
 | `timer` | 1.2 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit; seamless refresh |
-| `fm` | 1.4 | `ui` | file manager: arrows move, enter open/view, `x` run selected `.lua` file in two modes (1 as Lua script, 2 as MiniOS application command), backspace parent, `r` reload; seamless refresh |
+| `fm` | 1.5 | `ui` | file manager: arrows move, enter open/view, `x` run selected `.lua` file in two modes (1 as Lua script, 2 as MiniOS application command), file size display in list/header/viewer, backspace parent, `r` reload; seamless refresh |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
 | `notepad` | 1.6 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh; F9 menu hint stays visible next to status messages; UTF-8/Chinese input with display-width cursor |
 | `paint` | 1.5 | `ui` | drawing app, `paint [file]` (default `/paint.bmp`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load; saves a real 8-bit palette BMP image (legacy text drawings still load); on low-depth/monochrome screens cells show their color number and the cursor uses inverse video |

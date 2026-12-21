@@ -58,9 +58,9 @@ return {
     deps = { "ui" },
   },
   fm = {
-    ver = "1.4",
-    desc = "file manager with file viewer, seamless refresh and two-mode run for .lua files (x): 1 run as Lua script, 2 run as MiniOS application command",
-    desc_zh = "文件管理器，支持文件查看、无缝刷新，以及 .lua 文件双模式运行（x 键）：1 作为 Lua 脚本执行，2 作为 MiniOS 应用程序打开",
+    ver = "1.5",
+    desc = "file manager with file viewer, file size display, seamless refresh and two-mode run for .lua files (x): 1 run as Lua script, 2 run as MiniOS application command",
+    desc_zh = "文件管理器，支持文件查看、显示文件大小、无缝刷新，以及 .lua 文件双模式运行（x 键）：1 作为 Lua 脚本执行，2 作为 MiniOS 应用程序打开",
     file = "pkgs/fm.lua",
     deps = { "ui" },
   },
