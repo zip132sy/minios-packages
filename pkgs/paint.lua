@@ -1,5 +1,5 @@
--- paint 1.4 - simple drawing app with save/load (adds: paint; deps: ui)
--- Usage: paint [file]   (default /paint.txt)
+-- paint 1.5 - simple drawing app with BMP image save/load (adds: paint; deps: ui)
+-- Usage: paint [file]   (default /paint.bmp; legacy text drawings still load)
 local realG = fd("gpu")
 if not realG then return end
 local W0, H0 = realG.getResolution()
@@ -40,8 +40,9 @@ end
 local COLORS = { 0xFF5555, 0x55FF55, 0x5588FF, 0xFFFF55, 0xFF66FF, 0x55FFFF, 0xFFFFFF, 0xFF9944 }
 
 local canvas = {}
-local fn, sel, cx, cy, msg = "/paint.txt", 1, 1, 1, ""
+local fn, sel, cx, cy, msg = "/paint.bmp", 1, 1, 1, ""
 local mono = false
+local BMP_SCALE = 4
 
 local function clearAll()
   for y = 1, bh do
@@ -94,25 +95,124 @@ local function drawAll()
   g.flush()
 end
 
-local function save()
-  local rows = {}
-  for y = 1, bh do
-    local r = {}
-    for x = 1, bw do r[x] = tostring(canvas[y][x]) end
-    rows[y] = table.concat(r)
+-- ---------- BMP image (8-bit palette, 256-colour small image) ----------
+local function u16(n)
+  return string.char(n % 256, math.floor(n / 256) % 256)
+end
+
+local function u32(n)
+  return string.char(n % 256, math.floor(n / 256) % 256,
+    math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256)
+end
+
+local function packBMP()
+  local w, h = bw * BMP_SCALE, bh * BMP_SCALE
+  local rowPad = (4 - (w % 4)) % 4
+  local rowSize = w + rowPad
+  local pixelSize = rowSize * h
+  local paletteOff = 14 + 40
+  local dataOff = paletteOff + 256 * 4
+  local out = {
+    "BM", u32(dataOff + pixelSize), u16(0), u16(0), u32(dataOff),
+    u32(40), u32(w), u32(h), u16(1), u16(8), u32(0), u32(pixelSize),
+    u32(2835), u32(2835), u32(256), u32(256),
+  }
+  local pal = { "\0\0\0\0" }
+  for i = 1, 8 do
+    local c = COLORS[i] or 0
+    pal[#pal + 1] = string.char(c % 256, math.floor(c / 256) % 256, math.floor(c / 65536) % 256, 0)
   end
+  for _ = 9, 255 do pal[#pal + 1] = "\0\0\0\0" end
+  out[#out + 1] = table.concat(pal)
+  local pad = string.rep("\0", rowPad)
+  local rows = {}
+  for y = bh, 1, -1 do
+    local row = {}
+    for x = 1, bw do
+      local v = canvas[y][x] or 0
+      if v < 0 or v > 8 then v = 0 end
+      row[#row + 1] = string.rep(string.char(v), BMP_SCALE)
+    end
+    local lineTxt = table.concat(row) .. pad
+    for _ = 1, BMP_SCALE do rows[#rows + 1] = lineTxt end
+  end
+  out[#out + 1] = table.concat(rows)
+  return table.concat(out), w, h
+end
+
+local function rgbToIndex(rgb)
+  if rgb == 0 then return 0 end
+  for i = 1, 8 do
+    if COLORS[i] == rgb then return i end
+  end
+  -- nearest palette colour for externally edited BMPs
+  local br, bgc, bb = math.floor(rgb / 65536) % 256, math.floor(rgb / 256) % 256, rgb % 256
+  local best, bestD = 0, 1e9
+  for i = 1, 8 do
+    local c = COLORS[i]
+    local cr, cg, cb = math.floor(c / 65536) % 256, math.floor(c / 256) % 256, c % 256
+    local d = (br - cr) ^ 2 + (bgc - cg) ^ 2 + (bb - cb) ^ 2
+    if d < bestD then bestD, best = d, i end
+  end
+  return best
+end
+
+local function unpackBMP(d)
+  if type(d) ~= "string" or #d < 54 or d:sub(1, 2) ~= "BM" then return nil end
+  local function le16(off)
+    local a, b = d:byte(off + 1, off + 2)
+    if not a or not b then return 0 end
+    return a + b * 256
+  end
+  local function le32(off)
+    local a, b, c, e = d:byte(off + 1, off + 4)
+    if not a or not b or not c or not e then return 0 end
+    return a + b * 256 + c * 65536 + e * 16777216
+  end
+  local dataOff = le32(10)
+  local hdrSize = le32(14)
+  if hdrSize < 40 then return nil end
+  local w = le32(18)
+  local h = le32(22)
+  local flip = false
+  if h < 0 then flip, h = true, -h end
+  if w <= 0 or h <= 0 or le16(26) ~= 1 or le16(28) ~= 8 or le32(30) ~= 0 then return nil end
+  if dataOff <= 0 or dataOff >= #d then return nil end
+  local palOff = 14 + hdrSize
+  local pal = {}
+  for i = 0, 255 do
+    local off = palOff + i * 4
+    if off + 3 > #d then break end
+    local b, g, r = d:byte(off + 1, off + 3)
+    pal[i] = (r or 0) * 65536 + (g or 0) * 256 + (b or 0)
+  end
+  local rowSize = math.floor((w + 3) / 4) * 4
+  for cyi = 1, bh do
+    for cxi = 1, bw do
+      local sx = math.floor((cxi - 1) * BMP_SCALE + BMP_SCALE / 2)
+      local syTop = math.floor((cyi - 1) * BMP_SCALE + BMP_SCALE / 2)
+      local sy = flip and syTop or (h - 1 - syTop)
+      if sx < 0 then sx = 0 end
+      if sx >= w then sx = w - 1 end
+      local idx = d:byte(dataOff + sy * rowSize + sx + 1)
+      if idx == nil then return nil end
+      canvas[cyi][cxi] = rgbToIndex(pal[idx] or 0)
+    end
+  end
+  return true
+end
+
+local function save()
   local p = A(fn)
-  if V(p, table.concat(rows, "\n")) then
-    msg = TR("saved ", "已保存 ") .. p
+  local data, w, h = packBMP()
+  if V(p, data) then
+    msg = TR("saved ", "已保存 ") .. p .. string.format(" (BMP %dx%d)", w, h)
   else
     msg = TR("save failed", "保存失败")
   end
 end
 
-local function load()
-  local p = A(fn)
-  local d = R(p)
-  if not d then msg = TR("not found", "未找到") return end
+local function loadLegacy(d)
   for y = 1, bh do
     for x = 1, bw do canvas[y][x] = 0 end
   end
@@ -124,6 +224,23 @@ local function load()
       local v = tonumber(line:sub(x, x))
       if v and v >= 0 and v <= 8 then canvas[y][x] = v end
     end
+  end
+end
+
+local function load()
+  local p = A(fn)
+  local d = R(p)
+  if not d then msg = TR("not found", "未找到") return end
+  if d:sub(1, 2) == "BM" then
+    for y = 1, bh do
+      for x = 1, bw do canvas[y][x] = 0 end
+    end
+    if not unpackBMP(d) then
+      msg = TR("bad BMP image", "无效的 BMP 图片")
+      return
+    end
+  else
+    loadLegacy(d)
   end
   msg = TR("loaded ", "已加载 ") .. p
 end

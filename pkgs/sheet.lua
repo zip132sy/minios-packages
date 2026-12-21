@@ -1,4 +1,4 @@
--- sheet 1.4 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
+-- sheet 1.5 - spreadsheet with formulas, UTF-8/Chinese cell text and CSV save/load (adds: sheet; deps: ui)
 -- Usage: sheet [file]
 -- Formulas start with =, support A1 refs, ranges A1:B3 and SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT
 local realG = fd("gpu")
@@ -31,6 +31,27 @@ end
 local function chof(c)
   if c and c >= 32 and c < 127 then return string.char(c):lower() end
   return ""
+end
+
+local function utf8char(code)
+  if code < 0x80 then return string.char(code) end
+  if code < 0x800 then return string.char(0xC0 + math.floor(code / 0x40), 0x80 + (code % 0x40)) end
+  if code < 0x10000 then return string.char(0xE0 + math.floor(code / 0x1000), 0x80 + (math.floor(code / 0x40) % 0x40), 0x80 + (code % 0x40)) end
+  return string.char(0xF0 + math.floor(code / 0x40000), 0x80 + (math.floor(code / 0x1000) % 0x40), 0x80 + (math.floor(code / 0x40) % 0x40), 0x80 + (code % 0x40))
+end
+
+local function isInputChar(c)
+  return type(c) == "number" and c >= 32 and c ~= 127 and c <= 0x10FFFF and not (c >= 0xD800 and c <= 0xDFFF)
+end
+
+local function popchar(s)
+  if s == "" then return s end
+  local i = #s
+  while i > 1 do
+    local b = s:byte(i)
+    if b and b >= 0x80 and b < 0xC0 then i = i - 1 else break end
+  end
+  return s:sub(1, i - 1)
 end
 
 local function center(s, n)
@@ -477,9 +498,9 @@ local function ask(label, init)
     if k == 28 or k == 156 or c == 28 or c == 13 then return s end
     if k == 67 or k == 1 or c == 1 or c == 27 then return nil end
     if k == 14 or c == 14 or c == 8 or c == 127 then
-      if #s > 0 then s = s:sub(1, -2) d() end
-    elseif c and c >= 32 and c < 127 then
-      s = s .. string.char(c) d()
+      if s ~= "" then s = popchar(s) d() end
+    elseif isInputChar(c) then
+      s = s .. utf8char(c) d()
     end
   end
 end

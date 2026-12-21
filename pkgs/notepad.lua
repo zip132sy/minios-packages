@@ -1,4 +1,4 @@
--- notepad 1.5 - full-screen notepad with open/save (adds: notepad; deps: ui)
+-- notepad 1.6 - full-screen notepad with open/save and UTF-8/Chinese input (adds: notepad; deps: ui)
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -43,6 +43,27 @@ local function chof(c)
   return ""
 end
 
+local function utf8char(code)
+  if code < 0x80 then return string.char(code) end
+  if code < 0x800 then return string.char(0xC0 + math.floor(code / 0x40), 0x80 + (code % 0x40)) end
+  if code < 0x10000 then return string.char(0xE0 + math.floor(code / 0x1000), 0x80 + (math.floor(code / 0x40) % 0x40), 0x80 + (code % 0x40)) end
+  return string.char(0xF0 + math.floor(code / 0x40000), 0x80 + (math.floor(code / 0x1000) % 0x40), 0x80 + (math.floor(code / 0x40) % 0x40), 0x80 + (code % 0x40))
+end
+
+local function isInputChar(c)
+  return type(c) == "number" and c >= 32 and c ~= 127 and c <= 0x10FFFF and not (c >= 0xD800 and c <= 0xDFFF)
+end
+
+local function popchar(s)
+  if s == "" then return s end
+  local i = #s
+  while i > 1 do
+    local b = s:byte(i)
+    if b and b >= 0x80 and b < 0xC0 then i = i - 1 else break end
+  end
+  return s:sub(1, i - 1)
+end
+
 local function split(d)
   local t = {}
   if d == "" then t[1] = "" return t end
@@ -67,7 +88,10 @@ local function scroll()
   if cy < top then top = cy end
   if cy > top + rows - 1 then top = cy - rows + 1 end
   if top < 1 then top = 1 end
-  if cx - hoff > W0 then hoff = cx - W0 end
+  local l = line()
+  while hoff < cx - 1 and strw(u.sub(l, hoff + 1, cx - 1)) + 1 > W0 do
+    hoff = hoff + 1
+  end
   if cx <= hoff then hoff = cx - 1 end
   if hoff < 0 then hoff = 0 end
 end
@@ -86,7 +110,7 @@ local function redraw()
     local n = top + i
     if n > #T then break end
     local l = T[n]
-    if l and #l > 0 then g.set(1, i + 1, u.sub(l, hoff + 1, hoff + W0)) end
+    if l and #l > 0 then g.set(1, i + 1, cut(u.sub(l, hoff + 1), W0)) end
   end
   local name = fn == "" and TR("[No Name]", "[未命名]") or fn
   local left = " " .. name .. (dirty and TR(" [Modified]", " [已修改]") or "")
@@ -101,7 +125,7 @@ local function redraw()
   g.set(1, H0, cut(hint, W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
-    local sx = cx - hoff
+    local sx = strw(u.sub(line(), hoff + 1, cx - 1)) + 1
     if sx >= 1 and sx <= W0 then
       local ch = u.sub(line(), cx, cx)
       if ch == "" then ch = " " end
@@ -124,9 +148,9 @@ local function ask(label, init)
     if k == 28 or k == 156 or c == 28 or c == 13 then return s end
     if k == 67 or k == 1 or c == 1 or c == 27 then return nil end
     if k == 14 or c == 14 or c == 8 or c == 127 then
-      if #s > 0 then s = s:sub(1, -2) d() end
-    elseif c and c >= 32 and c < 127 then
-      s = s .. string.char(c) d()
+      if s ~= "" then s = popchar(s) d() end
+    elseif isInputChar(c) then
+      s = s .. utf8char(c) d()
     end
   end
 end
@@ -304,8 +328,8 @@ D.notepad = function(a)
         end
       elseif k == 15 or c == 9 then
         insertStr("  ")
-      elseif c and c >= 32 and c < 127 then
-        insertStr(string.char(c))
+      elseif isInputChar(c) then
+        insertStr(utf8char(c))
       end
       if not quit then
         norm()

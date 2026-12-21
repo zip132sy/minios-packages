@@ -24,8 +24,8 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `timer` | 1.2 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit; seamless refresh |
 | `fm` | 1.3 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload; seamless refresh |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
-| `notepad` | 1.5 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh; F9 menu hint stays visible next to status messages |
-| `paint` | 1.4 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load; on low-depth/monochrome screens cells show their color number and the cursor uses inverse video |
+| `notepad` | 1.6 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh; F9 menu hint stays visible next to status messages; UTF-8/Chinese input with display-width cursor |
+| `paint` | 1.5 | `ui` | drawing app, `paint [file]` (default `/paint.bmp`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load; saves a real 8-bit palette BMP image (legacy text drawings still load); on low-depth/monochrome screens cells show their color number and the cursor uses inverse video |
 | `stopwatch` | 1.3 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit); seamless refresh |
 | `guess` | 1.1 | - | guess a number from 1 to 100 |
 | `sysmon` | 1.4 | `ui` | system dashboard: memory, disks, energy and component list; seamless refresh |
@@ -49,10 +49,10 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `hex` | 1.1 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit; seamless refresh |
 | `piano` | 1.2 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit; seamless refresh; white keys with inverse pressed key on low-depth/monochrome screens |
 | `plot` | 1.1 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset; seamless refresh |
-| `ppt` | 1.4 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q`/F9 back); F9 menu save/open/new; black/white presentation on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
-| `word` | 1.4 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find; black/white preview on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
-| `sheet` | 1.4 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT`; inverse header/selection on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
-| `mindmap` | 1.4 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new; black/white preview with ASCII tree connectors on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `ppt` | 1.5 | `ui` | practical slide deck editor and presenter: `ppt [file]`; `# title`, `## subtitle`, `- nested bullet`, `1. numbered`, `> quote`, fenced code blocks, `@layout: title|content`, `@theme: midnight|ocean|amber`, `---` separates slides; framed slides with progress bar, footer and content scrolling; F5 presents from current slide, F6 inserts slide break, F7 duplicates slide, F8 opens overview, presenter supports left/right page, up/down scroll, Tab overview, T theme, E edit, Q back; F9 menu save/save as/open/new/theme; UTF-8/Chinese input; monochrome/low-color fallback |
+| `word` | 1.5 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find; UTF-8/Chinese input with display-width cursor; black/white preview on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `sheet` | 1.5 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT`; UTF-8/Chinese cell text; inverse header/selection on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `mindmap` | 1.5 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new; UTF-8/Chinese input with display-width cursor; black/white preview with ASCII tree connectors on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
 
 ## Language switching
 
@@ -66,6 +66,15 @@ The `lang.lua` toolkit adds global Chinese/English switching:
 The preference is saved in `/lang.txt` and applied automatically at boot.
 All packages and toolkits support both English (`en`, default) and Simplified
 Chinese (`zh`); package descriptions in `pkg` also follow the selected language.
+
+## Chinese / UTF-8 input
+
+The shell line editor (`sh.lua`), `nano`, `word`, `ppt`, `sheet`, `mindmap`,
+`notepad`, `chat` and all text prompts accept UTF-8 / Chinese input from the
+web console or IME (`key_down` Unicode code points), with character-wise
+backspace and display-width-aware cursors. Other apps that take text arguments
+(`todo`, `weather`, `guess`, robot console prompts, `pkg`, ...) inherit UTF-8
+input from the shell line editor.
 
 ## Usage (MiniOS shell)
 
