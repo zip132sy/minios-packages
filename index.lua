@@ -2,9 +2,9 @@
 -- name = { ver, desc, desc_zh, file, deps = { package names } }
 return {
   ["3d"] = {
-    ver = "1.3",
-    desc = "rotating 3D model viewer (cube, cone, pyramid, sphere, cylinder, torus); seamless buffered canvas refresh",
-    desc_zh = "旋转 3D 模型查看器（立方体、圆锥、棱锥、球体、圆柱、圆环）",
+    ver = "1.4",
+    desc = "rotating 3D model viewer (cube, cone, pyramid, sphere, cylinder, torus) with realtime FPS readout in the top-right corner; seamless buffered canvas refresh",
+    desc_zh = "旋转 3D 模型查看器（立方体、圆锥、棱锥、球体、圆柱、圆环），右上角实时显示帧率",
     file = "pkgs/3d.lua",
     deps = { "ui" },
   },

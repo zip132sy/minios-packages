@@ -1,4 +1,4 @@
--- 3d 1.3 - rotating 3D model viewer (adds: 3d, cube; deps: ui)
+-- 3d 1.4 - rotating 3D model viewer with realtime FPS counter in the top-right corner (adds: 3d, cube; deps: ui)
 -- Models: cube, cone, pyramid, sphere, cylinder, torus
 -- Keys: 1-6/m model, +/- size, arrows rotate, space pause, r reset, q quit
 local realG = fd("gpu")
@@ -16,6 +16,11 @@ end
 local function cut(s, n)
   if CUTW then return CUTW(s, n) end
   return tostring(s or ""):sub(1, n)
+end
+
+local function strw(s)
+  if STRW then return STRW(s) end
+  return #tostring(s or "")
 end
 
 local function clr()
@@ -189,7 +194,7 @@ local MODELS = {
 
 local RAMP = " .:-=+*#%@"
 
-local function draw(modelName, points, size, yaw, pitch, auto, msg)
+local function draw(modelName, points, size, yaw, pitch, auto, msg, fps)
   local cols = W0
   local rows = H0 - 3
   local grid, zbuf = {}, {}
@@ -241,7 +246,14 @@ local function draw(modelName, points, size, yaw, pitch, auto, msg)
   if g.setForeground then g.setForeground(0xFFFFFF) end
   local title = TR("3D model: ", "3D 模型: ") .. modelName .. TR("  size ", "  尺寸 ") .. tostring(size) ..
     "  " .. (auto and TR("rotating", "旋转中") or TR("paused", "已暂停"))
-  g.set(1, 1, cut(title, cols))
+  -- Real-time FPS in the top-right corner; the title is truncated to make room.
+  local fpsText = (fps and string.format("FPS %.1f", fps)) or "FPS --"
+  local fpsW = strw(fpsText)
+  local maxTitle = math.max(0, cols - fpsW - 1)
+  local head = cut(title, maxTitle)
+  local pad = cols - strw(head) - fpsW
+  if pad < 1 then pad = 1 end
+  g.set(1, 1, cut(head .. string.rep(" ", pad) .. fpsText, cols))
   for y = 1, rows do
     g.set(1, y + 1, table.concat(grid[y]))
   end
@@ -262,13 +274,23 @@ local function run3d()
   local points = MODELS[mi].gen()
   local last = computer.uptime()
   local nextFrame = 0
+  -- Rolling 1-second window of frame timestamps for the realtime FPS readout.
+  local frameTimes = {}
+  local function measureFps(t)
+    frameTimes[#frameTimes + 1] = t
+    local cutoff = t - 1
+    while #frameTimes > 2 and frameTimes[1] < cutoff do table.remove(frameTimes, 1) end
+    local span = frameTimes[#frameTimes] - frameTimes[1]
+    if span > 0 then return (#frameTimes - 1) / span end
+    return nil
+  end
   while true do
     local now = computer.uptime()
     local dt = now - last
     last = now
     if auto then yaw = yaw + dt * 1.1 end
     if now >= nextFrame then
-      draw(MODELS[mi].name, points, size, yaw, pitch, auto, msg)
+      draw(MODELS[mi].name, points, size, yaw, pitch, auto, msg, measureFps(now))
       nextFrame = now + 0.1
       msg = ""
     end
