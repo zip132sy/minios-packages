@@ -1,4 +1,4 @@
--- chat 1.17 - MiniOS social: UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.18 - MiniOS social: refreshed layout with post/comment publish times, UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -302,7 +302,7 @@ local function apiRaw(method, path, body)
   for attempt = 1, 2 do
     local headers = {
       ["Content-Type"] = "application/json",
-      ["User-Agent"] = "MiniOS-Chat/1.17",
+      ["User-Agent"] = "MiniOS-Chat/1.18",
     }
     if ST.token then
       headers["Authorization"] = "Bearer " .. ST.token
@@ -401,6 +401,15 @@ local function fdate(ts)
     if ok and type(s) == "string" then return s end
   end
   return ""
+end
+
+local function fdatetime(ts)
+  if type(ts) ~= "number" then return TR("unknown time", "未知时间") end
+  if os and os.date then
+    local ok, s = pcall(os.date, "%Y-%m-%d %H:%M", math.floor(ts / 1000))
+    if ok and type(s) == "string" then return s end
+  end
+  return fdate(ts)
 end
 
 local function wrap(s, w)
@@ -541,6 +550,15 @@ end
 local function acctLine()
   if isLogin() then return tostring(ST.username) .. " (" .. ST.uid .. ")" end
   return TR("Guest", "访客")
+end
+local function scopeLabel(s)
+  if s == "public" then return TR("public", "公开") end
+  if s == "friends" then return TR("friends", "好友") end
+  if s == "mine" then return TR("mine", "我的") end
+  return TR("all", "全部")
+end
+local function divider()
+  return string.rep("-", math.min(W0, 40))
 end
 
 -- ---------- key helpers ----------
@@ -777,18 +795,18 @@ local function postDetailScreen(id)
     post, comments = d.post, d.comments or {}
     lines = {}
     local function add(s) lines[#lines + 1] = s end
-    add(TR("by %s (%s)  [%s]  %s", "作者 %s (%s)  [%s]  %s", tostring(post.username), tostring(post.uid), visLabel(post.visibility), fdate(post.created_at)))
-    add(TR("Likes: %d  Comments: %d%s", "赞: %d  评论: %d%s", tonumber(post.like_count) or 0, tonumber(post.comment_count) or 0, post.liked and TR("  (liked)", "  (已赞)") or ""))
-    add("")
+    add(TR("By %s (%s)  |  %s", "作者 %s (%s)  |  %s", tostring(post.username), tostring(post.uid), fdatetime(post.created_at)))
+    add(TR("Likes %d  |  Comments %d%s", "赞 %d  |  评论 %d%s", tonumber(post.like_count) or 0, tonumber(post.comment_count) or 0, post.liked and TR("  |  liked", "  |  已赞") or ""))
+    add(divider())
     for _, l in ipairs(mdRender(post.content, W0)) do add(l) end
     add("")
     add(TR("Comments (", "评论 (") .. #comments .. "):")
     if #comments == 0 then add(TR("  (no comments)", "  (暂无评论)")) end
-    for _, c in ipairs(comments) do
-      local head = "  " .. tostring(c.username) .. " (" .. tostring(c.uid) .. "): "
-      local wl = wrap(oneLine(mdInline(c.content)), math.max(8, W0 - strw(head)))
-      add(head .. wl[1])
-      for i = 2, #wl do add(string.rep(" ", math.min(strw(head), W0 - 4)) .. wl[i]) end
+    for i, c in ipairs(comments) do
+      add(cut(string.format("  %d. %s (%s)  |  %s", i, tostring(c.username), tostring(c.uid), fdatetime(c.created_at)), W0))
+      for _, l in ipairs(wrap(oneLine(mdInline(c.content)), math.max(8, W0 - 5))) do
+        add("     " .. l)
+      end
     end
     if scroll > #lines then scroll = math.max(0, #lines - 1) end
     return true
@@ -869,10 +887,10 @@ local function feedScreen()
   end
   clr()
   load()
-  local listRows = math.max(2, math.floor((H0 - 3) / 2))
+  local listRows = math.max(1, math.floor((H0 - 3) / 3))
   while true do
     clr()
-    W(cut(TR("Feed [", "动态 [") .. scope .. "]  " .. acctLine(), W0) .. "\n")
+    W(cut(TR("Feed  ", "动态  ") .. scopeLabel(scope) .. "  |  " .. acctLine(), W0) .. "\n")
     local selPost = posts[sel]
     local likeHint = selPost and selPost.liked and TR("l unlike", "l 取消赞") or TR("l like", "l 赞")
     W(TR("n new  %s  enter view  f scope  r refresh  q back\n", "n 发帖  %s  回车查看  f 范围  r 刷新  q 返回\n", likeHint))
@@ -883,11 +901,12 @@ local function feedScreen()
     for i = first, math.min(#posts, first + listRows - 1) do
       local p = posts[i]
       local pre = i == sel and "> " or "  "
-      local head = TR("%s%s (%s) [%s] L:%d C:%d%s", "%s%s (%s) [%s] 赞:%d 评:%d%s",
-        pre, tostring(p.username), tostring(p.uid), visLabel(p.visibility),
-        tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0, p.liked and " *" or "")
-      W(cut(head, W0) .. "\n")
-      W(cut("  " .. oneLine(mdInline(p.content)), W0) .. "\n")
+      W(cut(string.format("%s%s (%s)  [%s]  %s", pre, tostring(p.username), tostring(p.uid),
+        visLabel(p.visibility), fdatetime(p.created_at)), W0) .. "\n")
+      W(cut("   " .. oneLine(mdInline(p.content)), W0) .. "\n")
+      W(cut(TR("   Likes %d  |  Comments %d%s", "   赞 %d  |  评论 %d%s",
+        tonumber(p.like_count) or 0, tonumber(p.comment_count) or 0,
+        p.liked and TR("  |  liked", "  |  已赞") or ""), W0) .. "\n")
     end
     local footer = msg ~= ""
     if not footer and not isLogin() then footer = TR("guest view: public posts only", "访客仅可浏览公开帖子") end
@@ -907,7 +926,7 @@ local function feedScreen()
         elseif scope == "friends" then scope = "mine"
         else scope = "all" end
         sel = 1
-        msg = TR("scope: ", "范围: ") .. scope
+        msg = TR("scope: ", "范围: ") .. scopeLabel(scope)
         if not isLogin() and (scope == "friends" or scope == "mine") then
           msg = TR("login required for ", "访客无法使用 ") .. scope .. TR(" scope", " 范围")
           scope = "public"
@@ -1138,7 +1157,8 @@ local function inboxScreen()
       local c = chats[i]
       local pre = i == sel and "> " or "  "
       local un = (tonumber(c.unread) or 0) > 0 and ("  [" .. tostring(c.unread) .. TR(" new]", " 条新消息]")) or ""
-      W(cut(string.format("%s%s (%s)%s", pre, tostring(c.username), tostring(c.uid), un), W0) .. "\n")
+      local when = c.last_at and ("  |  " .. fdatetime(c.last_at)) or ""
+      W(cut(string.format("%s%s (%s)%s%s", pre, tostring(c.username), tostring(c.uid), when, un), W0) .. "\n")
       W(cut("  " .. oneLine(c.last_message or ""), W0) .. "\n")
     end
     W(cut(msg ~= "" and msg or (TR("chats: ", "会话: ") .. #chats), W0) .. "\n")
@@ -1191,8 +1211,9 @@ local function groupsScreen()
     for i = first, math.min(#groups, first + listRows - 1) do
       local gr = groups[i]
       local pre = i == sel and "> " or "  "
+      local when = gr.last_at and ("  |  " .. fdatetime(gr.last_at)) or ""
       W(cut(TR("%s#%d %s  members:%d", "%s#%d %s  成员:%d", pre, tonumber(gr.id) or 0,
-        tostring(gr.name), tonumber(gr.member_count) or 0), W0) .. "\n")
+        tostring(gr.name), tonumber(gr.member_count) or 0) .. when, W0) .. "\n")
       W(cut("  " .. oneLine(gr.last_message or TR("(no messages)", "(暂无消息)")), W0) .. "\n")
     end
     W(cut(msg ~= "" and msg or (TR("groups: ", "群组: ") .. #groups), W0) .. "\n")
@@ -1229,7 +1250,8 @@ local function chatMenu()
   local sel, msg = 1, ""
   while true do
     clr()
-    W(cut(TR("Chat  ", "聊天  ") .. acctLine(), W0) .. "\n\n")
+    W(cut(TR("Chat  ", "聊天  ") .. acctLine(), W0) .. "\n")
+    W(divider() .. "\n")
     W((sel == 1 and "> " or "  ") .. TR("1. Private chats (inbox)\n", "1. 私聊 (收件箱)\n"))
     W((sel == 2 and "> " or "  ") .. TR("2. Groups\n\n", "2. 群组\n\n"))
     W(TR("arrows select  enter open  q back\n", "方向键选择  回车打开  q 返回\n"))
@@ -1499,7 +1521,8 @@ local function menuItems()
     items[#items + 1] = { key = "friends", label = TR("Friends", "好友") }
     items[#items + 1] = { key = "blocks", label = TR("Blacklist", "黑名单") }
   end
-  items[#items + 1] = { key = "account", label = TR("Account (register / login)", "账户 (注册/登录)") }
+  items[#items + 1] = { key = "account", label = isLogin() and TR("Account / Profile", "账户 / 个人资料")
+    or TR("Account (register / login)", "账户 (注册/登录)") }
   return items
 end
 
@@ -1509,7 +1532,8 @@ local function mainMenu()
     local items = menuItems()
     sel = clampSel(sel, #items)
     clr()
-    W(cut(TR("MiniOS Social  |  ", "MiniOS 社交  |  ") .. acctLine(), W0) .. "\n\n")
+    W(cut(TR("MiniOS Social  |  ", "MiniOS 社交  |  ") .. acctLine(), W0) .. "\n")
+    W(divider() .. "\n")
     for i, it in ipairs(items) do
       W(cut((i == sel and "> " or "  ") .. i .. ". " .. it.label, W0) .. "\n")
     end
