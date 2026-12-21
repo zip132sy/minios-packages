@@ -24,7 +24,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `timer` | 1.2 | `ui` | countdown timer: `timer <seconds|mm:ss|hh:mm:ss>`, `s`/space pause, `r` reset, `q` quit; seamless refresh |
 | `fm` | 1.3 | `ui` | file manager: arrows move, enter open/view, backspace parent, `r` reload; seamless refresh |
 | `todo` | 1.1 | `ui` | simple todo list in `/todo.txt` |
-| `notepad` | 1.4 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh |
+| `notepad` | 1.5 | `ui` | full-screen notepad, `notepad [file]` (default `/notes.txt`), F9 menu: save/open/new/quit; seamless canvas refresh; F9 menu hint stays visible next to status messages |
 | `paint` | 1.4 | `ui` | drawing app, `paint [file]` (default `/paint.txt`); arrows move, space paint, `1`-`8` colors, `0`/`e` eraser, `c` clear, `s` save, `l` load; on low-depth/monochrome screens cells show their color number and the cursor uses inverse video |
 | `stopwatch` | 1.3 | `ui` | stopwatch (`s` start/stop, `r` reset, `q` quit); seamless refresh |
 | `guess` | 1.1 | - | guess a number from 1 to 100 |
@@ -44,14 +44,15 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `inv` | 1.3 | `ui` | `inventory_controller` browser/transfer for chests and modded inventories; left/right side, up/down slot, `g` pull stack, `p` put 1; seamless refresh |
 | `mcu` | 1.3 | `ui` | OpenComputers microcontroller/Mods device monitor: state, last error, `0`-`5` toggle side, `s` start/stop; seamless refresh |
 | `tank` | 1.3 | `ui` | `tank_controller` fluid tank monitor: capacity, level, percentage bar and fluid name; seamless refresh |
+| `tankwar` | 1.1 | `ui` | pixel tank battle game: drive your tank (`arrows`/`WASD` move, `space`/`j` fire, `p` pause, `r` restart, `q` quit) against several AI tanks (`s` scout, `h` hunter, `H` heavy), break bricks, protect HQ, 3 levels; seamless canvas refresh and low-depth/monochrome fallback (`##` brick, `[]` steel, `@` player, `*` shot, `HQ` base) |
 | `gomoku` | 1.2 | `ui` | five in a row against the computer: arrows/WASD move, enter place, `u` undo, `r` restart, `q` quit; seamless refresh; white `X`/`O` symbols with inverse cursor on low-depth/monochrome screens |
 | `hex` | 1.1 | `ui` | hex file viewer: `hex <file> [offset]`; up/down scroll, PgUp/PgDn page, `g` goto offset, `q` quit; seamless refresh |
 | `piano` | 1.2 | `ui` | on-screen piano: `a s d f g h j k` white keys, `w e t y u` black keys, `[`/`]` octave, `q` quit; seamless refresh; white keys with inverse pressed key on low-depth/monochrome screens |
 | `plot` | 1.1 | `ui` | terminal function plotter: `plot sin(x)` / `plot x^2-2`; `+`/`-` zoom, arrows pan, `a` autofit, `i` input, `r` reset; seamless refresh |
-| `ppt` | 1.3 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q` back); F9 menu save/open/new; black/white presentation on low-depth/monochrome screens |
-| `word` | 1.3 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find; black/white preview on low-depth/monochrome screens |
-| `sheet` | 1.3 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT`; inverse header/selection on low-depth/monochrome screens |
-| `mindmap` | 1.3 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new; black/white preview with ASCII tree connectors on low-depth/monochrome screens |
+| `ppt` | 1.4 | `ui` | slide deck editor and presenter: `ppt [file]`; `# title`, `- bullet`, `> subtitle`, `---` separates slides; F5 or F9 menu `p` presents (left/right switch, `e` edit, `q`/F9 back); F9 menu save/open/new; black/white presentation on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `word` | 1.4 | `ui` | word processor: `word [file]`; markup `#` heading, `##` subheading, `-` bullet, `>` quote, `**bold**`, `*italic*`, `` `code` ``; F5 or F9 menu `p` shows wrapped formatted preview; F9 menu save/save as/open/new/find; black/white preview on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `sheet` | 1.4 | `ui` | spreadsheet: `sheet [file]` (CSV); arrows move, enter edits a cell, Del clears, F9 menu save/open/new; formulas start with `=`, support `A1` refs, ranges `A1:B3` and `SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT`; inverse header/selection on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
+| `mindmap` | 1.4 | `ui` | outline/mindmap: `mindmap [file]`; `- root` with 2-space indents per level, F5 or F9 menu `p` shows an indented tree preview (scroll with arrows/PgUp/PgDn); F9 menu save/open/new; black/white preview with ASCII tree connectors on low-depth/monochrome screens; F9 menu hint stays visible next to status messages |
 
 ## Language switching
 

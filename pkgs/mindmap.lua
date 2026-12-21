@@ -1,4 +1,4 @@
--- mindmap 1.3 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
+-- mindmap 1.4 - outline/mindmap editor with tree preview (adds: mindmap; deps: ui)
 -- Usage: mindmap [file]
 -- Outline: "- root", "  - child" (2 spaces per level); F5 or F9 menu p shows the tree
 local realG = fd("gpu")
@@ -261,8 +261,10 @@ local function redraw()
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, cut(msg ~= "" and msg or TR(" F9: menu   F5: preview   Tab: indent   arrows/enter/backspace edit",
-    " F9: 菜单   F5: 预览   Tab: 缩进   方向键/回车/退格 编辑"), W0))
+  local hint = TR(" F9: menu   F5: preview   Tab: indent   arrows/enter/backspace edit",
+    " F9: 菜单   F5: 预览   Tab: 缩进   方向键/回车/退格 编辑")
+  if msg ~= "" then hint = hint .. "   " .. msg end
+  g.set(1, H0, cut(hint, W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff

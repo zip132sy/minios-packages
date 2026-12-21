@@ -1,4 +1,4 @@
--- notepad 1.4 - full-screen notepad with open/save (adds: notepad; deps: ui)
+-- notepad 1.5 - full-screen notepad with open/save (adds: notepad; deps: ui)
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -96,7 +96,9 @@ local function redraw()
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, cut(msg ~= "" and msg or TR(" F9: menu   arrows/enter/backspace edit", " F9: 菜单   方向键/回车/退格 编辑"), W0))
+  local hint = TR(" F9: menu   arrows/enter/backspace edit", " F9: 菜单   方向键/回车/退格 编辑")
+  if msg ~= "" then hint = hint .. "   " .. msg end
+  g.set(1, H0, cut(hint, W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff

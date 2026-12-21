@@ -1,4 +1,4 @@
--- sheet 1.3 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
+-- sheet 1.4 - spreadsheet with formulas and CSV save/load (adds: sheet; deps: ui)
 -- Usage: sheet [file]
 -- Formulas start with =, support A1 refs, ranges A1:B3 and SUM/AVG/MIN/MAX/COUNT/PRODUCT/ABS/ROUND/SQRT
 local realG = fd("gpu")
@@ -621,8 +621,13 @@ local function draw()
   end
   g.set(1, H0 - 1, cut(info .. string.rep(" ", W0), W0))
   g.setBackground(BLACK) g.setForeground(mono and WHITE or 0x9CA3AF)
-  local hint = msg ~= "" and msg or (TR("arrows move  enter edit  del clear  F9 menu",
-    "方向键移动  回车编辑  Del 清除  F9 菜单") .. "   " .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")) .. (dirty and " *" or ""))
+  local hint = TR("arrows move  enter edit  del clear  F9 menu",
+    "方向键移动  回车编辑  Del 清除  F9 菜单")
+  if msg ~= "" then
+    hint = hint .. "   " .. msg
+  else
+    hint = hint .. "   " .. (fn ~= "" and fn or TR("[No Name]", "[未命名]")) .. (dirty and " *" or "")
+  end
   g.set(1, H0, cut(hint, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
   g.flush()

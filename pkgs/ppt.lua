@@ -1,4 +1,4 @@
--- ppt 1.3 - slide deck editor and presenter (adds: ppt; deps: ui)
+-- ppt 1.4 - slide deck editor and presenter (adds: ppt; deps: ui)
 -- Usage: ppt [file]   (# title, - bullet, > subtitle, --- separates slides, F5 presents)
 local realG = fd("gpu")
 if not realG then return end
@@ -239,7 +239,7 @@ local function drawSlide(slide, idx, total)
     end
   end
   g.setForeground(fc(FG_MUTED))
-  g.set(1, H0, cut(TR("left/right switch   e edit   q back", "左右键切换   e 编辑   q 返回"), W0))
+  g.set(1, H0, cut(TR("left/right switch   e edit   q/F9 back", "左右键切换   e 编辑   q/F9 返回"), W0))
   local counter = string.format("%d / %d", idx, total)
   g.setForeground(fc(FG_ACCENT))
   g.set(math.max(1, W0 - #counter), H0, counter)
@@ -306,8 +306,10 @@ local function redraw()
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  g.set(1, H0, cut(msg ~= "" and msg or TR(" F9: menu   F5: present   arrows/enter/backspace edit",
-    " F9: 菜单   F5: 演示   方向键/回车/退格 编辑"), W0))
+  local hint = TR(" F9: menu   F5: present   arrows/enter/backspace edit",
+    " F9: 菜单   F5: 演示   方向键/回车/退格 编辑")
+  if msg ~= "" then hint = hint .. "   " .. msg end
+  g.set(1, H0, cut(hint, W0))
   local sy = cy - top + 1
   if sy >= 1 and sy <= rows then
     local sx = cx - hoff
