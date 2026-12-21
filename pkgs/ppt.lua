@@ -1,10 +1,13 @@
--- ppt 1.5 - practical terminal slide deck editor and presenter (adds: ppt; deps: ui)
+-- ppt 1.6 - practical terminal slide deck editor and presenter with command menu, help guide,
+-- speaker notes, presenter timer/black-screen, slide management and 5 themes (adds: ppt; deps: ui)
 -- Usage: ppt [file]   (default /slides.ppt; slides are separated by ---)
 -- Markup: # title, ## subtitle, - bullet (indent for sub-bullets), 1. numbered item,
---         > quote, ``` code block, @layout: title|content, @theme: midnight|ocean|amber
--- Editor: F9 menu, F5 present from current slide, F6 insert slide break,
---         F7 duplicate slide, F8 slide overview, arrows/enter/backspace edit
--- Presenter: left/right page, up/down scroll, Tab overview, T theme, E edit, Q back
+--         > quote, ``` code block, // speaker note, @layout: title|content|section,
+--         @theme: midnight|ocean|amber|forest|paper
+-- Editor: Esc/F9/F10 command menu, F1 help, F5 play current, F6 new slide, F7 duplicate,
+--         F8 overview, [ ] prev/next slide, arrows/enter/backspace edit
+-- Presenter: left/right page, up/down scroll, Tab overview, T theme, N notes, B blank,
+--         H help, E edit, Q back
 local realG = fd("gpu")
 if not realG then return end
 local u = unicode or {
@@ -42,6 +45,13 @@ local function chof(c)
   return ""
 end
 
+local fakeT = 0
+local function now()
+  if computer and computer.uptime then return computer.uptime() end
+  fakeT = fakeT + 0.25
+  return fakeT
+end
+
 local function bg(c) if g and g.setBackground then g.setBackground(c) end end
 local function fg(c) if g and g.setForeground then g.setForeground(c) end end
 
@@ -74,7 +84,7 @@ local WHITE, BLACK = 0xFFFFFF, 0
 local mono = false
 
 -- ---------- themes ----------
-local THEME_ORDER = { "midnight", "ocean", "amber" }
+local THEME_ORDER = { "midnight", "ocean", "amber", "forest", "paper" }
 local THEMES = {
   midnight = { bg = 0x0B1220, border = 0x5C9CFF, title = 0xFFD166, accent = 0x5C9CFF,
     text = 0xE6EDF3, sub = 0x9CDCFE, muted = 0x9CA3AF, code = 0x7EE787,
@@ -85,8 +95,15 @@ local THEMES = {
   amber = { bg = 0x1F1206, border = 0x8A5A2B, title = 0xFFC857, accent = 0xFF8C42,
     text = 0xFFF2E0, sub = 0xFFD9A0, muted = 0xC9A98A, code = 0xA8E6CF,
     barBg = 0xFFC857, barFg = 0x1F1206 },
+  forest = { bg = 0x0A1A12, border = 0x3FA66A, title = 0xB8F2C8, accent = 0x6FD08C,
+    text = 0xECF8EF, sub = 0xA8DDB5, muted = 0x7FA68C, code = 0xFFD166,
+    barBg = 0x6FD08C, barFg = 0x0A1A12 },
+  paper = { bg = 0xF5F0E6, border = 0xA08F74, title = 0x7A3E1D, accent = 0xB35C1E,
+    text = 0x2B2118, sub = 0x5A4632, muted = 0x8A7A66, code = 0x2E6B3A,
+    barBg = 0x7A3E1D, barFg = 0xFFF8EC },
 }
 local themeName, theme = "midnight", THEMES.midnight
+local showHelp
 
 local function tc(key)
   if mono then return WHITE end
@@ -149,7 +166,7 @@ local function parseSlides()
   local slides = {}
   local cur, pendingLayout, inCode = nil, nil, false
   local function newSlide(lineNo)
-    cur = { title = "", subtitle = "", items = {}, layout = pendingLayout or "auto", line = lineNo }
+    cur = { title = "", subtitle = "", items = {}, notes = {}, layout = pendingLayout or "auto", line = lineNo }
     pendingLayout = nil
     inCode = false
     slides[#slides + 1] = cur
@@ -174,6 +191,8 @@ local function parseSlides()
     elseif t == "---" then
       cur = nil
       inCode = false
+    elseif t:match("^//") then
+      if cur then cur.notes[#cur.notes + 1] = t:gsub("^//%s?", "") end
     else
       if not cur then newSlide(idx) end
       if t:match("^##%s+") then
@@ -203,7 +222,7 @@ local function parseSlides()
     end
   end
   if #slides == 0 then
-    slides[1] = { title = "", subtitle = "", items = {}, layout = "auto", line = 1 }
+    slides[1] = { title = "", subtitle = "", items = {}, notes = {}, layout = "auto", line = 1 }
   end
   return slides
 end
@@ -371,7 +390,7 @@ local function prepareSlide(slide)
   return lines, layout, math.max(0, #lines - contentRows)
 end
 
-local function drawSlide(slide, idx, total, scroll, lines, layout, maxScroll)
+local function drawSlide(slide, idx, total, scroll, lines, layout, maxScroll, elapsed, notesText)
   local bgc = mono and 0 or theme.bg
   bg(bgc) fg(tc("border"))
   g.fill(1, 1, W0, H0, " ")
@@ -398,24 +417,35 @@ local function drawSlide(slide, idx, total, scroll, lines, layout, maxScroll)
   end
   local footerY = H0 - 1
   bg(bgc)
-  local barW = 10
+  local barW = 6
   local filled = math.floor(idx * barW / total + 0.5)
   if filled < 0 then filled = 0 elseif filled > barW then filled = barW end
   local bar = string.rep("#", filled) .. string.rep("-", barW - filled)
-  local right = "[" .. bar .. "] " .. idx .. "/" .. total
+  local e = math.max(0, math.floor(elapsed or 0))
+  local timer = string.format("%02d:%02d", math.floor(e / 60), e % 60)
+  local right = bar .. " " .. idx .. "/" .. total .. " " .. timer
   if maxScroll > 0 then
     if scroll > 0 then right = right .. " ^" end
     if scroll < maxScroll then right = right .. " v" end
   end
-  local hint = TR("Left/Right page  Up/Down scroll  Tab list  T theme  E edit  Q back",
-    "左右翻页 上下滚动 Tab总览 T主题 E编辑 Q返回")
+  local hint = TR("H help  L/R U/D  Tab  T theme  N notes  B blank  Q back",
+    "H帮助 左右上下 Tab总览 T主题 N备注 B黑屏 Q返回")
+  if notesText then hint = notesText end
   local avail = math.max(0, innerW - strw(right) - 2)
-  fg(tc("muted"))
+  fg(notesText and tc("sub") or tc("muted"))
   g.set(3, footerY, cut(hint, avail))
   fg(tc("accent"))
   local rx = math.max(3, W0 - strw(right))
   g.set(rx, footerY, cut(right, innerW))
   bg(bgc) fg(WHITE)
+  g.flush()
+end
+
+local function drawBlank()
+  bg(0) fg(WHITE)
+  g.fill(1, 1, W0, H0, " ")
+  local txt = TR(" BLANK SCREEN - press B to resume ", " 黑屏 - 按 B 继续 ")
+  g.set(math.max(1, math.floor((W0 - strw(txt)) / 2) + 1), math.floor(H0 / 2), cut(txt, W0))
   g.flush()
 end
 
@@ -523,40 +553,203 @@ local function runOverview(slides, startSel, title)
   end
 end
 
+local function helpLines()
+  return {
+    TR("== QUICK START ==", "== 快速开始 =="),
+    TR("Type slides in the editor, separate slides with a line containing ---", "在编辑器中输入内容，用单独一行 --- 分隔幻灯片"),
+    TR("Press F5 to present from the current slide; in presentation press Q to return", "按 F5 从当前页开始演示；演示中按 Q 返回编辑"),
+    TR("Press Esc (or F9 / F10) for the command menu, F1 for this help", "按 Esc (或 F9 / F10) 打开命令菜单，按 F1 打开本帮助"),
+    "",
+    TR("== EDITOR KEYS ==", "== 编辑器快捷键 =="),
+    TR("Arrows / Home / End / PgUp / PgDn : move cursor and scroll", "方向键 / Home / End / PgUp / PgDn : 移动光标与滚动"),
+    TR("Enter : new line      Backspace / Delete : delete", "回车 : 换行      退格 / Delete : 删除字符"),
+    TR("Tab : insert two spaces (indent for sub-bullets)", "Tab : 插入两个空格（用于子要点缩进）"),
+    TR("[ / ] : previous / next slide jump", "[ / ] : 跳到上一页 / 下一页"),
+    TR("F5 : play from current slide    F6 : insert slide break (---)", "F5 : 从当前页演示    F6 : 插入新页分隔 (---)"),
+    TR("F7 : duplicate current slide     F8 : slide overview", "F7 : 复制当前页     F8 : 幻灯片总览"),
+    TR("Esc / F9 / F10 : command menu    F1 : this help", "Esc / F9 / F10 : 命令菜单    F1 : 本帮助"),
+    "",
+    TR("== COMMAND MENU ==", "== 命令菜单 =="),
+    TR("Play from current (P) / from first slide (B)", "从当前页演示 (P) / 从第一页演示 (B)"),
+    TR("Save (S), Save as (A), Open (O), New deck (N)", "保存 (S)、另存为 (A)、打开 (O)、新建 (N)"),
+    TR("Theme next (T), Insert slide (I), Duplicate slide (D)", "切换主题 (T)、插入新页 (I)、复制当前页 (D)"),
+    TR("Move slide up (U), Move slide down (J), Delete slide (X)", "上移当前页 (U)、下移当前页 (J)、删除当前页 (X)"),
+    TR("Slide overview (V), Help (H), Quit (Q), Close (Esc)", "幻灯片总览 (V)、帮助 (H)、退出 (Q)、关闭 (Esc)"),
+    TR("Menu: Up/Down select, Enter run, or press the shortcut letter", "菜单: 上下键选择，回车执行，或直接按对应字母快捷键"),
+    "",
+    TR("== PRESENTER KEYS ==", "== 演示快捷键 =="),
+    TR("Left / Right / PgUp / PgDn : previous / next slide", "左 / 右 / PgUp / PgDn : 上一页 / 下一页"),
+    TR("Up / Down : scroll overflowed slide content", "上 / 下 : 滚动超出页面的内容"),
+    TR("Tab : slide overview      T : cycle themes", "Tab : 幻灯片总览      T : 切换主题"),
+    TR("N : show / hide speaker notes in footer", "N : 在底栏显示 / 隐藏演讲者备注"),
+    TR("B : black screen toggle (press B to resume)", "B : 黑屏开关（按 B 恢复）"),
+    TR("H / F1 : help      E : back to editor      Q / Esc / F9 : back", "H / F1 : 帮助      E : 返回编辑      Q / Esc / F9 : 返回"),
+    TR("Footer shows progress bar, slide number and elapsed timer", "底栏显示进度条、页码和已用时间"),
+    "",
+    TR("== MARKUP SYNTAX ==", "== 标记语法 =="),
+    TR("# Title        ## Subtitle        > Quote", "# 标题        ## 副标题        > 引用"),
+    TR("- bullet       indent two spaces for a sub-bullet", "- 要点       每缩进两个空格为下一级子要点"),
+    TR("1. numbered item        plain text line", "1. 编号列表        直接输入普通文本行"),
+    TR("``` starts / ends a code block", "``` 开始 / 结束代码块"),
+    TR("--- on its own line starts a new slide", "单独一行 --- 开始下一页"),
+    TR("// text is a speaker note (hidden on slides)", "// 文本是演讲者备注（幻灯片上不显示）"),
+    TR("@layout: title | content | section", "@layout: title | content | section 指定页面布局"),
+    TR("@theme: midnight | ocean | amber | forest | paper", "@theme: midnight | ocean | amber | forest | paper 指定主题"),
+    TR("Blank lines are ignored; long slides auto-compact and can scroll", "空行会被忽略；过长页面自动紧凑排版并可滚动"),
+    "",
+    TR("== EXAMPLE ==", "== 示例 =="),
+    TR("@theme: ocean", "@theme: ocean"),
+    TR("# My Presentation", "# 我的演示文稿"),
+    TR("## Subtitle here", "## 副标题"),
+    TR("- First point", "- 第一个要点"),
+    TR("  - Detail point", "  - 细节要点"),
+    TR("> A memorable quote", "> 一句引用"),
+    TR("// Remember to explain the diagram slowly", "// 记得慢慢讲解图表"),
+    TR("---", "---"),
+    TR("@layout: title", "@layout: title"),
+    TR("# Thank You!", "# 谢谢观看!"),
+  }
+end
+
+function showHelp()
+  local lines = helpLines()
+  local topIdx = 1
+  local listRows = math.max(1, (H0 - 2) - 4 + 1)
+  while true do
+    if topIdx < 1 then topIdx = 1 end
+    local maxTop = math.max(1, #lines - listRows + 1)
+    if topIdx > maxTop then topIdx = maxTop end
+    local bgc = mono and 0 or theme.bg
+    bg(bgc) fg(tc("border"))
+    g.fill(1, 1, W0, H0, " ")
+    local topLine = "+" .. string.rep("-", math.max(0, W0 - 2)) .. "+"
+    g.set(1, 1, cut(topLine, W0))
+    g.set(1, H0, cut(topLine, W0))
+    for y = 2, H0 - 1 do
+      g.set(1, y, "|")
+      g.set(W0, y, "|")
+    end
+    local innerW = math.max(1, W0 - 3)
+    fg(tc("title"))
+    g.set(3, 2, cut(TR("PPT Help & Usage", "PPT 帮助与用法"), innerW))
+    fg(tc("accent"))
+    g.set(3, 3, cut(string.rep("-", math.min(innerW, 30)), innerW))
+    for r = 0, listRows - 1 do
+      local l = lines[topIdx + r]
+      if not l then break end
+      local isHead = l:match("^== ")
+      fg(isHead and tc("accent") or tc("text"))
+      g.set(3, 4 + r, cut(l, innerW))
+    end
+    bg(bgc) fg(tc("muted"))
+    local foot = TR("Up/Down scroll  PgUp/PgDn  H/Q/Esc close", "上下滚动 PgUp/PgDn  H/Q/Esc 关闭")
+    local info = string.format("%d-%d/%d", topIdx, math.min(#lines, topIdx + listRows - 1), #lines)
+    g.set(3, H0 - 1, cut(foot, math.max(1, innerW - strw(info) - 1)))
+    fg(tc("accent"))
+    g.set(math.max(3, W0 - strw(info)), H0 - 1, info)
+    bg(bgc) fg(WHITE)
+    g.flush()
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "q" or ch == "h" or k == 59 or k == 67 then return end
+      if k == 200 or c == 200 or ch == "w" or ch == "k" then topIdx = topIdx - 1
+      elseif k == 208 or c == 208 or ch == "s" or ch == "j" then topIdx = topIdx + 1
+      elseif k == 201 or c == 201 then topIdx = topIdx - listRows
+      elseif k == 209 or c == 209 then topIdx = topIdx + listRows
+      elseif k == 199 then topIdx = 1
+      elseif k == 207 then topIdx = maxTop
+      end
+    end
+  end
+end
+
 local function present(slides, startIdx)
   if #slides == 0 then return end
   local idx = math.max(1, math.min(#slides, startIdx or 1))
   local scroll = 0
   local lines, layout, maxScroll
+  local blank, showNotes = false, false
+  local startT = now()
+  local lastSec = -1
+  local needDraw = true
   local function refresh()
     lines, layout, maxScroll = prepareSlide(slides[idx])
     if scroll > maxScroll then scroll = maxScroll end
   end
+  local function elapsedNow()
+    return now() - startT
+  end
+  local function drawCurrent()
+    if blank then
+      drawBlank()
+      return
+    end
+    local notesText
+    if showNotes then
+      local s = slides[idx]
+      if s.notes and #s.notes > 0 then
+        notesText = TR("NOTE: ", "备注: ") .. table.concat(s.notes, " | ")
+      else
+        notesText = TR("NOTE: (none)", "备注: (无)")
+      end
+    end
+    drawSlide(slides[idx], idx, #slides, scroll, lines, layout, maxScroll, elapsedNow(), notesText)
+  end
   refresh()
   while true do
-    drawSlide(slides[idx], idx, #slides, scroll, lines, layout, maxScroll)
-    local c, k = pk()
+    local sec = math.floor(elapsedNow())
+    if needDraw or sec ~= lastSec then
+      drawCurrent()
+      lastSec = sec
+      needDraw = false
+    end
+    local c, k = pk(0.25)
     if c or k then
       local ch = chof(c)
-      if k == 67 or k == 1 or c == 1 or c == 27 or ch == "q" or ch == "e" then break end
-      if ch == "t" then
-        cycleTheme()
-        refresh()
-      elseif k == 15 or c == 15 then
-        local chosen = runOverview(slides, idx, TR("Slide overview  (Tab/Q back)", "幻灯片总览  (Tab/Q 返回)"))
-        if chosen then idx = chosen; scroll = 0; refresh() end
-      elseif k == 203 or c == 203 or k == 201 or ch == "a" then
-        if idx > 1 then idx = idx - 1; scroll = 0; refresh() end
-      elseif k == 205 or c == 205 or k == 209 or c == 32 or k == 57 or ch == "d" or ch == " " then
-        if idx < #slides then idx = idx + 1; scroll = 0; refresh() end
-      elseif k == 199 then
-        if idx ~= 1 then idx = 1; scroll = 0; refresh() end
-      elseif k == 207 then
-        if idx ~= #slides then idx = #slides; scroll = 0; refresh() end
-      elseif k == 200 or c == 200 or ch == "w" then
-        if scroll > 0 then scroll = scroll - 1 end
-      elseif k == 208 or c == 208 or ch == "s" then
-        if scroll < maxScroll then scroll = scroll + 1 end
+      if blank then
+        if ch == "b" then
+          blank = false
+          needDraw = true
+        elseif k == 67 or k == 1 or c == 1 or c == 27 or ch == "q" or ch == "e" then
+          break
+        end
+      else
+        if k == 67 or k == 1 or c == 1 or c == 27 or ch == "q" or ch == "e" then break end
+        if ch == "h" or k == 59 then
+          showHelp()
+          needDraw = true
+        elseif ch == "b" then
+          blank = true
+          needDraw = true
+        elseif ch == "n" then
+          showNotes = not showNotes
+          needDraw = true
+        elseif ch == "t" then
+          cycleTheme()
+          refresh()
+          needDraw = true
+        elseif k == 15 or c == 15 then
+          local chosen = runOverview(slides, idx, TR("Slide overview  (Tab/Q back)", "幻灯片总览  (Tab/Q 返回)"))
+          if chosen then idx = chosen; scroll = 0; refresh() end
+          needDraw = true
+        elseif k == 203 or c == 203 or k == 201 or ch == "a" then
+          if idx > 1 then idx = idx - 1; scroll = 0; refresh() end
+          needDraw = true
+        elseif k == 205 or c == 205 or k == 209 or c == 32 or k == 57 or ch == "d" or ch == " " then
+          if idx < #slides then idx = idx + 1; scroll = 0; refresh() end
+          needDraw = true
+        elseif k == 199 then
+          if idx ~= 1 then idx = 1; scroll = 0; refresh() end
+          needDraw = true
+        elseif k == 207 then
+          if idx ~= #slides then idx = #slides; scroll = 0; refresh() end
+          needDraw = true
+        elseif k == 200 or c == 200 or ch == "w" then
+          if scroll > 0 then scroll = scroll - 1; needDraw = true end
+        elseif k == 208 or c == 208 or ch == "s" then
+          if scroll < maxScroll then scroll = scroll + 1; needDraw = true end
+        end
       end
     end
   end
@@ -568,6 +761,7 @@ local function lineColor(l, inCode)
   if mono then return WHITE end
   if inCode then return theme.code end
   local t = trim(l)
+  if t:match("^//") then return theme.muted end
   if t:match("^@theme:") or t:match("^@layout:") then return theme.muted end
   if t:match("^##%s") then return theme.sub end
   if t:match("^#%s") then return theme.title end
@@ -607,8 +801,8 @@ local function redraw()
   g.setBackground(WHITE) g.setForeground(BLACK)
   g.set(1, H0 - 1, cut(left .. string.rep(" ", pad) .. right, W0))
   g.setBackground(BLACK) g.setForeground(WHITE)
-  local hint = TR(" F9: menu  F5: play  F6: +slide  F7: dup  F8: list  arrows/enter/backspace edit",
-    " F9: 菜单  F5: 演示  F6: 新页  F7: 复制  F8: 总览  方向键/回车/退格 编辑")
+  local hint = TR(" Esc/F9: menu  F1: help  F5: play  F6: new  F7: dup  F8: list  [ ] slide",
+    " Esc/F9 菜单  F1 帮助  F5 演示  F6 新页  F7 复制  F8 总览  [ ] 翻页")
   if msg ~= "" then hint = hint .. "   " .. msg end
   g.setForeground(mono and WHITE or theme.muted)
   g.set(1, H0, cut(hint, W0))
@@ -732,18 +926,93 @@ local function insertSlideBreak()
   msg = TR("new slide inserted", "已插入新页")
 end
 
-local function duplicateSlide()
-  local startLine, endLine = currentSlideRange()
-  local copy = {}
-  for l = startLine, endLine do copy[#copy + 1] = T[l] end
-  local at = endLine + 1
-  table.insert(T, at, "---")
-  for i = 1, #copy do table.insert(T, at + i, copy[i]) end
-  cy = at + 1
+local function deckBlocks()
+  local header, blocks, map = {}, {}, {}
+  local cur = {}
+  local function flush()
+    if #cur > 0 then
+      while #cur > 0 and trim(cur[1]) == "" do table.remove(cur, 1) end
+      while #cur > 0 and trim(cur[#cur]) == "" do table.remove(cur) end
+      if #cur > 0 then blocks[#blocks + 1] = cur end
+      cur = {}
+    end
+  end
+  for i = 1, #T do
+    local l = T[i]
+    local t = trim(l)
+    if t:match("^@theme:") and #blocks == 0 and #cur == 0 then
+      header[#header + 1] = l
+    elseif t == "---" then
+      flush()
+    else
+      cur[#cur + 1] = l
+      map[i] = #blocks + 1
+    end
+  end
+  flush()
+  if #blocks == 0 then blocks[1] = { "" } end
+  return header, blocks, map
+end
+
+local function writeBlocks(header, blocks, focusIdx)
+  local newT = {}
+  for _, l in ipairs(header) do newT[#newT + 1] = l end
+  local focusLine = #newT + 1
+  for i, b in ipairs(blocks) do
+    if i > 1 then newT[#newT + 1] = "---" end
+    if i == focusIdx then focusLine = #newT + 1 end
+    for _, l in ipairs(b) do newT[#newT + 1] = l end
+  end
+  if #newT == 0 then newT[1] = "" end
+  T = newT
+  cy = math.max(1, math.min(#T, focusLine))
   cx = 1
   top = math.max(1, cy - rows + 1)
+  hoff = 0
   dirty = true
+end
+
+local function blockIndexNow(blocks, map)
+  local idx = map[cy]
+  if not idx then idx = select(3, currentSlideRange()) end
+  if idx < 1 then idx = 1 elseif idx > #blocks then idx = #blocks end
+  return idx
+end
+
+local function duplicateSlide()
+  local header, blocks, map = deckBlocks()
+  local idx = blockIndexNow(blocks, map)
+  local copy = {}
+  for _, l in ipairs(blocks[idx]) do copy[#copy + 1] = l end
+  table.insert(blocks, idx + 1, copy)
+  writeBlocks(header, blocks, idx + 1)
   msg = TR("slide duplicated", "已复制当前页")
+end
+
+local function moveSlide(delta)
+  local header, blocks, map = deckBlocks()
+  local idx = blockIndexNow(blocks, map)
+  local ni = idx + delta
+  if ni < 1 or ni > #blocks then
+    msg = delta < 0 and TR("already first slide", "已经是第一页") or TR("already last slide", "已经是最后一页")
+    return
+  end
+  blocks[idx], blocks[ni] = blocks[ni], blocks[idx]
+  writeBlocks(header, blocks, ni)
+  msg = TR("slide moved", "已移动当前页")
+end
+
+local function deleteSlide()
+  local header, blocks, map = deckBlocks()
+  local idx = blockIndexNow(blocks, map)
+  if #blocks <= 1 then
+    blocks[idx] = { "" }
+  else
+    table.remove(blocks, idx)
+    if idx > #blocks then idx = #blocks end
+  end
+  writeBlocks(header, blocks, idx)
+  msg = TR("slide deleted", "已删除当前页")
 end
 
 local function editorOverview()
@@ -758,76 +1027,220 @@ local function editorOverview()
   end
 end
 
-local function manage()
-  bar(TR(" F9: s save a as o open n new p play t theme i slide d dup v list q quit c esc",
-    " F9菜单: s保存 a另存 o打开 n新建 p演示 t主题 i新页 d复制 v总览 q退出 c取消"))
+local function jumpSlide(delta)
+  local slides = parseSlides()
+  local curIdx = 1
+  for i, s in ipairs(slides) do
+    if s.line and s.line <= cy then curIdx = i end
+  end
+  local ni = math.max(1, math.min(#slides, curIdx + delta))
+  if slides[ni] and slides[ni].line then
+    cy = slides[ni].line
+    cx = 1
+    top = math.max(1, cy - rows + 1)
+    hoff = 0
+  end
+end
+
+local function askConfirm(promptText)
+  bar(" " .. promptText .. " ")
   while true do
     local c, k = pk()
     local ch = chof(c)
-    if k == 67 or k == 1 or c == 1 or c == 27 or ch == "c" then return "stay" end
-    if ch == "s" then
-      if fn == "" then
-        local n = ask(TR("Save as: ", "另存为: "), "")
-        if n and n ~= "" then saveAs(n) end
-      else saveAs(fn) end
-      return "stay"
-    elseif ch == "a" then
-      local n = ask(TR("Save as: ", "另存为: "), fn)
-      if n and n ~= "" then saveAs(n) end
-      return "stay"
-    elseif ch == "o" then
-      local r = "n"
-      if dirty then r = confirm() end
-      if r == "y" then
-        if not saveAs(fn) then return "stay" end
-      elseif r == "c" then return "stay" end
-      local n = ask(TR("Open: ", "打开: "), fn)
-      if n and n ~= "" then loadFile(n) end
-      return "stay"
-    elseif ch == "n" then
-      local r = "n"
-      if dirty then r = confirm() end
-      if r == "y" then
-        if not saveAs(fn) then return "stay" end
-      elseif r == "c" then return "stay" end
-      newBuf()
-      return "stay"
-    elseif ch == "p" then
-      local slides = parseSlides()
-      if #slides > 0 then
-        local _, _, curIdx = currentSlideRange()
-        present(slides, curIdx)
-      else
-        msg = TR("no slides", "没有幻灯片")
-      end
-      return "stay"
-    elseif ch == "t" then
-      cycleTheme()
-      return "stay"
-    elseif ch == "i" then
-      insertSlideBreak()
-      return "stay"
-    elseif ch == "d" then
-      duplicateSlide()
-      return "stay"
-    elseif ch == "v" then
-      editorOverview()
-      return "stay"
-    elseif ch == "q" then
-      if not dirty then return "quit" end
-      local r = confirm()
-      if r == "y" then
-        if fn == "" then
-          local n = ask(TR("Save as: ", "另存为: "), "")
-          if n and n ~= "" and saveAs(n) then return "quit" end
-          return "stay"
-        end
-        if saveAs(fn) then return "quit" end
-        return "stay"
-      elseif r == "n" then return "quit" end
-      return "stay"
+    if ch == "y" then return true end
+    if ch == "n" or k == 1 or c == 1 or c == 27 then return false end
+  end
+end
+
+local function menuItems()
+  return {
+    { key = "p", label = TR("Play from current slide", "从当前页开始演示"), hint = "P / F5" },
+    { key = "b", label = TR("Play from first slide", "从第一页开始演示"), hint = "B" },
+    { key = "s", label = TR("Save", "保存"), hint = "S" },
+    { key = "a", label = TR("Save as...", "另存为..."), hint = "A" },
+    { key = "o", label = TR("Open...", "打开..."), hint = "O" },
+    { key = "n", label = TR("New deck", "新建演示文稿"), hint = "N" },
+    { key = "t", label = TR("Theme: %s (next)", "主题: %s (切换)", themeName), hint = "T" },
+    { key = "i", label = TR("Insert slide break", "插入新页分隔"), hint = "I / F6" },
+    { key = "d", label = TR("Duplicate slide", "复制当前页"), hint = "D / F7" },
+    { key = "u", label = TR("Move slide up", "上移当前页"), hint = "U" },
+    { key = "j", label = TR("Move slide down", "下移当前页"), hint = "J" },
+    { key = "x", label = TR("Delete slide", "删除当前页"), hint = "X" },
+    { key = "v", label = TR("Slide overview", "幻灯片总览"), hint = "V / F8" },
+    { key = "h", label = TR("Help & markup guide", "帮助与标记语法"), hint = "H / F1" },
+    { key = "q", label = TR("Quit", "退出"), hint = "Q" },
+    { key = "c", label = TR("Close menu", "关闭菜单"), hint = "Esc" },
+  }
+end
+
+local function drawCommandMenu(items, sel, topIdx)
+  local bgc = mono and 0 or theme.bg
+  bg(bgc) fg(tc("border"))
+  g.fill(1, 1, W0, H0, " ")
+  local topLine = "+" .. string.rep("-", math.max(0, W0 - 2)) .. "+"
+  g.set(1, 1, cut(topLine, W0))
+  g.set(1, H0, cut(topLine, W0))
+  for y = 2, H0 - 1 do
+    g.set(1, y, "|")
+    g.set(W0, y, "|")
+  end
+  local innerW = math.max(1, W0 - 3)
+  fg(tc("title"))
+  g.set(3, 2, cut(TR("PPT Command Menu  (Esc/F9 close)", "PPT 命令菜单  (Esc/F9 关闭)"), innerW))
+  fg(tc("accent"))
+  g.set(3, 3, cut(string.rep("-", math.min(innerW, 34)), innerW))
+  local listTop, listBottom = 4, H0 - 2
+  local listRows = math.max(1, listBottom - listTop + 1)
+  if sel < topIdx then topIdx = sel end
+  if sel > topIdx + listRows - 1 then topIdx = sel - listRows + 1 end
+  if topIdx < 1 then topIdx = 1 end
+  for r = 0, listRows - 1 do
+    local i = topIdx + r
+    local it = items[i]
+    if not it then break end
+    local y = listTop + r
+    local hintW = strw(it.hint)
+    local maxLabel = math.max(4, innerW - hintW - 4)
+    local label = cut((i == sel and "> " or "  ") .. it.label, maxLabel)
+    local pad = math.max(1, innerW - strw(label) - hintW)
+    local txt = label .. string.rep(" ", pad) .. it.hint
+    if i == sel then
+      bg(mono and WHITE or theme.barBg) fg(mono and BLACK or theme.barFg)
+      g.set(3, y, cut(txt .. string.rep(" ", innerW), innerW))
+    else
+      bg(bgc) fg(tc("text"))
+      g.set(3, y, cut(txt, innerW))
     end
   end
+  bg(bgc) fg(tc("muted"))
+  g.set(3, H0 - 1, cut(TR("Up/Down select  Enter run  shortcut letters work  Esc close",
+    "上下选择 回车执行 也可按快捷键字母 Esc 关闭"), innerW))
+  bg(bgc) fg(WHITE)
+  g.flush()
+end
+
+local function runCommandMenu(startSel)
+  local items = menuItems()
+  local sel = math.max(1, math.min(#items, startSel or 1))
+  local topIdx = 1
+  local listRows = math.max(1, (H0 - 2) - 4 + 1)
+  while true do
+    if sel < topIdx then topIdx = sel end
+    if sel > topIdx + listRows - 1 then topIdx = sel - listRows + 1 end
+    if topIdx < 1 then topIdx = 1 end
+    drawCommandMenu(items, sel, topIdx)
+    local c, k = pk()
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "m" or k == 67 or k == 68 then return nil end
+      if k == 28 or k == 156 or c == 13 or c == 28 then return items[sel].key end
+      if k == 200 or c == 200 then sel = sel > 1 and sel - 1 or #items
+      elseif k == 208 or c == 208 then sel = sel < #items and sel + 1 or 1
+      elseif k == 201 then sel = math.max(1, sel - listRows)
+      elseif k == 209 then sel = math.min(#items, sel + listRows)
+      elseif k == 199 then sel = 1
+      elseif k == 207 then sel = #items
+      elseif k == 59 then return "h"
+      elseif k == 63 then return "p"
+      elseif k == 64 then return "i"
+      elseif k == 65 then return "d"
+      elseif k == 66 then return "v"
+      else
+        for _, it in ipairs(items) do
+          if ch ~= "" and ch == it.key then return it.key end
+        end
+      end
+    end
+  end
+end
+
+local function manage()
+  local key = runCommandMenu(1)
+  if not key then return "stay" end
+  if key == "c" then return "stay" end
+  if key == "s" then
+    if fn == "" then
+      local n = ask(TR("Save as: ", "另存为: "), "")
+      if n and n ~= "" then saveAs(n) end
+    else saveAs(fn) end
+    return "stay"
+  elseif key == "a" then
+    local n = ask(TR("Save as: ", "另存为: "), fn)
+    if n and n ~= "" then saveAs(n) end
+    return "stay"
+  elseif key == "o" then
+    local r = "n"
+    if dirty then r = confirm() end
+    if r == "y" then
+      if not saveAs(fn) then return "stay" end
+    elseif r == "c" then return "stay" end
+    local n = ask(TR("Open: ", "打开: "), fn)
+    if n and n ~= "" then loadFile(n) end
+    return "stay"
+  elseif key == "n" then
+    local r = "n"
+    if dirty then r = confirm() end
+    if r == "y" then
+      if not saveAs(fn) then return "stay" end
+    elseif r == "c" then return "stay" end
+    newBuf()
+    return "stay"
+  elseif key == "p" or key == "b" then
+    local slides = parseSlides()
+    if #slides > 0 then
+      local startIdx = 1
+      if key == "p" then
+        local _, _, curIdx = currentSlideRange()
+        startIdx = curIdx
+      end
+      present(slides, startIdx)
+    else
+      msg = TR("no slides", "没有幻灯片")
+    end
+    return "stay"
+  elseif key == "t" then
+    cycleTheme()
+    return "stay"
+  elseif key == "i" then
+    insertSlideBreak()
+    return "stay"
+  elseif key == "d" then
+    duplicateSlide()
+    return "stay"
+  elseif key == "u" then
+    moveSlide(-1)
+    return "stay"
+  elseif key == "j" then
+    moveSlide(1)
+    return "stay"
+  elseif key == "x" then
+    if askConfirm(TR("Delete this slide? (y/n): ", "删除当前页? (y/n): ")) then
+      deleteSlide()
+    else
+      msg = TR("cancelled", "已取消")
+    end
+    return "stay"
+  elseif key == "v" then
+    editorOverview()
+    return "stay"
+  elseif key == "h" then
+    showHelp()
+    return "stay"
+  elseif key == "q" then
+    if not dirty then return "quit" end
+    local r = confirm()
+    if r == "y" then
+      if fn == "" then
+        local n = ask(TR("Save as: ", "另存为: "), "")
+        if n and n ~= "" and saveAs(n) then return "quit" end
+        return "stay"
+      end
+      if saveAs(fn) then return "quit" end
+      return "stay"
+    elseif r == "n" then return "quit" end
+    return "stay"
+  end
+  return "stay"
 end
 
 local function insertStr(s)
@@ -852,8 +1265,10 @@ D.ppt = function(a)
     if c or k then
       msg = ""
       local quit = false
-      if k == 67 or k == 1 or c == 1 or c == 27 then
+      if k == 67 or k == 68 or k == 1 or c == 1 or c == 27 then
         if manage() == "quit" then quit = true end
+      elseif k == 59 then
+        showHelp()
       elseif k == 63 then
         local slides = parseSlides()
         local _, _, curIdx = currentSlideRange()
@@ -864,6 +1279,10 @@ D.ppt = function(a)
         duplicateSlide()
       elseif k == 66 then
         editorOverview()
+      elseif ch == "[" then
+        jumpSlide(-1)
+      elseif ch == "]" then
+        jumpSlide(1)
       elseif k == 200 or c == 200 then
         if cy > 1 then cy = cy - 1 end
       elseif k == 208 or c == 208 then
