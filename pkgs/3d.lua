@@ -32,6 +32,15 @@ local function chof(c)
   return ""
 end
 
+local KEYALT = {
+  [0x1E]=97,[0x30]=98,[0x2E]=99,[0x20]=100,[0x12]=101,[0x21]=102,[0x22]=103,[0x23]=104,
+  [0x17]=105,[0x24]=106,[0x25]=107,[0x26]=108,[0x32]=109,[0x31]=110,[0x18]=111,[0x19]=112,
+  [0x10]=113,[0x13]=114,[0x1F]=115,[0x14]=116,[0x16]=117,[0x2F]=118,[0x11]=119,[0x2D]=120,
+  [0x15]=121,[0x2C]=122,
+  [0x02]=49,[0x03]=50,[0x04]=51,[0x05]=52,[0x06]=53,[0x07]=54,[0x08]=55,[0x09]=56,[0x0A]=57,[0x0B]=48,
+  [0x39]=32,
+}
+
 local function addPoint(t, x, y, z, nx, ny, nz)
   t[#t + 1] = { x = x, y = y, z = z, nx = nx, ny = ny, nz = nz }
 end
@@ -299,6 +308,7 @@ local function run3d()
     local ev, _, c, k = computer.pullSignal(wt)
     while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(wt) end
     if ev == "key_down" then
+      if (not c or c == 0) and k then c = KEYALT[k] or c end
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then break
       elseif k == 203 or c == 203 or ch == "a" then
