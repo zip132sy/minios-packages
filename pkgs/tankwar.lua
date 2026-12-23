@@ -1,4 +1,4 @@
--- tankwar 1.6 (minified to save space)
+-- tankwar 1.7 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -106,7 +106,7 @@ normal={lives=3,base=5,inc=2,speed=1.00,shoot=1.00,maxActive=4,wall=3,spawn=1.00
 hard={lives=2,base=6,inc=2,speed=1.12,shoot=0.75,maxActive=5,wall=2,spawn=0.85},
 }},
 link={en="Link Duel",zh="联机对战",
-descEn="1v1 duel vs another computer: online or offline link",descZh="与另一台电脑 1v1 对战：在线匹配或离线直连",
+descEn="Up to 4 players: online or offline, Create/Join a room",descZh="最多 4 人联机：在线或离线，可创建/加入房间",
 links={
 {id="online",en="Online match",zh="在线联机",descEn="Auto-connect over wireless network card",descZh="使用网卡在网络中自动匹配对手"},
 {id="offline",en="Offline cable",zh="离线直连",descEn="Two computers linked by network card or cable",descZh="两台电脑用连接卡或线缆直连"},
@@ -178,6 +178,7 @@ local function qdu(key)
 for _,k in ipairs(qe)do if k==key then return true end end
 return false
 end
+local qau="https://m.zip132sy.asia/tankwar"
 local function qem()
 local ok,d=pcall(R,"/tankwar.cfg")
 if not ok or type(d)~="string"then return end
@@ -187,10 +188,12 @@ local m=d:match("mode%s*=%s*([%w_]+)")
 if m and qdu(m)then qi=m end
 local df=d:match("difficulty%s*=%s*([%w_]+)")
 if df and qda[df]then qy=df end
+local sv=d:match("server%s*=%s*([^%s]+)")
+if sv and#sv>4 then qau=sv end
 end
 local function qdn()
 pcall(V,"/tankwar.cfg","friendly_fire="..(ql and"1"or"0")..
-"\nmode="..tostring(qi).."\ndifficulty="..tostring(qy).."\n")
+"\nmode="..tostring(qi).."\ndifficulty="..tostring(qy).."\nserver="..tostring(qau).."\n")
 end
 local function qbd(n)
 qax=qax+n
@@ -582,7 +585,7 @@ end
 return false
 end
 local function qcf()
-local dead={}
+local qfp={}
 for i=1,#qd do
 local b=qd[i]
 local steps=math.max(1,b.speed or 1)
@@ -597,15 +600,15 @@ gone=true
 break
 end
 end
-if gone then dead[i]=true end
+if gone then qfp[i]=true end
 end
 for i=1,#qd do
-if not dead[i]then
+if not qfp[i]then
 for j=i+1,#qd do
-if not dead[j]then
+if not qfp[j]then
 local a,b=qd[i],qd[j]
 if a.owner~=b.owner and a.x==b.x and a.y==b.y then
-dead[i],dead[j]=true,true
+qfp[i],qfp[j]=true,true
 end
 end
 end
@@ -613,7 +616,7 @@ end
 end
 local keep={}
 for i=1,#qd do
-if not dead[i]then keep[#keep+1]=qd[i]end
+if not qfp[i]then keep[#keep+1]=qd[i]end
 end
 qd=keep
 end
@@ -885,14 +888,14 @@ end
 local function qaj(qb)
 local bw=qae*2
 local cy=oy+math.floor(qv/2)-math.floor((#qb-1)/2)
-for i,line in ipairs(qb)do
-local txt=cut(line,math.max(1,bw-4))
+for i,qfw in ipairs(qb)do
+local txt=cut(qfw,math.max(1,bw-4))
 local pad=bw-qaq(txt)-4
 if pad<0 then pad=0 end
 local left=math.floor(pad/2)
-local body=string.rep(" ",2+left)..txt..string.rep(" ",pad-left+2)
+local qaw=string.rep(" ",2+left)..txt..string.rep(" ",pad-left+2)
 bg(0xFFFFFF)fg(0)
-g.set(ox+1,cy+i-1,cut(body,bw))
+g.set(ox+1,cy+i-1,cut(qaw,bw))
 end
 bg(0)fg(0xFFFFFF)
 end
@@ -980,11 +983,11 @@ local y=qbh+i-1
 if y<=qds then g.set(qdk,y,cut(qb[i],qak))end
 end
 end
-local lineColor=qk and 0xFFFFFF or 0x5C9CFF
-bg(0)fg(lineColor)
-local hline="+"..string.rep("-",qae*2).."+"
-g.set(ox,qbh,hline)
-g.set(ox,oy+qv,hline)
+local qew=qk and 0xFFFFFF or 0x5C9CFF
+bg(0)fg(qew)
+local qge="+"..string.rep("-",qae*2).."+"
+g.set(ox,qbh,qge)
+g.set(ox,oy+qv,qge)
 for y=oy,oy+qv-1 do
 g.set(ox,y,"|")
 g.set(ox+qae*2+1,y,"|")
@@ -1077,9 +1080,9 @@ end
 if#parts>0 then return table.concat(parts,"  ")end
 return nil
 end
-local msgText=(qed>0 and msg~="")and msg or statusText()or qby()
+local qdd=(qed>0 and msg~="")and msg or statusText()or qby()
 bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
-g.set(ox,qds,cut(msgText,math.max(1,W0-ox+1)))
+g.set(ox,qds,cut(qdd,math.max(1,W0-ox+1)))
 local hintFg=qk and 0xFFFFFF or 0x9CA3AF
 bg(0)fg(hintFg)
 if qdm then
@@ -1183,12 +1186,12 @@ local function mc(c)if qk then return 0xFFFFFF end return c end
 bg(bgc)fg(mc(0xFFFFFF))
 g.fill(1,1,W0,H0," ")
 local top=math.max(1,math.floor((H0-17)/2)+1)
-local title=TR(" TANK WAR "," 像素坦克大战 ")
+local qam=TR(" TANK WAR "," 像素坦克大战 ")
 local tb=qk and 0xFFFFFF or 0xFFD166
 local tf=qk and 0 or 0x0B1220
-local tx=math.max(1,math.floor((W0-qaq(title))/2)+1)
+local tx=math.max(1,math.floor((W0-qaq(qam))/2)+1)
 bg(tb)fg(tf)
-g.set(tx,top,title)
+g.set(tx,top,qam)
 bg(bgc)
 fg(mc(0x9CDCFE))
 local sub=TR("Choose a game mode - each mode has its own difficulty",
@@ -1197,9 +1200,9 @@ g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
 for i,key in ipairs(qe)do
 local m=qec[key]
 local name=LANG=="zh"and m.zh or m.en
-local line=TR("%d. %-14s %s","%d. %-4s  %s",i,name,TR(m.descEn,m.descZh))
+local qfw=TR("%d. %-14s %s","%d. %-4s  %s",i,name,TR(m.descEn,m.descZh))
 local y=top+3+(i-1)
-local txt=cut("  "..(i==sel and"> "or"  ")..line,W0-1)
+local txt=cut("  "..(i==sel and"> "or"  ")..qfw,W0-1)
 if i==sel then
 local hb=qk and 0xFFFFFF or 0xFFD166
 local hf=qk and 0 or 0x0B1220
@@ -1226,17 +1229,17 @@ TR("Terrain: ## brick, [] steel, ~~ water, HQ base",
 TR("Pickups: () shield, ++ life, !! bomb, ZZ freeze, WW repair, ^^ power",
 "道具: () 护盾, ++ 生命, !! 炸弹, ZZ 冰冻, WW 修墙, ^^ 火力"),
 }
-local infoStart=math.max(top+12,H0-8)
+local qdc=math.max(top+12,H0-8)
 for i,l in ipairs(qbo)do
-local y=infoStart+i-1
+local y=qdc+i-1
 if y<=H0-2 then g.set(2,y,cut(l,W0-2))end
 end
 fg(mc(0xFFFFFF))
-local hint=TR("Up/Down select   Enter/Space/1-6 choose mode   O settings   Q quit",
+local qcm=TR("Up/Down select   Enter/Space/1-6 choose mode   O settings   Q quit",
 "上下选择   回车/空格/1-6 选择模式   O 设置   Q 退出")
 if not qk then bg(0x1F2937)else bg(0)end
-local hx=math.max(1,math.floor((W0-qaq(hint))/2)+1)
-g.set(1,H0,cut(string.rep(" ",hx-1)..hint,W0))
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
 bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
@@ -1248,12 +1251,12 @@ g.fill(1,1,W0,H0," ")
 local top=math.max(1,math.floor((H0-14)/2)+1)
 local m=qbv()
 local mname=LANG=="zh"and m.zh or m.en
-local title=TR(" %s - SELECT DIFFICULTY "," %s - 选择难度 ",mname)
+local qam=TR(" %s - SELECT DIFFICULTY "," %s - 选择难度 ",mname)
 local tb=qk and 0xFFFFFF or 0xFFD166
 local tf=qk and 0 or 0x0B1220
-local tx=math.max(1,math.floor((W0-qaq(title))/2)+1)
+local tx=math.max(1,math.floor((W0-qaq(qam))/2)+1)
 bg(tb)fg(tf)
-g.set(tx,top,title)
+g.set(tx,top,qam)
 bg(bgc)fg(mc(0x9CDCFE))
 local sub=TR(m.descEn,m.descZh)
 g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
@@ -1278,9 +1281,9 @@ stats=TR("%d lives  Start %d (+%d/wave)  AI x%.2f  Active %d",
 "%d 条命  起始 %d (+%d/波)  AI x%.2f  同屏 %d",
 d.lives,d.base or 4,d.inc or 2,d.speed,d.maxActive)
 end
-local line=TR("%d. %-6s %s","%d. %-4s  %s",i,name,stats)
+local qfw=TR("%d. %-6s %s","%d. %-4s  %s",i,name,stats)
 local y=top+3+(i-1)
-local txt=cut("  "..(i==sel and"> "or"  ")..line,W0-1)
+local txt=cut("  "..(i==sel and"> "or"  ")..qfw,W0-1)
 if i==sel then
 local hb=qk and 0xFFFFFF or 0xFFD166
 local hf=qk and 0 or 0x0B1220
@@ -1303,17 +1306,17 @@ TR("Friendly fire on own HQ: %s (O settings in main menu)",
 TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
 "操作: 方向键/WASD 移动, 空格/J 开火, P 暂停, R 重开, Q 退出"),
 }
-local infoStart=math.max(top+9,H0-6)
+local qdc=math.max(top+9,H0-6)
 for i,l in ipairs(qbo)do
-local y=infoStart+i-1
+local y=qdc+i-1
 if y<=H0-2 then g.set(2,y,cut(l,W0-2))end
 end
 fg(mc(0xFFFFFF))
-local hint=TR("Up/Down select   Enter/Space/1-3 start   Esc back   Q quit",
+local qcm=TR("Up/Down select   Enter/Space/1-3 start   Esc back   Q quit",
 "上下选择   回车/空格/1-3 开始   Esc 返回   Q 退出")
 if not qk then bg(0x1F2937)else bg(0)end
-local hx=math.max(1,math.floor((W0-qaq(hint))/2)+1)
-g.set(1,H0,cut(string.rep(" ",hx-1)..hint,W0))
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
 bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
@@ -1341,96 +1344,187 @@ end
 end
 end
 end
-local function qcn()
+local function qgg(qam,qfz,qcm)
 local bgc=qk and 0 or 0x0B1220
 local function mc(c)if qk then return 0xFFFFFF end return c end
 bg(bgc)fg(mc(0xFFFFFF))
 g.fill(1,1,W0,H0," ")
-local top=math.max(1,math.floor((H0-12)/2)+1)
-local title=TR(" SETTINGS "," 设置 ")
+local top=math.max(1,math.floor((H0-(#qfz+4))/2)+1)
 local tb=qk and 0xFFFFFF or 0xFFD166
 local tf=qk and 0 or 0x0B1220
-local tx=math.max(1,math.floor((W0-qaq(title))/2)+1)
 bg(tb)fg(tf)
-g.set(tx,top,title)
-bg(bgc)fg(mc(0x9CDCFE))
-local sub=TR("Tank War options (saved to /tankwar.cfg)","坦克大战选项 (保存到 /tankwar.cfg)")
-g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
-local label=TR("Friendly fire on own HQ","自家基地友伤")
-local state=ql and TR("ON","开启")or TR("OFF","关闭")
-local row=TR("%s:  < %s >","%s:  < %s >",label,state)
-local ry=top+4
-local hb=qk and 0xFFFFFF or 0xFFD166
-local hf=qk and 0 or 0x0B1220
-local pad=math.max(0,math.floor((W0-qaq(row))/2))
-bg(hb)fg(hf)
-g.set(1,ry,cut(string.rep(" ",pad)..row..string.rep(" ",W0),W0))
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
 bg(bgc)fg(mc(0xE6EDF3))
-local qb={
-TR("OFF (default): your bullets cannot destroy your own HQ.",
-"关闭 (默认): 你的子弹不会摧毁自家基地。"),
-TR("ON: your own bullets can destroy your HQ by mistake.",
-"开启: 你的子弹可能误伤并摧毁自家基地。"),
-}
-for i,l in ipairs(qb)do
-local y=ry+2+(i-1)
-if y<H0 then
-local px=math.max(1,math.floor((W0-qaq(l))/2)+1)
-g.set(px,y,cut(l,W0))
+for i,l in ipairs(qfz)do
+local y=top+2+i-1
+if y<H0 then g.set(math.max(1,math.floor((W0-qaq(l))/2)+1),y,cut(l,W0))end
 end
+if qcm then
+fg(mc(0x9CA3AF))
+local y=math.min(H0-1,top+2+#qfz+1)
+g.set(math.max(1,math.floor((W0-qaq(qcm))/2)+1),y,cut(qcm,W0))
 end
-fg(mc(0xFFFFFF))
-local hint=TR("Left/Right/Enter/Space toggle   O/Esc back","左右/回车/空格 切换   O/Esc 返回")
-if not qk then bg(0x1F2937)else bg(0)end
-local hx=math.max(1,math.floor((W0-qaq(hint))/2)+1)
-g.set(1,H0,cut(string.rep(" ",hx-1)..hint,W0))
 bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
-local function qco()
+local function qbq(qam,qfz)
+qgg(qam,qfz,TR("Enter/Esc back","回车/Esc 返回"))
 while true do
-qcn()
+local c,k=pk(0.15)
+if c then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"or k==28 or k==156 or c==13 or c==28
+or k==57 or c==32 or ch==" "then return end
+end
+end
+end
+local function qep(qam,qcm,initial,maxLen,filter,minLen)
+local qgb=tostring(initial or"")
+local err=nil
+maxLen=maxLen or 64
+while true do
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local top=math.max(1,math.floor((H0-10)/2)+1)
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
+bg(bgc)fg(mc(0x9CDCFE))
+g.set(math.max(1,math.floor((W0-qaq(qcm))/2)+1),top+2,cut(qcm,W0))
+local qgq=math.min(math.max(10,maxLen+2),W0-4)
+local qgv=qgb
+if#qgv>qgq-3 then qgv=qgv:sub(-(qgq-3))end
+local qaw=" "..qgv.."_"
+local pad=qgq-#qaw
+if pad<0 then pad=0 end
+local bx=math.max(1,math.floor((W0-qgq)/2)+1)
+local hb=qk and 0xFFFFFF or 0xFFD166
+local hf=qk and 0 or 0x0B1220
+bg(hb)fg(hf)
+g.set(bx,top+5,cut(qaw..string.rep(" ",pad),qgq))
+bg(bgc)fg(mc(0xFF6B6B))
+if err then
+g.set(math.max(1,math.floor((W0-qaq(err))/2)+1),top+7,cut(err,W0))
+end
+fg(mc(0xFFFFFF))
+local qgr=TR("Enter confirm   Backspace delete   Esc cancel","回车 确认   退格 删除   Esc 取消")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qgr))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qgr,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+local c,k=pk(0.08)
+if c or k then
+if k==1 or c==1 or c==27 then return nil end
+if k==28 or k==156 or c==13 or c==28 then
+if minLen and#qgb<minLen then
+err=TR("Too short (need %d)","长度不足（需要 %d 位）",minLen)
+else
+return qgb
+end
+elseif k==14 or c==8 or c==127 or c==14 then
+qgb=qgb:sub(1,-2)
+err=nil
+elseif c and c>=32 and c<127 then
+local s=string.char(c)
+if#qgb<maxLen and(not filter or filter(s))then
+qgb=qgb..s
+err=nil
+end
+end
+end
+end
+end
+local function qfs(s)return s:match("%d")~=nil end
+local function qgu(s)return s:match("[%w%._:/%-%?=&%%]")~=nil end
+local function qfm(sel)
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local top=math.max(1,math.floor((H0-14)/2)+1)
+local qam=TR(" SETTINGS "," 设置 ")
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
+bg(bgc)fg(mc(0x9CDCFE))
+local sub=TR("Tank War options (saved to /tankwar.cfg)","坦克大战选项 (保存到 /tankwar.cfg)")
+g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
+local hb=qk and 0xFFFFFF or 0xFFD166
+local hf=qk and 0 or 0x0B1220
+local function row(y,txt,on)
+local t=cut("  "..(on and"> "or"  ")..txt,W0)
+if on then
+bg(hb)fg(hf)
+g.set(1,y,cut(t..string.rep(" ",W0),W0))
+bg(bgc)
+else
+fg(mc(0xE6EDF3))
+g.set(1,y,t)
+end
+end
+local qhg=ql and TR("ON","开启")or TR("OFF","关闭")
+row(top+3,TR("%d. Friendly fire on own HQ: < %s >","%d. 自家基地友伤: < %s >",1,qhg),sel==1)
+local qfd=tostring(qau or"")
+if#qfd>W0-26 then qfd="..."..qfd:sub(-(W0-29))end
+row(top+5,TR("%d. Online server: %s  [Enter edit]","%d. 在线服务器: %s  [回车修改]",2,qfd),sel==2)
+fg(mc(0x9CA3AF))
+local qgf={
+TR("Row 1: OFF (default) keeps your bullets from destroying your own HQ.","第 1 项: 关闭(默认)时你的子弹不会摧毁自家基地。"),
+TR("Row 2: online multiplayer server URL (Cloudflare Worker), e.g. https://m.zip132sy.asia/tankwar","第 2 项: 在线联机服务器地址（Cloudflare Worker），例如 https://m.zip132sy.asia/tankwar"),
+}
+for i,l in ipairs(qgf)do
+local y=top+7+(i-1)
+if y<=H0-2 then g.set(2,y,cut(l,W0-2))end
+end
+fg(mc(0xFFFFFF))
+local qcm=TR("Up/Down select  Left/Right/Enter toggle/edit  O/Esc back",
+"上下 选择  左右/回车 切换/修改  O/Esc 返回")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+end
+local function qfn()
+local sel=1
+while true do
+qfm(sel)
 local c,k=pk(0.1)
 if c or k then
 local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="o"or ch=="q"then return end
-if ch=="a"or k==203 or c==203 or ch=="d"or k==205 or c==205
-or ch==" "or c==32 or k==57 or k==28 or k==156 or c==13 or c==28 then
+if k==200 or c==200 or ch=="w"then
+sel=1
+elseif k==208 or c==208 or ch=="s"then
+sel=2
+elseif sel==1 and(ch=="a"or k==203 or c==203 or ch=="d"or k==205 or c==205
+or ch==" "or c==32 or k==57 or k==28 or k==156 or c==13 or c==28)then
 ql=not ql
+qdn()
+elseif sel==2 and(k==28 or k==156 or c==13 or c==28 or ch=="e"or ch==" "or c==32 or k==57)then
+local url=qep(TR("EDIT SERVER URL","修改服务器地址"),
+TR("Current: %s  -  enter new base URL (e.g. https://m.zip132sy.asia/tankwar)",
+"当前: %s  -  输入新的基础地址（例如 https://m.zip132sy.asia/tankwar）",qau),
+"",120,qgu,8)
+if url and#url>7 then
+qau=(url:gsub("/+$",""))
 qdn()
 end
 end
 end
 end
-local function qcd(title,qb,hint)
-local bgc=qk and 0 or 0x0B1220
-local function mc(c)if qk then return 0xFFFFFF end return c end
-bg(bgc)fg(mc(0xFFFFFF))
-g.fill(1,1,W0,H0," ")
-local top=math.max(1,math.floor((H0-(#qb+4))/2)+1)
-local tb=qk and 0xFFFFFF or 0xFFD166
-local tf=qk and 0 or 0x0B1220
-bg(tb)fg(tf)
-g.set(math.max(1,math.floor((W0-qaq(title))/2)+1),top,cut(title,W0))
-bg(bgc)fg(mc(0xE6EDF3))
-for i,l in ipairs(qb)do
-local y=top+2+i-1
-if y<H0 then g.set(math.max(1,math.floor((W0-qaq(l))/2)+1),y,cut(l,W0))end
 end
-if hint then
-fg(mc(0x9CA3AF))
-local y=math.min(H0-1,top+2+#qb+1)
-g.set(math.max(1,math.floor((W0-qaq(hint))/2)+1),y,cut(hint,W0))
-end
-bg(bgc)fg(0xFFFFFF)
-g.flush()
-end
-local function qcm()
+local function qfq()
 local ok,m=pcall(fd,"modem")
 if ok then return m end
 return nil
 end
-local function qeh()
+local function qgp()
 local ok,a=pcall(function()
 if type(computer.address)=="function"then return computer.address()end
 return computer.address
@@ -1438,34 +1532,848 @@ end)
 if ok and a then return tostring(a)end
 return"me"
 end
-local function qei(a,b)
-if a>b then a,b=b,a end
-local s=7
-for i=1,#a do s=(s*31+a:byte(i))%2147483647 end
-for i=1,#b do s=(s*31+b:byte(i))%2147483647 end
-return s+1
+local function qex()
+local a=qgp():gsub("[^%w]","")
+return a:sub(-8)..tostring(math.random(100,999))
 end
-local function qcr(sel,md)
+local function qcr(qs)
+local it=fd("internet")
+if not it then return nil,TR("no internet card","没有网络卡")end
+local qhf=tostring(qau or""):gsub("/+$","")
+if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
+local url=qhf.."/api?"..qs
+local ok,h,e=pcall(it.request,url,false,{
+["User-Agent"]="MiniOS-TankWar/1.7",
+["Cache-Control"]="no-cache",
+})
+if not ok then return nil,tostring(h)end
+if not h then return nil,tostring(e or TR("request failed","请求失败"))end
+local connErr=nil
+if h.finishConnect then
+for _=1,250 do
+local ok2,ready=pcall(h.finishConnect)
+if not ok2 then connErr=tostring(ready)break end
+if ready then break end
+computer.pullSignal(0.01)
+end
+end
+local code=nil
+if h.response then
+local ok2,c=pcall(h.response)
+if ok2 and type(c)=="number"then code=c end
+end
+local chunks={}
+for _=1,200 do
+local ok2,chunk=pcall(h.read,4096)
+if not ok2 or chunk==nil then break end
+if chunk~=""then chunks[#chunks+1]=chunk else computer.pullSignal(0.01)end
+end
+pcall(h.close)
+if connErr then return nil,connErr end
+if code and(code<200 or code>=300)then return nil,"HTTP "..tostring(code)end
+local qaw=table.concat(chunks)
+if qaw==""then return nil,TR("no response","无响应")end
+return qaw
+end
+local function qff(qaw)
+if type(qaw)~="string"or qaw:sub(1,4)~="ERR|"then return nil end
+local m=qaw:sub(5)
+if m:find("full")then return TR("Room is full (max 4 players)","房间已满（最多 4 人）")end
+if m:find("not found")then return TR("Room not found","房间不存在")end
+if m:find("started")then return TR("Room already started","房间已开始")end
+if m:find("need at least 2")then return TR("Need at least 2 players to start","至少需要 2 名玩家才能开始")end
+if m:find("only host")then return TR("Only the host can start","只有房主可以开始")end
+if m:find("busy")then return TR("Server busy, try again","服务器繁忙，请重试")end
+if m:find("bad code")then return TR("Bad room code","房间号格式错误")end
+if m:find("not in room")then return TR("You are not in this room","你不在该房间中")end
+return m
+end
+local function qft(qaw)
+if type(qaw)~="string"or qaw:sub(1,2)~="T|"then return nil end
+local f={}
+for part in string.gmatch(qaw,"[^|]+")do f[#f+1]=part end
+if#f<6 then return nil end
+local qcn={
+phase=f[2],seed=tonumber(f[3])or 0,
+winner=tonumber(f[4])or 0,host=tonumber(f[5])or 0,
+players={},
+}
+for qhh in string.gmatch(f[6]or"","[^;]+")do
+local a={}
+for v in string.gmatch(qhh,"[^~]+")do a[#a+1]=v end
+if#a>=8 then
+local slot=tonumber(a[1])
+if slot and slot>=1 and slot<=4 then
+qcn.players[slot]={
+slot=slot,pid=a[2],
+x=tonumber(a[3])or 6,y=tonumber(a[4])or 9,
+dir=tonumber(a[5])or 1,hp=tonumber(a[6])or 0,
+alive=(a[7]=="1"),online=(a[8]=="1"),
+}
+end
+end
+end
+return qcn
+end
+local qgh,qgi=19,9
+local qdz={
+{x=6,y=9,dir=1},
+{x=14,y=9,dir=1},
+{x=6,y=1,dir=2},
+{x=14,y=1,dir=2},
+}
+local qfv={
+{0x2ECC71,0x06130B},
+{0xE74C3C,0xFFFFFF},
+{0xF1C40F,0x1B1400},
+{0x3498DB,0xFFFFFF},
+}
+local function qey()
+qak=0
+qae,qv=qgh,qgi
+qdj=qae*2+2
+ox=math.max(1,math.floor((W0-qdj)/2)+1)
+local totalH=qv+5
+local topY=math.max(1,math.floor((H0-totalH)/2)+1)
+qes=topY
+qbh=topY+1
+oy=topY+2
+qds=oy+qv+1
+qdl=qds+1
+qdm=nil
+qdt={}
+for y=1,qv do
+qdt[y]={}
+for x=1,qae do qdt[y][x]={"  ",0,0xFFFFFF}end
+end
+end
+local function qga(seed)
+map,bhp={},{}
+for y=1,qv do
+map[y],bhp[y]={},{}
+for x=1,qae do map[y][x],bhp[y][x]=0,0 end
+end
+math.randomseed(seed or 1)
+for y=2,5 do
+for x=2,9 do
+if math.random()<0.32 then
+local pts={{x,y},{qae+1-x,y},{x,qv+1-y},{qae+1-x,qv+1-y}}
+for _,p in ipairs(pts)do
+local px,py=p[1],p[2]
+local qhi=false
+for slot=1,4 do
+local sp=qdz[slot]
+if math.abs(px-sp.x)<=1 and math.abs(py-sp.y)<=1 then qhi=true end
+end
+if not qhi then map[py][px]=2 bhp[py][px]=0 end
+end
+end
+end
+end
+for slot=1,4 do
+local sp=qdz[slot]
+for dx=-2,2 do
+for dy=-2,2 do
+local x,y=sp.x+dx,sp.y+dy
+if x>=1 and x<=qae and y>=1 and y<=qv then map[y][x]=0 end
+end
+end
+end
+end
+local function qcd(A,x,y,big)
+A.exps[#A.exps+1]={x=x,y=y,t=big and 0.30 or 0.20}
+if#A.exps>16 then table.remove(A.exps,1)end
+end
+local function qfg(A,c,k)
+local me=A.me
+if not me or not me.alive then return end
+local ch=chof(c)
+local t=now()
+local dir
+if k==200 or c==200 or ch=="w"then dir=1
+elseif k==208 or c==208 or ch=="s"then dir=2
+elseif k==203 or c==203 or ch=="a"then dir=3
+elseif k==205 or c==205 or ch=="d"then dir=4
+end
+if dir then
+me.dir=dir
+if t>=A.moveAt then
+local nx,ny=me.x+qay[dir],me.y+qaz[dir]
+local blocked=nx<1 or nx>qae or ny<1 or ny>qv or map[ny][nx]~=0
+if not blocked then
+for slot=1,4 do
+local pl=A.players[slot]
+if pl and slot~=A.meSlot and pl.alive and pl.x==nx and pl.y==ny then blocked=true end
+end
+end
+if not blocked then me.x,me.y=nx,ny end
+A.moveAt=t+0.10
+end
+elseif ch==" "or c==32 or k==57 or ch=="j"then
+if t>=A.shootAt then
+local cnt=0
+for _,b in ipairs(A.bullets)do if b.mine then cnt=cnt+1 end end
+if cnt<3 then
+A.bullets[#A.bullets+1]={x=me.x,y=me.y,dir=me.dir,acc=0,mine=true}
+A.shootAt=t+0.30
+end
+end
+end
+end
+local function qek(A,dt,onHit)
+for i=#A.bullets,1,-1 do
+local b=A.bullets[i]
+b.acc=b.acc+dt
+local qfp=false
+while b.acc>=0.075 do
+b.acc=b.acc-0.075
+local nx,ny=b.x+qay[b.dir],b.y+qaz[b.dir]
+if nx<1 or nx>qae or ny<1 or ny>qv or map[ny][nx]~=0 then
+qfp=true
+break
+end
+b.x,b.y=nx,ny
+local qej=nil
+for slot=1,4 do
+local pl=A.players[slot]
+if pl and slot~=A.meSlot and pl.alive and pl.x==nx and pl.y==ny then qej=slot break end
+end
+if qej then
+qcd(A,nx,ny,true)
+if onHit then onHit(qej)end
+qfp=true
+break
+end
+end
+if qfp then table.remove(A.bullets,i)end
+end
+for i=#A.exps,1,-1 do
+local ex=A.exps[i]
+ex.t=ex.t-dt
+if ex.t<=0 then table.remove(A.exps,i)end
+end
+end
+local function qfh(A,qgk)
+if A.outcome then return end
+if qgk and qgk>0 then
+if qgk==A.meSlot then
+A.outcome={title=TR(" VICTORY! ","  胜利! "),sub=TR("You are the last tank standing!","你成为了最后的幸存者!"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+else
+A.outcome={title=TR(" GAME OVER ","  游戏结束 "),sub=TR("Your tank was destroyed!","你的坦克被摧毁了!"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+end
+return
+end
+local qdb=0
+for slot=1,4 do
+local pl=A.players[slot]
+if pl and slot~=A.meSlot and pl.alive then qdb=qdb+1 end
+end
+if not A.me.alive then
+if qdb==0 then
+A.outcome={title=TR(" DRAW ","  平局 "),sub=TR("All tanks destroyed!","所有坦克均已摧毁!"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+else
+A.outcome={title=TR(" GAME OVER ","  游戏结束 "),sub=TR("Your tank was destroyed!","你的坦克被摧毁了!"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+end
+elseif qdb==0 then
+A.outcome={title=TR(" VICTORY! ","  胜利! "),sub=TR("You are the last tank standing!","你成为了最后的幸存者!"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+end
+end
+local function qfu(A,qeh)
+bg(0)fg(0xFFFFFF)
+g.fill(1,1,W0,H0," ")
+local hp={}
+for slot=1,4 do
+local pl=A.players[slot]
+if pl then hp[#hp+1]="P"..slot..(slot==A.meSlot and"*"or"")..":"..(pl.alive and pl.hp or 0)end
+end
+local hud=TR(" LINK DUEL [%s]  YOU P%d  %s"," 联机对战 [%s]  你是 P%d  %s",qeh,A.meSlot,table.concat(hp," "))
+bg(0)fg(qk and 0xFFFFFF or 0xFFD166)
+g.set(ox,qes,cut(hud,math.max(1,W0-ox+1)))
+local qew=qk and 0xFFFFFF or 0x5C9CFF
+bg(0)fg(qew)
+local qge="+"..string.rep("-",qae*2).."+"
+g.set(ox,qbh,qge)
+g.set(ox,oy+qv,qge)
+for y=oy,oy+qv-1 do
+g.set(ox,y,"|")
+g.set(ox+qae*2+1,y,"|")
+end
+for y=1,qv do
+for x=1,qae do
+if map[y][x]==2 then
+local b,f=qaf(0x6E7781,0xF0F4F8)
+qs(x,y,"[]",b,f)
+else
+local b,f=qaf(0x0E1620,0x0E1620)
+qs(x,y,"  ",b,f)
+end
+end
+end
+for slot=1,4 do
+local pl=A.players[slot]
+if pl and pl.alive then
+local col=qfv[slot]
+local b,f=qaf(col[1],col[2])
+local qhj=(slot==A.meSlot)and"@"or tostring(slot)
+qs(pl.x,pl.y,qhj..DIR_CH[pl.dir],b,f)
+end
+end
+for _,b in ipairs(A.bullets)do
+if b.x>=1 and b.x<=qae and b.y>=1 and b.y<=qv then
+local bb,bf=qaf(0x0E1620,0x7FE7C4)
+qs(b.x,b.y," *",bb,bf)
+end
+end
+for _,ex in ipairs(A.exps)do
+if ex.x>=1 and ex.x<=qae and ex.y>=1 and ex.y<=qv then
+local bb,bf
+if qk then bb,bf=0xFFFFFF,0 else bb,bf=0xFF8C42,0x1A0E03 end
+qs(ex.x,ex.y,ex.t>0.13 and"**"or"()",bb,bf)
+end
+end
+for y=1,qv do
+local sy=oy+y-1
+for x=1,qae do
+local c=qdt[y][x]
+bg(c[2])fg(c[3])
+g.set(ox+1+(x-1)*2,sy,c[1])
+end
+end
+bg(0)fg(0xFFFFFF)
+local qdd=A.outcome and A.outcome.hint
+or TR("Arrows/WASD move   Space/J fire   Esc/Q quit","方向键/WASD 移动   空格/J 开火   Esc/Q 退出")
+bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
+g.set(ox,qds,cut(qdd,math.max(1,W0-ox+1)))
+if A.outcome then
+qaj({A.outcome.title,A.outcome.sub,TR("M menu  Q quit","M 菜单  Q 退出")})
+end
+bg(0)fg(0xFFFFFF)
+g.flush()
+end
+local function qeq(code,qfl,hostSlot,qt,qeh,qdd)
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local top=math.max(1,math.floor((H0-16)/2)+1)
+local qam=TR(" LOBBY "," 联机房间 ")
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
+bg(bgc)fg(mc(0x9CDCFE))
+local sub=TR("%s - ROOM CODE: %s  (2-4 players)","%s - 房间号: %s  (2-4 人)",qeh,tostring(code))
+g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
+local host=(hostSlot==qt)
+fg(mc(0xE6EDF3))
+local roleLine=host and TR("You are the HOST. Press Enter/Space to start (need 2-4 players).",
+"你是房主，按 回车/空格 开始对战（需要 2-4 人）。")
+or TR("Waiting for the host to start the battle...","等待房主开始对战...")
+g.set(2,top+3,cut(roleLine,W0-2))
+for slot=1,4 do
+local ent=qfl[slot]
+local y=top+5+(slot-1)
+local txt
+if ent then
+local tags=""
+if slot==hostSlot then tags=tags..TR(" [HOST]"," [房主]")end
+if slot==qt then tags=tags..TR(" (YOU)"," (你)")end
+if ent.online==false then tags=tags..TR(" (offline)"," (离线)")end
+txt=TR("P%d  Player%s","P%d  玩家%s",slot,tags)
+else
+txt=TR("P%d  - empty -","P%d  - 空位 -",slot)
+end
+if slot==qt then fg(mc(0xFFD166))else fg(mc(0xE6EDF3))end
+g.set(3,y,cut(txt,W0-4))
+end
+if qdd and qdd~=""then
+fg(mc(0xFF6B6B))
+g.set(2,top+10,cut(qdd,W0-2))
+end
+fg(mc(0xFFFFFF))
+local qcm=host and TR("Enter/Space start   Esc/Q cancel","回车/空格 开始   Esc/Q 取消")
+or TR("Esc/Q cancel","Esc/Q 取消")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+end
+local function qez(code,pid,qt)
+local msg=""
+local qgc=-1
+local qcn=nil
+while true do
+local t=now()
+if t>=qgc then
+qgc=t+0.22
+local qaw,err=qcr("op=tick&code="..code.."&pid="..pid)
+if qaw then
+local e=qff(qaw)
+if e then
+msg=e
+qcn=nil
+else
+qcn=qft(qaw)
+if qcn then msg=""end
+end
+else
+msg=tostring(err or TR("network error","网络错误"))
+end
+if qcn and qcn.phase=="battle"then return qcn end
+end
+local qfl={}
+if qcn then
+for s=1,4 do
+local pl=qcn.players[s]
+if pl then qfl[s]={slot=s,online=pl.online,pid=pl.pid}end
+end
+end
+qeq(code,qfl,qcn and qcn.host or 1,qt,TR("Online","在线"),msg)
+local c,k=pk(0.04)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then
+qcr("op=leave&code="..code.."&pid="..pid)
+return nil
+elseif(k==28 or k==156 or c==13 or c==28 or c==32 or k==57 or ch==" ")
+and qcn and qcn.host==qt then
+local qaw,err=qcr("op=start&code="..code.."&pid="..pid)
+if not qaw then
+msg=tostring(err or TR("request failed","请求失败"))
+else
+local e=qff(qaw)
+if e then msg=e else msg=TR("Starting...","正在开始...")end
+end
+end
+end
+end
+end
+local function qeo(code,pid,qt,qcn)
+qbi="online"
+qey()
+qga(qcn.seed)
+local players={}
+for s=1,4 do
+local sp=qcn.players[s]
+if sp then
+players[s]={slot=s,pid=sp.pid,x=sp.x,y=sp.y,dir=sp.dir,
+hp=sp.hp,alive=sp.alive,online=sp.online}
+end
+end
+local me=players[qt]
+local A={
+players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
+moveAt=0,shootAt=0,invuln=0,pendingHit=nil,lastT=now(),
+}
+local qgs=TR("Online","在线")
+local qgl=0
+local qgt=now()
+local qgd=now()
+local function qfa(c,k)
+if not(c or k)then return false end
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then
+qcr("op=leave&code="..code.."&pid="..pid)
+return true
+elseif A.outcome then
+if ch=="m"or k==28 or k==156 or c==13 or c==28 or k==57 or c==32 or ch==" "then
+qcr("op=leave&code="..code.."&pid="..pid)
+return true
+end
+else
+qfg(A,c,k)
+end
+return false
+end
+while true do
+local t=now()
+local dt=t-A.lastT
+if dt>0.25 then dt=0.25 end
+A.lastT=t
+local c,k=pk(0.004)
+if qfa(c,k)then return end
+if not A.outcome then
+qek(A,dt,function(qej)A.pendingHit=qej end)
+local hit=0
+if A.pendingHit and me.alive then hit=A.pendingHit A.pendingHit=nil end
+local qs="op=tick&code="..code.."&pid="..pid.."&x="..me.x.."&y="..me.y
+.."&dir="..me.dir.."&hit="..hit
+local qaw,err=qcr(qs)
+if qaw then
+qgl=0
+qgt=t
+local e=qff(qaw)
+if e then
+A.outcome={title=TR(" DISCONNECTED ","  连接中断 "),sub=e,
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+else
+local sn=qft(qaw)
+if sn then
+for s=1,4 do
+local sp=sn.players[s]
+local pl=players[s]
+if sp then
+if not pl then
+players[s]={slot=s,pid=sp.pid,x=sp.x,y=sp.y,dir=sp.dir,
+hp=sp.hp,alive=sp.alive,online=sp.online}
+else
+if s~=qt then pl.x,pl.y,pl.dir=sp.x,sp.y,sp.dir end
+local qgm=pl.hp
+pl.hp,pl.alive,pl.online,pl.pid=sp.hp,sp.alive,sp.online,sp.pid
+if s==qt and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
+if s~=qt and pl.alive and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
+end
+elseif pl then
+pl.alive=false
+pl.hp=0
+pl.online=false
+end
+end
+me=players[qt]
+A.me=me
+qfh(A,sn.winner or 0)
+end
+end
+else
+qgl=qgl+1
+if qgl>=8 and now()-qgt>3 then
+A.outcome={title=TR(" CONNECTION LOST ","  连接中断 "),sub=tostring(err or""),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+end
+end
+end
+qfu(A,qgs)
+local qgy=now()-qgd
+if qgy<0.075 then
+local rem=0.075-qgy
+local c2,k2=pk(rem)
+if qfa(c2,k2)then return end
+end
+qgd=now()
+end
+end
+local function qgj(action)
+if action=="create"then
+local qaw,err=qcr("op=create")
+if not qaw then
+qbq(TR("CREATE FAILED","创建失败"),{
+tostring(err or TR("request failed","请求失败")),
+TR("Server: %s","服务器: %s",tostring(qau)),
+TR("Check the internet card and change the server URL in Settings (O).","请检查网络卡，并可在设置(O)中修改服务器地址。"),
+})
+return
+end
+local f={}
+for v in string.gmatch(qaw,"[^|]+")do f[#f+1]=v end
+if f[1]~="OK"or not f[2]or not f[3]then
+qbq(TR("CREATE FAILED","创建失败"),{tostring(qff(qaw)or qaw)})
+return
+end
+local code,pid=f[2],f[3]
+local qcn=qez(code,pid,1)
+if qcn then qeo(code,pid,1,qcn)end
+else
+local code=qep(TR("JOIN ONLINE ROOM","加入在线对战"),
+TR("Enter the 4-digit room code","输入 4 位房间号"),"",4,qfs,4)
+if not code then return end
+local qaw,err=qcr("op=join&code="..code)
+if not qaw then
+qbq(TR("JOIN FAILED","加入失败"),{
+tostring(err or TR("request failed","请求失败")),
+TR("Server: %s","服务器: %s",tostring(qau)),
+})
+return
+end
+local e=qff(qaw)
+if e then
+qbq(TR("JOIN FAILED","加入失败"),{e})
+return
+end
+local f={}
+for v in string.gmatch(qaw,"[^|]+")do f[#f+1]=v end
+if f[1]~="OK"or not f[2]or not f[3]then
+qbq(TR("JOIN FAILED","加入失败"),{tostring(qaw)})
+return
+end
+local pid=f[2]
+local slot=tonumber(f[3])or 2
+local qcn=qez(code,pid,slot)
+if qcn then qeo(code,pid,slot,qcn)end
+end
+end
+local function qeu(md,wait,onMsg)
+local s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11=computer.pullSignal(wait)
+if s1=="modem_message"and s4==qu and s6=="TW3"then
+local qhe=tostring(s3 or"")
+if qhe~=""then onMsg(s7,s8,s9,s10,s11,qhe)end
+return nil,nil
+elseif s1=="key_down"then
+local c,k=s3,s4
+if(not c or c==0)and k then c=qdh[k]or c end
+return c,k
+end
+return nil,nil
+end
+local function qfi(ids)
+local players={}
+for slot=1,4 do
+if ids[slot]then
+local sp=qdz[slot]
+players[slot]={slot=slot,pid=ids[slot],x=sp.x,y=sp.y,dir=sp.dir,
+hp=5,alive=true,online=true,lastSeen=now()}
+end
+end
+return players
+end
+local function qei(md,code,ids,qfx,qt,seed)
+qbi="offline"
+qey()
+qga(seed)
+local players=qfi(ids)
+local me=players[qt]
+local A={
+players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
+moveAt=0,shootAt=0,invuln=0,lastT=now(),
+}
+local qgs=TR("Offline","离线")
+local qev={}
+for s=1,4 do if players[s]and s~=qt then qev[s]=now()end end
+local function bcast(...)pcall(md.broadcast,qu,"TW3",...)end
+local function qfr()
+bcast("P",code,table.concat({qt,me.x,me.y,me.dir,me.hp,me.alive and 1 or 0},"~"))
+end
+local qco=-1
+while true do
+local t=now()
+local dt=t-A.lastT
+if dt>0.20 then dt=0.20 end
+A.lastT=t
+local c,k=qeu(md,0.03,function(typ,a,b,qhe)
+if a~=code then return end
+if typ=="P"then
+local f={}
+for v in string.gmatch(tostring(b or""),"[^~]+")do f[#f+1]=v end
+local slot=tonumber(f[1])
+if slot and slot>=1 and slot<=4 and slot~=qt and players[slot]then
+local pl=players[slot]
+local qgm=pl.hp
+pl.x=tonumber(f[2])or pl.x
+pl.y=tonumber(f[3])or pl.y
+pl.dir=tonumber(f[4])or pl.dir
+pl.hp=tonumber(f[5])or pl.hp
+pl.alive=((tonumber(f[6])or 1)>0)
+pl.online=true
+qev[slot]=t
+if pl.hp<qgm and pl.alive then qcd(A,pl.x,pl.y,true)end
+end
+elseif typ=="H"then
+local tgt=tonumber(tostring(b or""))
+if tgt==qt and me.alive and t>=A.invuln then
+A.invuln=t+0.4
+me.hp=me.hp-1
+qcd(A,me.x,me.y,true)
+if me.hp<=0 then me.hp=0 me.alive=false end
+qfr()
+end
+elseif typ=="X"then
+A.outcome=A.outcome or{title=TR(" HOST LEFT ","  房主已退出 "),sub=TR("The host closed the room","房主已关闭房间"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+end
+end)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then break end
+if A.outcome then
+if ch=="m"or k==28 or k==156 or c==13 or c==28 or k==57 or c==32 or ch==" "then break end
+else
+qfg(A,c,k)
+end
+end
+if not A.outcome then
+qek(A,dt,function(qej)
+bcast("H",code,tostring(qej))
+end)
+for s=1,4 do
+local pl=players[s]
+if pl and s~=qt and pl.alive and t-(qev[s]or t)>6 then
+pl.alive=false
+pl.hp=0
+pl.online=false
+end
+end
+qfh(A,0)
+end
+if t>=qco then
+qco=t+0.12
+qfr()
+end
+qfu(A,qgs)
+end
+end
+local function qfo(action)
+local md=qfq()
+if not md or not md.broadcast then
+qbq(TR("NO NETWORK CARD","未检测到网卡"),{
+TR("Offline Link Duel needs a modem / network card / link card on each computer.","离线联机需要每台电脑安装网卡/连接卡或调制解调器。"),
+TR("Connect two computers with network cards or a direct cable, then Create or Join a room.","请用网卡或线缆连接两台电脑，然后创建或加入房间。"),
+})
+return
+end
+local code=nil
+if action=="join"then
+code=qep(TR("JOIN OFFLINE ROOM","加入离线对战"),
+TR("Enter the 4-digit room code shown by the host","输入房主显示的 4 位房间号"),"",4,qfs,4)
+if not code then return end
+end
+pcall(md.open,qu)
+local function bcast(...)pcall(md.broadcast,qu,"TW3",...)end
+if action=="create"then
+code=code or tostring(math.random(1000,9999))
+local qfx=qex()
+local ids={qfx}
+local msg=""
+local qco=-1
+while true do
+local t=now()
+if t>=qco then
+qco=t+0.2
+bcast("L",code,"W",table.concat(ids,","))
+end
+local c,k=qeu(md,0.03,function(typ,a,b)
+if typ=="J"and a==code then
+local jid=tostring(b or"")
+if jid~=""then
+local found=false
+for _,v in ipairs(ids)do if v==jid then found=true end end
+if found then
+elseif#ids>=4 then
+bcast("F",code,jid,"full")
+else
+ids[#ids+1]=jid
+qco=-1
+end
+end
+elseif typ=="Q"and a==code then
+local qid=tostring(b or"")
+for i=#ids,1,-1 do
+if ids[i]==qid then table.remove(ids,i)qco=-1 end
+end
+end
+end)
+local qfl={}
+for s=1,4 do if ids[s]then qfl[s]={slot=s,online=true}end end
+qeq(code,qfl,1,1,TR("Offline","离线"),msg)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then
+bcast("X",code)
+pcall(md.close,qu)
+return
+elseif k==28 or k==156 or c==13 or c==28 or c==32 or k==57 or ch==" "then
+if#ids<2 then
+msg=TR("Need at least 2 players to start!","至少需要 2 名玩家才能开始!")
+else
+local seed=math.random(100000,999999)
+local qhc=table.concat(ids,",")
+for _=1,4 do pcall(md.broadcast,qu,"TW3","L",code,"S:"..seed,qhc)end
+qei(md,code,ids,qfx,1,seed)
+pcall(md.close,qu)
+return
+end
+end
+end
+end
+else
+local qfx=qex()
+local ids=nil
+local qt=0
+local seed=nil
+local msg=""
+local qgx=-1
+local qhb=now()
+while true do
+local t=now()
+if t>=qgx then
+qgx=t+0.3
+bcast("J",code,qfx)
+end
+local c,k=qeu(md,0.03,function(typ,a,b,qhk)
+if a~=code then return end
+if typ=="L"then
+local tag=tostring(b or"")
+local qfy={}
+for v in string.gmatch(tostring(qhk or""),"[^,]+")do qfy[#qfy+1]=v end
+local qhd=0
+for idx,v in ipairs(qfy)do if v==qfx then qhd=idx end end
+if qhd>0 then
+ids=qfy
+qt=qhd
+if tag:sub(1,2)=="S:"then seed=tonumber(tag:sub(3))or 0 end
+end
+elseif typ=="F"and tostring(b or"")==qfx then
+msg=TR("Room is full (max 4 players)!","房间已满（最多 4 人）!")
+elseif typ=="X"then
+msg=TR("Host closed the room","房主已关闭房间")
+end
+end)
+local qfl={}
+local hostSlot=1
+if ids then
+for s=1,4 do if ids[s]then qfl[s]={slot=s,online=true}end end
+end
+qeq(code,qfl,hostSlot,qt,TR("Offline","离线"),
+msg~=""and msg or(ids and""or TR("Looking for host...","正在寻找房主...")))
+if ids and qt>0 and seed then
+qei(md,code,ids,qfx,qt,seed)
+pcall(md.close,qu)
+return
+end
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then
+bcast("Q",code,qfx)
+pcall(md.close,qu)
+return
+end
+end
+if now()-qhb>8 and not ids then
+pcall(md.close,qu)
+qbq(TR("JOIN FAILED","加入失败"),{
+msg~=""and msg or TR("No host answered. Check the room code and the network card / cable.","主机无响应，请检查房间号和网卡/线缆连接。"),
+})
+return
+end
+end
+end
+end
+local function qfb(sel)
 local bgc=qk and 0 or 0x0B1220
 local function mc(c)if qk then return 0xFFFFFF end return c end
 bg(bgc)fg(mc(0xFFFFFF))
 g.fill(1,1,W0,H0," ")
 local top=math.max(1,math.floor((H0-14)/2)+1)
-local title=TR(" LINK DUEL "," 联机对战 ")
+local qam=TR(" LINK DUEL "," 联机对战 ")
 local tb=qk and 0xFFFFFF or 0xFFD166
 local tf=qk and 0 or 0x0B1220
-local tx=math.max(1,math.floor((W0-qaq(title))/2)+1)
 bg(tb)fg(tf)
-g.set(tx,top,title)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
 bg(bgc)fg(mc(0x9CDCFE))
-local sub=TR("1v1 tank duel against another computer","与另一台电脑 1v1 坦克对决")
+local sub=TR("Up to 4 players - choose how to connect, then Create or Join a room","最多 4 人 - 选择连接方式，然后创建或加入房间")
 g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
-local links=qbv().links or{}
-for i,l in ipairs(links)do
-local name=LANG=="zh"and l.zh or l.en
-local line=TR("%d. %-13s %s","%d. %-4s  %s",i,name,TR(l.descEn,l.descZh))
+local qha={
+{TR("Online","在线联机"),TR("via internet server, auto room codes","通过互联网服务器，自动生成房间号")},
+{TR("Offline","离线联机"),TR("via network card / link card or direct cable","通过网卡/连接卡或线缆直连两台电脑")},
+}
+for i,o in ipairs(qha)do
+local qfw=TR("%d. %-8s %s","%d. %-4s  %s",i,o[1],o[2])
 local y=top+3+(i-1)
-local txt=cut("  "..(i==sel and"> "or"  ")..line,W0-1)
+local txt=cut("  "..(i==sel and"> "or"  ")..qfw,W0-1)
 if i==sel then
 local hb=qk and 0xFFFFFF or 0xFFD166
 local hf=qk and 0 or 0x0B1220
@@ -1477,43 +2385,39 @@ fg(mc(0xE6EDF3))
 g.set(1,y,txt)
 end
 end
-fg(mc(md and 0x7FE7C4 or 0xFF6B6B))
-local status
-if md then
-status=TR("Modem / network card detected - ready","已检测到网卡/调制解调器 - 可以联机")
-else
-status=TR("No network card! Install a modem / link card or cable between 2 PCs",
-"未检测到网卡！请安装连接卡或用线缆连接两台电脑")
-end
-g.set(2,top+6,cut(status,W0-2))
+local it=fd("internet")
+local md=qfq()
+fg(mc(it and 0x7FE7C4 or 0xFF6B6B))
+g.set(2,top+6,cut(TR("Internet card: %s   Modem/Network card: %s",
+"网络卡: %s   网卡/调制解调器: %s",it and TR("OK","已检测")or TR("missing","未检测"),
+md and TR("OK","已检测")or TR("missing","未检测")),W0-2))
 fg(mc(0x9CA3AF))
-local qbo={
-TR("Online: both computers have a wireless network card on the same network.",
-"在线联机：两台电脑都装有无线网卡并处于同一网络中。"),
-TR("Offline: two computers linked by network/link card or direct cable.",
-"离线直连：两台电脑通过网卡/连接卡或线缆直接相连。"),
-TR("Both computers must run tankwar and pick Link Duel to meet in the arena.",
-"两台电脑都需运行 tankwar 并进入联机对战，进入同一战场。"),
+g.set(2,top+7,cut(TR("Online server: %s","在线服务器: %s",tostring(qau)),W0-2))
+local qgf={
+TR("Online needs an internet card on each computer (server URL editable in Settings O).",
+"在线联机需要每台电脑有网络卡（服务器地址可在主菜单 O 设置中修改）。"),
+TR("Offline needs a network/link card or direct cable between the computers.",
+"离线联机需要两台电脑安装网卡/连接卡或用线缆直连。"),
+TR("Both modes support Create (host) / Join (room code), max 4 players, start needs 2+.",
+"两种方式都支持 创建(房主)/加入(房间号)，最多 4 人，至少 2 人才能开始。"),
 }
-local infoStart=math.max(top+8,H0-6)
-for i,l in ipairs(qbo)do
-local y=infoStart+i-1
+local qdc=math.max(top+9,H0-6)
+for i,l in ipairs(qgf)do
+local y=qdc+i-1
 if y<=H0-2 then g.set(2,y,cut(l,W0-2))end
 end
 fg(mc(0xFFFFFF))
-local hint=TR("Up/Down select   Enter/Space/1-2 choose   Esc back",
-"上下选择   回车/空格/1-2 选择   Esc 返回")
+local qcm=TR("Up/Down select   Enter/Space/1-2 choose   Esc back","上下选择   回车/空格/1-2 选择   Esc 返回")
 if not qk then bg(0x1F2937)else bg(0)end
-local hx=math.max(1,math.floor((W0-qaq(hint))/2)+1)
-g.set(1,H0,cut(string.rep(" ",hx-1)..hint,W0))
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
 bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
-local function qej()
-local md=qcm()
+local function qfc()
 local sel=(qbi=="offline")and 2 or 1
 while true do
-qcr(sel,md)
+qfb(sel)
 local c,k=pk(0.1)
 if c or k then
 local ch=chof(c)
@@ -1530,286 +2434,79 @@ end
 end
 end
 end
-local function qeo()
-local md=qcm()
-local my=qeh()
-if not md or not md.broadcast then
-qcd(TR(" LINK DUEL - NO NETWORK CARD "," 联机对战 - 未检测到网卡 "),{
-TR("Link Duel needs a modem / network card / link card on each computer.","联机对战需要每台电脑安装网卡/连接卡或调制解调器。"),
-TR("Online: two wireless network cards; Offline: link card or direct cable between the two computers.","在线：两台电脑各装无线网卡；离线：用连接卡或线缆直连两台电脑。"),
-},TR("Esc/Q back","Esc/Q 返回"))
-while true do
-local c,k=pk(0.2)
-if c then
-local ch=chof(c)
-if k==1 or c==1 or c==27 or ch=="q"or k==28 or c==13 or k==57 or ch==" "then break end
-end
-end
-return
-end
-pcall(md.open,qu)
-local peer,peerId=nil,nil
-local function qew(cb)
-local s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11=computer.pullSignal(0.04)
-if s1=="modem_message"and s4==qu and s6=="TW2"and s3 and tostring(s3)~=my then
-cb(s7,s8,s9,s10,s11,tostring(s3))
-return nil,nil
-elseif s1=="key_down"then
-local c,k=s3,s4
-if(not c or c==0)and k then c=qdh[k]or c end
-return c,k
-end
-return nil,nil
-end
-local qdd,qeq=-1,-1
-local qep=qbi=="online"and TR("Online match","在线联机")or TR("Offline cable","离线直连")
-while not peer do
-local t=now()
-if t-qeq>=0.25 then
-qeq=t
-pcall(md.broadcast,qu,"TW2","J",my)
-end
-if t-qdd>=0.15 then
-qdd=t
-qcd(TR(" LINK DUEL - %s "," 联机对战 - %s ",qep),{
-TR("Waiting for opponent on port %d...","正在等待对手接入 (端口 %d)...",qu),
-TR("Start Link Duel on the other computer to join the arena.","请在另一台电脑上也进入联机对战。"),
-TR("Network card / link card or cable must connect the two computers.","两台电脑需装有网卡/连接卡或用线缆连接。"),
-},TR("Esc/Q cancel","Esc/Q 取消"))
-end
-local ch,kc=qew(function(typ,p1,p2,p3,p4,from)
-peer,peerId=from,tostring(p1 or from)
-end)
-if ch and(kc==1 or ch==1 or ch==27 or chof(ch)=="q")then
-pcall(md.close,qu)
-return
-end
-end
-math.randomseed(qei(my,peerId))
-qeb(1)
-for y=1,qv do
-for x=1,qae do
-local c=map[y][x]
-if c==1 then
-map[y][x]=2
-bhp[y][x]=0
-elseif c==3 or c==4 then
-map[y][x]=0
-end
-end
-end
-for dx=-1,1 do
-for dy=0,1 do
-if qg(qz+dx,qv-dy)then map[qv-dy][qz+dx]=0 end
-if qg(hqX+dx,1+dy)then map[1+dy][hqX+dx]=0 end
-end
-end
-local me={x=qz,y=qv,dir=1,hp=5,alive=true,invuln=0,moveAt=0,shootAt=0}
-local foe={x=hqX,y=1,dir=2,hp=5,alive=true}
-qd,qc={},{}
-qax=0
-local qau=true
-local qt=nil
-local qdc=now()
-local function qev(...)
-pcall(md.broadcast,qu,"TW2",...)
-end
-local function qaw()
-qev("P",me.x,me.y,me.dir,me.hp,me.alive and 1 or 0)
-end
-local function qek()
-local s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11,s12=computer.pullSignal(0.03)
-if s1=="modem_message"and s4==qu and s6=="TW2"and s3 and tostring(s3)==peer then
-qdc=now()
-if s7=="P"then
-foe.x,foe.y,foe.dir=tonumber(s8)or foe.x,tonumber(s9)or foe.y,tonumber(s10)or foe.dir
-foe.hp=tonumber(s11)or foe.hp
-foe.alive=(tonumber(s12)or 1)>0
-elseif s7=="H"and me.alive then
-if now()>=(me.invuln or 0)then
-me.invuln=now()+0.4
-me.hp=me.hp-1
-qm(me.x,me.y,true)
-if me.hp<=0 then
-me.hp=0
-me.alive=false
-end
-qaw()
-end
-end
-return nil,nil
-elseif s1=="key_down"then
-local c,k=s3,s4
-if(not c or c==0)and k then c=qdh[k]or c end
-return c,k
-end
-return nil,nil
-end
-local function qeu()
-bg(0)fg(0xFFFFFF)
+local function qfj(sel,netType)
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
 g.fill(1,1,W0,H0," ")
-local lm=qbi=="online"and TR("Online","在线")or TR("Offline","离线")
-local hud=TR(" LINK DUEL [%s]  YOU %d HP  RIVAL %d HP  BEST %d",
-" 联机对战 [%s]  你 %d 血  对手 %d 血  最高 %d",lm,me.hp,foe.hp,qbt)
-bg(0)fg(qk and 0xFFFFFF or 0xFFD166)
-g.set(ox,qes,cut(hud,math.max(1,W0-ox+1)))
-local lineColor=qk and 0xFFFFFF or 0x5C9CFF
-bg(0)fg(lineColor)
-local hline="+"..string.rep("-",qae*2).."+"
-g.set(ox,qbh,hline)
-g.set(ox,oy+qv,hline)
-for y=oy,oy+qv-1 do
-g.set(ox,y,"|")
-g.set(ox+qae*2+1,y,"|")
-end
-for y=1,qv do
-for x=1,qae do
-if map[y][x]==2 then
-local b,f=qaf(0x6E7781,0xF0F4F8)
-qs(x,y,"[]",b,f)
+local top=math.max(1,math.floor((H0-14)/2)+1)
+local qeh=netType=="online"and TR("Online","在线联机")or TR("Offline","离线联机")
+local qam=TR(" LINK DUEL - %s "," 联机对战 - %s ",qeh)
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),top,cut(qam,W0))
+bg(bgc)fg(mc(0x9CDCFE))
+local sub=TR("Create a room as host, or join an existing room with its code",
+"作为房主创建房间，或输入房间号加入已有房间")
+g.set(math.max(1,math.floor((W0-qaq(sub))/2)+1),top+1,cut(sub,W0))
+local qha={
+{TR("Create room","创建对战"),TR("host a new room and get a 4-digit code","建立新房间并获得 4 位房间号")},
+{TR("Join room","加入对战"),TR("enter the host's 4-digit room code","输入房主提供的 4 位房间号")},
+}
+for i,o in ipairs(qha)do
+local qfw=TR("%d. %-12s %s","%d. %-4s  %s",i,o[1],o[2])
+local y=top+3+(i-1)
+local txt=cut("  "..(i==sel and"> "or"  ")..qfw,W0-1)
+if i==sel then
+local hb=qk and 0xFFFFFF or 0xFFD166
+local hf=qk and 0 or 0x0B1220
+bg(hb)fg(hf)
+g.set(1,y,cut(txt..string.rep(" ",W0),W0))
+bg(bgc)
 else
-local b,f=qaf(0x0E1620,0x0E1620)
-qs(x,y,"  ",b,f)
+fg(mc(0xE6EDF3))
+g.set(1,y,txt)
 end
 end
+fg(mc(0x9CA3AF))
+local qgf
+if netType=="online"then
+qgf=TR("Server: %s (editable in Settings O)","服务器: %s (可在设置 O 中修改)",tostring(qau))
+else
+qgf=TR("Uses modem / network card; room code is shared between nearby computers","使用网卡/调制解调器；房间号在同网络电脑间共享")
 end
-if me.alive then
-local b,f=qaf(0x2ECC71,0x06130B)
-qs(me.x,me.y,"@"..DIR_CH[me.dir],b,f)
-end
-if foe.alive then
-local b,f=qaf(0xE74C3C,0xFFFFFF)
-qs(foe.x,foe.y,"X"..DIR_CH[foe.dir],b,f)
-end
-for _,b in ipairs(qd)do
-if qg(b.x,b.y)then
-local bb,bf=qaf(0x0E1620,0x7FE7C4)
-qs(b.x,b.y," *",bb,bf)
-end
-end
-for _,ex in ipairs(qc)do
-if qg(ex.x,ex.y)then
-local bb,bf
-if qk then bb,bf=0xFFFFFF,0 else bb,bf=0xFF8C42,0x1A0E03 end
-qs(ex.x,ex.y,ex.t>0.13 and"**"or"()",bb,bf)
-end
-end
-for y=1,qv do
-local sy=oy+y-1
-for x=1,qae do
-local c=qdt[y][x]
-bg(c[2])fg(c[3])
-g.set(ox+1+(x-1)*2,sy,c[1])
-end
-end
-bg(0)fg(0xFFFFFF)
-local msg=qt and qt.hint or TR("Arrows/WASD move   Space/J fire   Esc/Q quit",
-"方向键/WASD 移动   空格/J 开火   Esc/Q 退出")
-bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
-g.set(ox,qds,cut(msg,math.max(1,W0-ox+1)))
-if qt then
-qaj({
-qt.title,
-qt.sub,
-TR("M menu  Q quit","M 菜单  Q 退出"),
-})
-end
-bg(0)fg(0xFFFFFF)
+g.set(2,top+6,cut(qgf,W0-2))
+g.set(2,top+8,cut(TR("Max 4 players; at least 2 players are required to start.","最多 4 人；至少 2 人才能开始对战。"),W0-2))
+fg(mc(0xFFFFFF))
+local qcm=TR("Up/Down select   Enter/Space/1-2 choose   Esc back","上下选择   回车/空格/1-2 选择   Esc 返回")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
-qaw()
-local qam,qdb=now(),now()
-local qbq=true
-while qau do
-local c,k=qek()
+local function qfk(netType)
+local sel=1
+while true do
+qfj(sel,netType)
+local c,k=pk(0.1)
 if c or k then
 local ch=chof(c)
-if k==1 or c==1 or c==27 or ch=="q"then
-qau=false
-elseif qt then
-if ch=="m"or k==28 or k==156 or c==13 or c==28 or tostring(ch)==" "then
-qau=false
-end
-else
-local dir
-if k==200 or c==200 or ch=="w"then dir=1
-elseif k==208 or c==208 or ch=="s"then dir=2
-elseif k==203 or c==203 or ch=="a"then dir=3
-elseif k==205 or c==205 or ch=="d"then dir=4
-end
-if dir then
-if me.alive then
-me.dir=dir
-qbq=true
-if now()>=me.moveAt then
-local nx,ny=me.x+qay[dir],me.y+qaz[dir]
-if qg(nx,ny)and map[ny][nx]==0
-and not(foe.alive and foe.x==nx and foe.y==ny)then
-me.x,me.y=nx,ny
-end
-me.moveAt=now()+0.10
-end
-end
-elseif ch==" "or c==32 or k==57 or ch=="j"then
-if me.alive and now()>=me.shootAt then
-local cnt=0
-for _,b in ipairs(qd)do if b.owner=="p"then cnt=cnt+1 end end
-if cnt<3 then
-qd[#qd+1]={x=me.x,y=me.y,dir=me.dir,speed=1,owner="p"}
-me.shootAt=now()+0.28
+if k==1 or c==1 or c==27 or ch=="q"then return nil end
+if k==200 or c==200 or ch=="w"or k==203 or c==203 or ch=="a"then
+sel=sel>1 and sel-1 or 2
+elseif k==208 or c==208 or ch=="s"or k==205 or c==205 or ch=="d"then
+sel=sel<2 and sel+1 or 1
+elseif ch=="1"then return"create"
+elseif ch=="2"then return"join"
+elseif k==28 or k==156 or c==13 or c==28 or c==32 or k==57 or ch==" "then
+return sel==1 and"create"or"join"
 end
 end
 end
 end
-end
-local t=now()
-if t>=qam and not qt then
-qam=t+qap
-local keep={}
-for _,b in ipairs(qd)do
-local nx,ny=b.x+qay[b.dir],b.y+qaz[b.dir]
-local gone=(not qg(nx,ny))or map[ny][nx]~=0
-b.x,b.y=nx,ny
-if not gone and foe.alive and foe.x==nx and foe.y==ny then
-gone=true
-qm(nx,ny,true)
-qev("H",my)
-end
-if not gone then keep[#keep+1]=b end
-end
-qd=keep
-for i=#qc,1,-1 do
-local ex=qc[i]
-ex.t=ex.t-qap
-if ex.t<=0 then table.remove(qc,i)end
-end
-if me.alive and not foe.alive then
-qbd(500)
-qt={title=TR(" VICTORY! ","  胜利! "),sub=TR("Rival tank destroyed!","对手坦克已被击毁!"),
-hint=TR("You win! M menu  Q quit","你赢了! M 菜单  Q 退出")}
-qag()
-qaw()
-elseif not me.alive and foe.alive then
-qt={title=TR(" GAME OVER ","  游戏结束 "),sub=TR("Your tank was destroyed!","你的坦克被摧毁了!"),
-hint=TR("M menu  Q quit","M 菜单  Q 退出")}
-elseif not me.alive and not foe.alive then
-qt={title=TR(" DRAW ","  平局 "),sub=TR("Both tanks destroyed!","双方同归于尽!"),
-hint=TR("M menu  Q quit","M 菜单  Q 退出")}
-elseif t-qdc>5 then
-qt={title=TR(" CONNECTION LOST ","  连接中断 "),sub=TR("No response from rival","对手无响应"),
-hint=TR("M menu  Q quit","M 菜单  Q 退出")}
-end
-if not qt and(qbq or t>=qdb)then
-qbq=false
-qdb=t+0.15
-qaw()
-end
-end
-qeu()
-end
-pcall(md.close,qu)
-end
-local function qdz()
+local function qgn()
 local sel=1
 for i,key in ipairs(qe)do
 if key==qi then sel=i end
@@ -1821,14 +2518,10 @@ if c or k then
 local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="q"then return nil end
 if ch=="o"then
-qco()
-elseif k==200 or c==200 or ch=="w"then
+qfn()
+elseif k==200 or c==200 or ch=="w"or k==203 or c==203 or ch=="a"then
 sel=sel>1 and sel-1 or#qe
-elseif k==208 or c==208 or ch=="s"then
-sel=sel<#qe and sel+1 or 1
-elseif k==203 or c==203 or ch=="a"then
-sel=sel>1 and sel-1 or#qe
-elseif k==205 or c==205 or ch=="d"then
+elseif k==208 or c==208 or ch=="s"or k==205 or c==205 or ch=="d"then
 sel=sel<#qe and sel+1 or 1
 elseif ch=="1"then return qe[1]
 elseif ch=="2"then return qe[2]
@@ -1852,38 +2545,46 @@ qk=(UI and UI.mono and UI.mono())or false
 qea()
 qem()
 while true do
-local qao=qdz()
-if not qao then break end
-qi=qao
+local qgo=qgn()
+if not qgo then break end
+qi=qgo
 if qi=="link"then
-local lm=qej()
-if lm then
-qbi=lm
-qeo()
+local conn=qfc()
+if conn then
+qbi=conn
+local act=qfk(conn)
+if act then
+if conn=="online"then
+qgj(act)
+else
+qfo(act)
+end
 qag()
+end
 end
 else
 local df=qdy()
 if df then
 qy=df
 qdn()
+qer()
 qcl()
 draw(now())
 qbw=true
 qdi=false
-local qam=now()
+local qfe=now()
 while qbw do
 if qad or qw.over or qw.win then
 local c,k=pk(0.1)
 if c or k then qck(c,k)end
 else
 local t=now()
-if t>=qam then
+if t>=qfe then
 tick()
 draw(t)
-qam=t+qap
+qfe=t+qap
 end
-local wt=qam-now()
+local wt=qfe-now()
 if wt<0 then wt=0 end
 local c,k=pk(wt)
 if c or k then qck(c,k)end
