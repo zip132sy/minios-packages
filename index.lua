@@ -219,7 +219,7 @@ return {
     deps = { "ui" },
   },
   tankwar = {
-    ver = "1.8",
+    ver = "1.9",
     desc = "pixel tank battle game (compact minified source): 6 game modes, each with Easy/Normal/Hard difficulty — Campaign, Base War (two bases), Blitz War (single base, random role each round: 5 defenders vs 3 attackers, win to continue, lose to end, same role capped at 3 in a row with silent forced switch), Growth (eat pickups to grow stats), Endless, and Link Duel; Link Duel supports up to 4 players (at least 2 needed to start) with BOTH Online and Offline having Create and Join room (4-digit room code); Online uses the deployed internet server https://m.zip132sy.asia/tankwar (server URL editable in Settings O with the internet card), Offline uses modem/network/link card or direct cable with host/join lobby; 4-slot arena deathmatch with HP and last-tank-standing; friendly fire on own HQ OFF by default with persistent settings (/tankwar.cfg stores friendly fire, mode, difficulty, server URL); high score, AI tanks, power-ups, water, explosions, bricks/steel/HQs; seamless canvas refresh and monochrome fallback",
     desc_zh = "像素坦克大战（源码已压缩以节省空间）：6 种游戏模式，各带简单/普通/困难难度——战役、攻防战（双基地）、闪击战（单基地每局随机攻防：守方5辆、攻方3辆，胜利继续、失败结束，同阵营最多连续3次后无提示强制切换）、养成（吃道具提升属性）、无尽、联机对战；联机对战最多 4 人（不满 2 人无法开始），在线与离线两种方式都支持 创建对战/加入对战（4 位房间号）：在线联机连接已部署的互联网服务器 https://m.zip132sy.asia/tankwar（需要网络卡，可在主菜单 O 设置中修改服务器地址），离线联机通过网卡/连接卡或线缆直连并进入房主/加入大厅；4 人竞技场血量对战、最后存活者获胜；默认关闭自家基地友伤，设置保存到 /tankwar.cfg（友伤、模式、难度、服务器地址）；最高分、AI 坦克、6 种道具、水域、爆炸、砖墙/钢墙/基地；无缝刷新与单色降级",
     file = "pkgs/tankwar.lua",

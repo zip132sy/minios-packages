@@ -1,4 +1,4 @@
--- tankwar 1.7 (minified to save space)
+-- tankwar 1.9 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -121,60 +121,44 @@ freeze={"freeze","冰冻"},repair={"repair","修墙"},power={"power","火力"},
 local qcz={{-1,0},{1,0},{0,-1},{-1,-1},{1,-1}}
 local qdv={{-1,0},{1,0},{0,1},{-1,1},{1,1},{0,-1}}
 local qu=4721
-local qae,qv,ox,oy,qdj,qbh,qds,qdl,qdm,qdk,qak,qes
-local map,bhp,hqX,hqY,qef,qeg,qz,qbn,qo
-local qa,qj,qd,qq,qc
-local qab,qax,qbt,qar,qai,qx,msg,qed
-local qad,qbw,qdi
-local qi="campaign"
-local qy="normal"
-local ql=false
-local qah=0
-local qr
-local qh=false
-local raidRound,raidStreak,roundClearT=1,1,0
-local qcc,qbj,qav,qbx=0,1,1,2
-local qbi="online"
-local qw={over=false,win=false,reason=""}
-local qdt
-local qee=0
-local qm
+local qsz={qi="campaign",qy="normal",ql=false,qah=0,qh=false,raidRound=1,raidStreak=1,roundClearT=0,qcc=0,qbj=1,qav=1,qbx=2,qbi="online",qw={over=false,win=false,reason=""},qee=0}
+local msg
 local function now()
 if computer and computer.uptime then return computer.uptime()end
-qee=qee+qap
-return qee
+qsz.qee=qsz.qee+qap
+return qsz.qee
 end
 local function qn(s,t)
 msg=s or""
-qed=t or 2.0
+qsz.qed=t or 2.0
 end
 local function qg(x,y)
-return x>=1 and x<=qae and y>=1 and y<=qv
+return x>=1 and x<=qsz.qae and y>=1 and y<=qsz.qv
 end
 local function qbe(x,y,hp)
 if qg(x,y)then
-map[y][x]=1
-bhp[y][x]=hp or 2
+qsz.map[y][x]=1
+qsz.bhp[y][x]=hp or 2
 end
 end
 local function qbv()
-return qec[qi]or qec.campaign
+return qec[qsz.qi]or qec.campaign
 end
 local function cur()
 local m=qbv()
-return(m.diffs or{})[qy]or(m.diffs and m.diffs.normal)or{}
+return(m.diffs or{})[qsz.qy]or(m.diffs and m.diffs.normal)or{}
 end
 local function qdq()
 local d=qbv()
 return LANG=="zh"and d.zh or d.en
 end
 local function qdr()
-local d=qda[qy]or qda.normal
+local d=qda[qsz.qy]or qda.normal
 return LANG=="zh"and d.zh or d.en
 end
-local function qal()return qi=="endless"or qi=="growth"end
-local function qen()return qal()or qi=="basewar"or qi=="raid"end
-local function qbp()return qi=="basewar"or qi=="raid"end
+local function qal()return qsz.qi=="endless"or qsz.qi=="growth"end
+local function qen()return qal()or qsz.qi=="basewar"or qsz.qi=="raid"end
+local function qbp()return qsz.qi=="basewar"or qsz.qi=="raid"end
 local function qdu(key)
 for _,k in ipairs(qe)do if k==key then return true end end
 return false
@@ -184,114 +168,114 @@ local function qem()
 local ok,d=pcall(R,"/tankwar.cfg")
 if not ok or type(d)~="string"then return end
 local ff=d:match("friendly_fire%s*=%s*(%d)")
-if ff then ql=(ff=="1")end
+if ff then qsz.ql=(ff=="1")end
 local m=d:match("mode%s*=%s*([%w_]+)")
-if m and qdu(m)then qi=m end
+if m and qdu(m)then qsz.qi=m end
 local df=d:match("difficulty%s*=%s*([%w_]+)")
-if df and qda[df]then qy=df end
+if df and qda[df]then qsz.qy=df end
 local sv=d:match("server%s*=%s*([^%s]+)")
 if sv and#sv>4 then qau=sv end
 end
 local function qdn()
-pcall(V,"/tankwar.cfg","friendly_fire="..(ql and"1"or"0")..
-"\nmode="..tostring(qi).."\ndifficulty="..tostring(qy).."\nserver="..tostring(qau).."\n")
+pcall(V,"/tankwar.cfg","friendly_fire="..(qsz.ql and"1"or"0")..
+"\nmode="..tostring(qsz.qi).."\ndifficulty="..tostring(qsz.qy).."\nserver="..tostring(qau).."\n")
 end
 local function qbd(n)
-qax=qax+n
-if qax>qbt then qbt=qax end
+qsz.qax=qsz.qax+n
+if qsz.qax>qsz.qbt then qsz.qbt=qsz.qax end
 end
 local function qea()
-qbt=qbt or 0
+qsz.qbt=qsz.qbt or 0
 local ok,d=pcall(R,"/tankwar.hs")
 if ok and type(d)=="string"then
 local n=tonumber((d:match("^%s*(%-?%d+)")or""))
-if n and n>0 then qbt=math.floor(n)end
+if n and n>0 then qsz.qbt=math.floor(n)end
 end
 end
 local function qag()
-pcall(V,"/tankwar.hs",tostring(qbt or 0).."\n")
+pcall(V,"/tankwar.hs",tostring(qsz.qbt or 0).."\n")
 end
 local function qer()
-qak=(W0>=76)and 15 or 0
-local maxInner=W0-2-(qak>0 and(qak+1)or 0)
-qae=math.min(31,math.max(11,math.floor(maxInner/2)))
-qv=math.min(19,math.max(8,H0-5))
+qsz.qak=(W0>=76)and 15 or 0
+local maxInner=W0-2-(qsz.qak>0 and(qsz.qak+1)or 0)
+qsz.qae=math.min(31,math.max(11,math.floor(maxInner/2)))
+qsz.qv=math.min(19,math.max(8,H0-5))
 if W0<40 or H0<14 then return false end
-qdj=qae*2+2
-local groupW=qdj+(qak>0 and(qak+1)or 0)
-ox=math.max(1,math.floor((W0-groupW)/2)+1)
-local twoHints=(qv+6<=H0)
-local totalH=qv+(twoHints and 6 or 5)
+qsz.qdj=qsz.qae*2+2
+local groupW=qsz.qdj+(qsz.qak>0 and(qsz.qak+1)or 0)
+qsz.ox=math.max(1,math.floor((W0-groupW)/2)+1)
+local twoHints=(qsz.qv+6<=H0)
+local totalH=qsz.qv+(twoHints and 6 or 5)
 local topY=math.max(1,math.floor((H0-totalH)/2)+1)
-qes=topY
-qbh=topY+1
-oy=topY+2
-qds=oy+qv+1
-qdl=qds+1
-qdm=twoHints and(qds+2)or nil
-if qak>0 then
-qdk=ox+qdj+1
-if qdk+qak-1>W0 then qak=0 end
+qsz.qes=topY
+qsz.qbh=topY+1
+qsz.oy=topY+2
+qsz.qds=qsz.oy+qsz.qv+1
+qsz.qdl=qsz.qds+1
+qsz.qdm=twoHints and(qsz.qds+2)or nil
+if qsz.qak>0 then
+qsz.qdk=qsz.ox+qsz.qdj+1
+if qsz.qdk+qsz.qak-1>W0 then qsz.qak=0 end
 end
-qdt={}
-for y=1,qv do
-qdt[y]={}
-for x=1,qae do qdt[y][x]={"  ",0,0xFFFFFF}end
+qsz.qdt={}
+for y=1,qsz.qv do
+qsz.qdt[y]={}
+for x=1,qsz.qae do qsz.qdt[y][x]={"  ",0,0xFFFFFF}end
 end
 return true
 end
 local function qeb(lv)
-map,bhp={},{}
-for y=1,qv do
-map[y],bhp[y]={},{}
-for x=1,qae do map[y][x],bhp[y][x]=0,0 end
+qsz.map,qsz.bhp={},{}
+for y=1,qsz.qv do
+qsz.map[y],qsz.bhp[y]={},{}
+for x=1,qsz.qae do qsz.map[y][x],qsz.bhp[y][x]=0,0 end
 end
-hqX=math.floor((qae+1)/2)
-hqY=qv
-qef,qeg=nil,nil
-qz=math.max(2,hqX-4)
-qbn=qv
-qo={
+qsz.hqX=math.floor((qsz.qae+1)/2)
+qsz.hqY=qsz.qv
+qsz.qef,qsz.qeg=nil,nil
+qsz.qz=math.max(2,qsz.hqX-4)
+qsz.qbn=qsz.qv
+qsz.qo={
 {x=3,y=1},
-{x=hqX,y=1},
-{x=math.max(4,qae-2),y=1},
+{x=qsz.hqX,y=1},
+{x=math.max(4,qsz.qae-2),y=1},
 }
-local enemyBase=(qi=="basewar")or(qi=="raid"and qh)
-local ownBase=not(qi=="raid"and qh)
+local enemyBase=(qsz.qi=="basewar")or(qsz.qi=="raid"and qsz.qh)
+local ownBase=not(qsz.qi=="raid"and qsz.qh)
 if enemyBase then
-qef,qeg=hqX,2
-qo={
+qsz.qef,qsz.qeg=qsz.hqX,2
+qsz.qo={
 {x=3,y=1},
-{x=math.max(4,qae-2),y=1},
+{x=math.max(4,qsz.qae-2),y=1},
 }
 end
 local qac={}
 local function reserve(cx,cy,r)
 for yy=cy-r,cy+r do
-if yy>=1 and yy<=qv then
+if yy>=1 and yy<=qsz.qv then
 qac[yy]=qac[yy]or{}
 for xx=cx-r,cx+r do
-if xx>=1 and xx<=qae then qac[yy][xx]=true end
+if xx>=1 and xx<=qsz.qae then qac[yy][xx]=true end
 end
 end
 end
 end
-reserve(hqX,hqY,2)
-reserve(qz,qbn,1)
-if enemyBase then reserve(qef,qeg,2)end
-for _,sp in ipairs(qo)do reserve(sp.x,1,1)end
-for by=2,qv-1,3 do
-for bx=2,qae-1,3 do
+reserve(qsz.hqX,qsz.hqY,2)
+reserve(qsz.qz,qsz.qbn,1)
+if enemyBase then reserve(qsz.qef,qsz.qeg,2)end
+for _,sp in ipairs(qsz.qo)do reserve(sp.x,1,1)end
+for by=2,qsz.qv-1,3 do
+for bx=2,qsz.qae-1,3 do
 if math.random()<0.78 then
 local w=math.random(1,2)
 local h=math.random(1,2)
 local water=(lv>=2)and math.random()<(0.12+(lv-2)*0.04)
-for yy=by,math.min(qv-1,by+h-1)do
-for xx=bx,math.min(qae-1,bx+w-1)do
+for yy=by,math.min(qsz.qv-1,by+h-1)do
+for xx=bx,math.min(qsz.qae-1,bx+w-1)do
 if not(qac[yy]and qac[yy][xx])then
 if water then
-map[yy][xx]=4
-bhp[yy][xx]=0
+qsz.map[yy][xx]=4
+qsz.bhp[yy][xx]=0
 else
 qbe(xx,yy,2)
 end
@@ -300,194 +284,194 @@ end
 end
 if not water and math.random()<0.14+(lv-1)*0.04 then
 local sx,sy=bx,by
-if not(qac[sy]and qac[sy][sx])then map[sy][sx]=2 end
+if not(qac[sy]and qac[sy][sx])then qsz.map[sy][sx]=2 end
 end
 end
 end
 end
 for dx=-1,1 do
-if qg(qz+dx,qv)then map[qv][qz+dx]=0 end
-for _,sp in ipairs(qo)do
-if qg(sp.x+dx,1)then map[1][sp.x+dx]=0 end
+if qg(qsz.qz+dx,qsz.qv)then qsz.map[qsz.qv][qsz.qz+dx]=0 end
+for _,sp in ipairs(qsz.qo)do
+if qg(sp.x+dx,1)then qsz.map[1][sp.x+dx]=0 end
 end
 end
-if qg(qz,qv-1)then map[qv-1][qz]=0 end
-for _,sp in ipairs(qo)do
-if qg(sp.x,2)then map[2][sp.x]=0 end
+if qg(qsz.qz,qsz.qv-1)then qsz.map[qsz.qv-1][qsz.qz]=0 end
+for _,sp in ipairs(qsz.qo)do
+if qg(sp.x,2)then qsz.map[2][sp.x]=0 end
 end
 local qcq=cur().wall or 3
 if ownBase then
-map[hqY][hqX]=3
+qsz.map[qsz.hqY][qsz.hqX]=3
 for _,d in ipairs(qcz)do
-qbe(hqX+d[1],hqY+d[2],qcq)
+qbe(qsz.hqX+d[1],qsz.hqY+d[2],qcq)
 end
 end
 if enemyBase then
-map[qeg][qef]=5
+qsz.map[qsz.qeg][qsz.qef]=5
 for _,d in ipairs(qdv)do
-qbe(qef+d[1],qeg+d[2],qcq)
+qbe(qsz.qef+d[1],qsz.qeg+d[2],qcq)
 end
 end
 end
 local function qcp(x,y,ignore)
-if qa and qa.alive and qa~=ignore and qa.x==x and qa.y==y then
-return qa
+if qsz.qa and qsz.qa.alive and qsz.qa~=ignore and qsz.qa.x==x and qsz.qa.y==y then
+return qsz.qa
 end
-for _,e in ipairs(qj or{})do
+for _,e in ipairs(qsz.qj or{})do
 if e~=ignore and e.x==x and e.y==y then return e end
 end
 return nil
 end
 local function qaa(x,y,tank)
 if not qg(x,y)then return false end
-if map[y][x]~=0 then return false end
+if qsz.map[y][x]~=0 then return false end
 if qcp(x,y,tank)then return false end
 return true
 end
 local function qbf(owner)
 local n=0
-for _,b in ipairs(qd or{})do
+for _,b in ipairs(qsz.qd or{})do
 if b.owner==owner then n=n+1 end
 end
 return n
 end
 local function qca(tank,owner)
-if not qd then qd={}end
-local power=(owner=="p")and(qa.power or 0)or 0
-qd[#qd+1]={
+if not qsz.qd then qsz.qd={}end
+local power=(owner=="p")and(qsz.qa.power or 0)or 0
+qsz.qd[#qsz.qd+1]={
 x=tank.x,y=tank.y,dir=tank.dir,owner=owner,
 power=power,speed=(owner=="p"and power>=1)and 2 or 1,
 }
 end
 local function qbg(reason)
-if qw.over or qw.win then return end
-qw.over=true
-qw.reason=reason
-qad=false
+if qsz.qw.over or qsz.qw.win then return end
+qsz.qw.over=true
+qsz.qw.reason=reason
+qsz.qad=false
 qag()
 end
 local function qrx()
-if qw.over or qw.win or roundClearT>0 then return end
-roundClearT=1.6
+if qsz.qw.over or qsz.qw.win or qsz.roundClearT>0 then return end
+qsz.roundClearT=1.6
 qbd(500)
 qag()
 qn(TR("Round clear! Next round starting...","本局胜利! 下一回合即将开始..."),1.6)
 end
 local function qbb(lv)
-qab=lv
+qsz.qab=lv
 qeb(lv)
-qj={}
-qd={}
-qq={}
-qc={}
-qah=0
+qsz.qj={}
+qsz.qd={}
+qsz.qq={}
+qsz.qc={}
+qsz.qah=0
 local dc=cur()
 if qal()then
-qai=(dc.base or 4)+(lv-1)*(dc.inc or 2)
-elseif qi=="basewar"then
-qai=99999
-elseif qi=="raid"then
-qai=qh and 5 or 3
-qar=qh and 3 or 5
+qsz.qai=(dc.base or 4)+(lv-1)*(dc.inc or 2)
+elseif qsz.qi=="basewar"then
+qsz.qai=99999
+elseif qsz.qi=="raid"then
+qsz.qai=qsz.qh and 5 or 3
+qsz.qar=qsz.qh and 3 or 5
 else
-qai=(dc.totals and dc.totals[lv])or(qbc[lv]and qbc[lv].total)or 8
+qsz.qai=(dc.totals and dc.totals[lv])or(qbc[lv]and qbc[lv].total)or 8
 end
-qr=nil
-qx=0.35
-qa={
-x=qz,y=qbn,dir=1,alive=true,power=0,shield=0,
+qsz.qr=nil
+qsz.qx=0.35
+qsz.qa={
+x=qsz.qz,y=qsz.qbn,dir=1,alive=true,power=0,shield=0,
 invuln=1.4,moveCd=0,shootCd=0,queued=false,respawnT=0,
-growth=qcc,moveMul=qbj,shootMul=qav,maxBullets=qbx,
+growth=qsz.qcc,moveMul=qsz.qbj,shootMul=qsz.qav,maxBullets=qsz.qbx,
 }
-if qi=="basewar"then
+if qsz.qi=="basewar"then
 qn(TR("Destroy enemy base (EH) and protect your HQ!","摧毁敌方基地 (EH) 并守住己方基地!"),2.5)
-elseif qi=="raid"then
-if qh then
-qn(TR("Blitz R%d: You are ATTACKER (3 tanks) - destroy enemy EH!","闪击战 第%d局: 你是进攻方(3辆坦克) - 摧毁敌方基地!",raidRound),2.8)
+elseif qsz.qi=="raid"then
+if qsz.qh then
+qn(TR("Blitz R%d: You are ATTACKER (3 tanks) - destroy enemy EH!","闪击战 第%d局: 你是进攻方(3辆坦克) - 摧毁敌方基地!",qsz.raidRound),2.8)
 else
-qn(TR("Blitz R%d: You are DEFENDER (5 tanks) - protect HQ and destroy 3 attackers!","闪击战 第%d局: 你是防守方(5辆坦克) - 守住基地并消灭3辆进攻坦克!",raidRound),2.8)
+qn(TR("Blitz R%d: You are DEFENDER (5 tanks) - protect HQ and destroy 3 attackers!","闪击战 第%d局: 你是防守方(5辆坦克) - 守住基地并消灭3辆进攻坦克!",qsz.raidRound),2.8)
 end
-elseif qi=="growth"then
+elseif qsz.qi=="growth"then
 qn(TR("Wave %d - eat pickups to grow stronger!","第 %d 波 - 吃道具壮大自己!",lv),2.5)
-elseif qi=="endless"then
+elseif qsz.qi=="endless"then
 qn(TR("Wave %d - survive!","第 %d 波 - 活下去!",lv),2.5)
 else
 qn(TR("Level %d - clear all enemy tanks!","第 %d 关 - 消灭所有敌人!",lv))
 end
 end
 local function qcl()
-qax=0
-qar=cur().lives or 3
-qcc,qbj,qav,qbx=0,1,1,2
-if qi=="raid"then qh=math.random()<0.5; raidRound=1; raidStreak=1; roundClearT=0 end
-qw.over,qw.win,qw.reason=false,false,""
-qad=false
+qsz.qax=0
+qsz.qar=cur().lives or 3
+qsz.qcc,qsz.qbj,qsz.qav,qsz.qbx=0,1,1,2
+if qsz.qi=="raid"then qsz.qh=math.random()<0.5; qsz.raidRound=1; qsz.raidStreak=1; qsz.roundClearT=0 end
+qsz.qw.over,qsz.qw.win,qsz.qw.reason=false,false,""
+qsz.qad=false
 qbb(1)
 end
 local function qet()
-if qi~="growth"or not qa then return end
-qcc=qcc+1
-local n=qcc
-qbj=math.max(0.45,1-(n-1)*0.05)
-qav=math.max(0.42,1-(n-1)*0.055)
-qbx=math.min(6,2+math.floor(n/3))
-qa.growth,qa.moveMul,qa.shootMul,qa.maxBullets=n,qbj,qav,qbx
-qa.power=math.max(qa.power or 0,math.min(4,math.floor(n/2)))
-if n%4==0 then qar=math.min(9,qar+1)end
+if qsz.qi~="growth"or not qsz.qa then return end
+qsz.qcc=qsz.qcc+1
+local n=qsz.qcc
+qsz.qbj=math.max(0.45,1-(n-1)*0.05)
+qsz.qav=math.max(0.42,1-(n-1)*0.055)
+qsz.qbx=math.min(6,2+math.floor(n/3))
+qsz.qa.growth,qsz.qa.moveMul,qsz.qa.shootMul,qsz.qa.maxBullets=n,qsz.qbj,qsz.qav,qsz.qbx
+qsz.qa.power=math.max(qsz.qa.power or 0,math.min(4,math.floor(n/2)))
+if n%4==0 then qsz.qar=math.min(9,qsz.qar+1)end
 qn(TR("Growth Lv%d! Speed/Fire up","养成 Lv%d! 速度与火力提升",n),1.8)
 end
 local function qbm()
-if map[qbn][qz]~=0 or qcp(qz,qbn,qa)then
-qa.respawnT=0.2
+if qsz.map[qsz.qbn][qsz.qz]~=0 or qcp(qsz.qz,qsz.qbn,qsz.qa)then
+qsz.qa.respawnT=0.2
 return
 end
-qa.x,qa.y=qz,qbn
-qa.dir=1
-qa.alive=true
-qa.invuln=1.6
-qa.moveCd,qa.shootCd,qa.queued=0,0,false
+qsz.qa.x,qsz.qa.y=qsz.qz,qsz.qbn
+qsz.qa.dir=1
+qsz.qa.alive=true
+qsz.qa.invuln=1.6
+qsz.qa.moveCd,qsz.qa.shootCd,qsz.qa.queued=0,0,false
 qn(TR("Respawned!","已重生!"))
 end
 local function qdp()
-if not qa.alive or qa.invuln>0 or(qa.shield or 0)>0 then return end
-qm(qa.x,qa.y,true)
-qar=qar-1
-qa.alive=false
-if qar<=0 then
+if not qsz.qa.alive or qsz.qa.invuln>0 or(qsz.qa.shield or 0)>0 then return end
+qsz.qm(qsz.qa.x,qsz.qa.y,true)
+qsz.qar=qsz.qar-1
+qsz.qa.alive=false
+if qsz.qar<=0 then
 qbg(TR("Your tank was destroyed!","你的坦克被摧毁了!"))
 else
-qa.respawnT=1.2
+qsz.qa.respawnT=1.2
 qn(TR("Tank destroyed! Respawning...","坦克被击毁! 正在重生..."))
 end
 end
 local function qcu(e)
-for i=1,#qj do
-if qj[i]==e then
-table.remove(qj,i)
+for i=1,#qsz.qj do
+if qsz.qj[i]==e then
+table.remove(qsz.qj,i)
 return
 end
 end
 end
 local function qel(x,y)
-for _,e in ipairs(qj)do
+for _,e in ipairs(qsz.qj)do
 if e.x==x and e.y==y then return e end
 end
 return nil
 end
-function qm(x,y,big)
-if not qc then qc={}end
-qc[#qc+1]={x=x,y=y,t=big and 0.30 or 0.20}
-if#qc>16 then table.remove(qc,1)end
+qsz.qm=function(x,y,big)
+if not qsz.qc then qsz.qc={}end
+qsz.qc[#qsz.qc+1]={x=x,y=y,t=big and 0.30 or 0.20}
+if#qsz.qc>16 then table.remove(qsz.qc,1)end
 end
 local function qdf()
-local maxB=(qi=="growth")and 3 or 1
-if qq and#qq>=maxB then return false end
+local maxB=(qsz.qi=="growth")and 3 or 1
+if qsz.qq and#qsz.qq>=maxB then return false end
 local qcb=qbr[math.random(#qbr)]
 for _=1,80 do
-local x,y=math.random(1,qae),math.random(1,qv)
-if map[y][x]==0 and not qcp(x,y,nil)then
-qq=qq or{}
-qq[#qq+1]={x=x,y=y,kind=qcb,ttl=(qi=="growth")and 20 or 14}
+local x,y=math.random(1,qsz.qae),math.random(1,qsz.qv)
+if qsz.map[y][x]==0 and not qcp(x,y,nil)then
+qsz.qq=qsz.qq or{}
+qsz.qq[#qsz.qq+1]={x=x,y=y,kind=qcb,ttl=(qsz.qi=="growth")and 20 or 14}
 return true
 end
 end
@@ -495,49 +479,49 @@ return false
 end
 local function qde(qcb)
 if qcb=="shield"then
-qa.shield=8
+qsz.qa.shield=8
 qn(TR("Shield +8s!","护盾 +8秒!"))
 elseif qcb=="life"then
-qar=math.min(9,qar+1)
+qsz.qar=math.min(9,qsz.qar+1)
 qn(TR("Extra life +1!","生命 +1!"))
 elseif qcb=="bomb"then
-if#qj>0 then
-for _,e in ipairs(qj)do
-qm(e.x,e.y,true)
+if#qsz.qj>0 then
+for _,e in ipairs(qsz.qj)do
+qsz.qm(e.x,e.y,true)
 qbd(e.type.score)
 end
-qj={}
+qsz.qj={}
 qn(TR("Bomb! All enemies destroyed","炸弹! 全部敌人已消灭"))
 else
 qn(TR("Bomb! No enemies","炸弹! 场上没有敌人"))
 end
 elseif qcb=="freeze"then
-qah=4
+qsz.qah=4
 qn(TR("Enemies frozen 4s!","敌人冰冻 4秒!"))
 elseif qcb=="repair"then
-if qi=="raid"and qh then
+if qsz.qi=="raid"and qsz.qh then
 qn(TR("No own base to repair!","进攻方没有己方基地可修复!"))
 else
 local qcq=cur().wall or 3
-map[hqY][hqX]=3
+qsz.map[qsz.hqY][qsz.hqX]=3
 for _,d in ipairs(qcz)do
-local x,y=hqX+d[1],hqY+d[2]
+local x,y=qsz.hqX+d[1],qsz.hqY+d[2]
 if not qcp(x,y,nil)then qbe(x,y,qcq)end
 end
 qn(TR("HQ walls repaired!","基地围墙已修复!"))
 end
 elseif qcb=="power"then
-qa.power=math.min(qi=="growth"and 4 or 2,(qa.power or 0)+1)
-qn(TR("Firepower Lv%d!","火力升级到 Lv%d!",qa.power))
+qsz.qa.power=math.min(qsz.qi=="growth"and 4 or 2,(qsz.qa.power or 0)+1)
+qn(TR("Firepower Lv%d!","火力升级到 Lv%d!",qsz.qa.power))
 end
-if qi=="growth"then qet()end
-qm(qa.x,qa.y,false)
+if qsz.qi=="growth"then qet()end
+qsz.qm(qsz.qa.x,qsz.qa.y,false)
 end
 local function qct(e)
 e.hp=e.hp-1
 if e.hp<=0 then
 qcu(e)
-qm(e.x,e.y,true)
+qsz.qm(e.x,e.y,true)
 qbd(e.type.score)
 local gotBonus=qdf()
 if gotBonus then
@@ -553,22 +537,22 @@ local function qbk(b)
 local nx,ny=b.x+qay[b.dir],b.y+qaz[b.dir]
 if not qg(nx,ny)then return true end
 b.x,b.y=nx,ny
-local cell=map[ny][nx]
+local cell=qsz.map[ny][nx]
 if cell==1 then
-bhp[ny][nx]=(bhp[ny][nx]or 1)-1
-if bhp[ny][nx]<=0 then
-map[ny][nx]=0
-bhp[ny][nx]=0
+qsz.bhp[ny][nx]=(qsz.bhp[ny][nx]or 1)-1
+if qsz.bhp[ny][nx]<=0 then
+qsz.map[ny][nx]=0
+qsz.bhp[ny][nx]=0
 end
 return true
 elseif cell==2 then
 if b.owner=="p"and(b.power or 0)>=2 then
-map[ny][nx]=0
-bhp[ny][nx]=0
+qsz.map[ny][nx]=0
+qsz.bhp[ny][nx]=0
 end
 return true
 elseif cell==3 then
-if b.owner=="p"and not ql then
+if b.owner=="p"and not qsz.ql then
 qn(TR("Friendly fire is off: HQ is safe!","友伤已关闭: 基地安全!"),0.9)
 return true
 end
@@ -580,14 +564,14 @@ end
 return true
 elseif cell==5 then
 if b.owner=="p"then
-map[ny][nx]=0
-qm(nx,ny,true)
-if qi=="raid"then
+qsz.map[ny][nx]=0
+qsz.qm(nx,ny,true)
+if qsz.qi=="raid"then
 qrx()
 else
 qbd(1000)
-qw.win=true
-qad=false
+qsz.qw.win=true
+qsz.qad=false
 qag()
 end
 end
@@ -601,16 +585,16 @@ qct(e)
 end
 return true
 end
-elseif qa.alive and qa.x==nx and qa.y==ny then
-if qa.invuln<=0 and(qa.shield or 0)<=0 then qdp()end
+elseif qsz.qa.alive and qsz.qa.x==nx and qsz.qa.y==ny then
+if qsz.qa.invuln<=0 and(qsz.qa.shield or 0)<=0 then qdp()end
 return true
 end
 return false
 end
 local function qcf()
 local qfp={}
-for i=1,#qd do
-local b=qd[i]
+for i=1,#qsz.qd do
+local b=qsz.qd[i]
 local steps=math.max(1,b.speed or 1)
 local gone=false
 for _=1,steps do
@@ -618,18 +602,18 @@ if qbk(b)then
 gone=true
 break
 end
-if qw.over then
+if qsz.qw.over then
 gone=true
 break
 end
 end
 if gone then qfp[i]=true end
 end
-for i=1,#qd do
+for i=1,#qsz.qd do
 if not qfp[i]then
-for j=i+1,#qd do
+for j=i+1,#qsz.qd do
 if not qfp[j]then
-local a,b=qd[i],qd[j]
+local a,b=qsz.qd[i],qsz.qd[j]
 if a.owner~=b.owner and a.x==b.x and a.y==b.y then
 qfp[i],qfp[j]=true,true
 end
@@ -638,10 +622,10 @@ end
 end
 end
 local keep={}
-for i=1,#qd do
-if not qfp[i]then keep[#keep+1]=qd[i]end
+for i=1,#qsz.qd do
+if not qfp[i]then keep[#keep+1]=qsz.qd[i]end
 end
-qd=keep
+qsz.qd=keep
 end
 local function qch(lv)
 local r=math.random()
@@ -654,20 +638,20 @@ if r<0.20 then return"scout"elseif r<0.50 then return"hunter"elseif r<0.72 then 
 end
 local function qcg()
 local order={}
-for i=1,#qo do order[i]=i end
+for i=1,#qsz.qo do order[i]=i end
 for i=#order,2,-1 do
 local j=math.random(i)
 order[i],order[j]=order[j],order[i]
 end
 for _,idx in ipairs(order)do
-local sp=qo[idx]
+local sp=qsz.qo[idx]
 if sp and qaa(sp.x,sp.y,nil)then
-local qcb=qch(qab)
+local qcb=qch(qsz.qab)
 local qbo=qcy[qcb]
-qj[#qj+1]={
+qsz.qj[#qsz.qj+1]={
 kind=qcb,type=qbo,x=sp.x,y=sp.y,dir=2,
 hp=qbo.hp,maxhp=qbo.hp,invuln=0.6,
-assault=(qi=="basewar")and(math.random()<0.5)or false,
+assault=(qsz.qi=="basewar")and(math.random()<0.5)or false,
 moveT=math.random()*0.15,shootCd=0.7+math.random()*1.2,
 }
 return true
@@ -676,32 +660,32 @@ end
 return false
 end
 local function qbs(e)
-if qi=="defense"then return"base"end
-if qi=="basewar"then return e.assault and"base"or"player"end
-if qi=="raid"then
-if qh then return"player"else return"base"end
+if qsz.qi=="defense"then return"base"end
+if qsz.qi=="basewar"then return e.assault and"base"or"player"end
+if qsz.qi=="raid"then
+if qsz.qh then return"player"else return"base"end
 end
 return e.type.target
 end
 local function qcv()
-if qai<=0 then return end
+if qsz.qai<=0 then return end
 local mc=cur()
 local maxActive=math.min(mc.maxActive or 3,5)
-if qae<24 then maxActive=math.min(maxActive,2)end
-if#qj>=maxActive then return end
-qx=qx-qap
-if qx>0 then return end
+if qsz.qae<24 then maxActive=math.min(maxActive,2)end
+if#qsz.qj>=maxActive then return end
+qsz.qx=qsz.qx-qap
+if qsz.qx>0 then return end
 local every
 if qen()then
-every=math.max(0.75,1.9-(qab-1)*0.10)
+every=math.max(0.75,1.9-(qsz.qab-1)*0.10)
 else
-every=(qbc[qab]and qbc[qab].spawnEvery)or 1.6
+every=(qbc[qsz.qab]and qbc[qsz.qab].spawnEvery)or 1.6
 end
 if qcg()then
-qai=qai-1
-qx=every*(mc.spawn or 1)
+qsz.qai=qsz.qai-1
+qsz.qx=every*(mc.spawn or 1)
 else
-qx=0.3
+qsz.qx=0.3
 end
 end
 local function qba(e,force)
@@ -711,10 +695,10 @@ local tgt=qbs(e)
 local want=force and true or false
 if not want then
 local tx,ty
-if tgt=="player"and qa.alive then
-tx,ty=qa.x,qa.y
+if tgt=="player"and qsz.qa.alive then
+tx,ty=qsz.qa.x,qsz.qa.y
 elseif tgt=="base"or tgt=="player"then
-tx,ty=hqX,hqY
+tx,ty=qsz.hqX,qsz.hqY
 end
 if tx then
 if tx==e.x and((ty>e.y and e.dir==2)or(ty<e.y and e.dir==1))then
@@ -725,7 +709,7 @@ end
 end
 if not want then
 local nx,ny=e.x+qay[e.dir],e.y+qaz[e.dir]
-local ahead=qg(nx,ny)and map[ny][nx]or 0
+local ahead=qg(nx,ny)and qsz.map[ny][nx]or 0
 if ahead==3 then want=true
 elseif ahead==1 then want=math.random()<0.055
 else want=math.random()<0.015 end
@@ -745,7 +729,7 @@ if e.invuln and e.invuln>0 then e.invuln=e.invuln-qap end
 if e.shootCd>0 then e.shootCd=e.shootCd-qap end
 if e.moveT>0 then e.moveT=e.moveT-qap end
 if e.moveT<=0 then
-local levelSpeed=1-math.min(qab-1,8)*0.07
+local levelSpeed=1-math.min(qsz.qab-1,8)*0.07
 e.moveT=math.max(0.07,qbo.move*levelSpeed*(0.85+math.random()*0.3)/cur().speed)
 local function passable(d)
 return qaa(e.x+qay[d],e.y+qaz[d],e)
@@ -755,10 +739,10 @@ e.x,e.y=e.x+qay[e.dir],e.y+qaz[e.dir]
 else
 local pref
 local tx,ty
-if tgt=="player"and qa.alive then
-tx,ty=qa.x,qa.y
+if tgt=="player"and qsz.qa.alive then
+tx,ty=qsz.qa.x,qsz.qa.y
 elseif tgt=="base"or tgt=="player"then
-tx,ty=hqX,hqY
+tx,ty=qsz.hqX,qsz.hqY
 end
 if tx then
 local dx,dy=tx-e.x,ty-e.y
@@ -790,7 +774,7 @@ e.dir=qao
 e.x,e.y=e.x+qay[qao],e.y+qaz[qao]
 else
 local aheadX,aheadY=e.x+qay[e.dir],e.y+qaz[e.dir]
-if qg(aheadX,aheadY)and map[aheadY][aheadX]==1 then
+if qg(aheadX,aheadY)and qsz.map[aheadY][aheadX]==1 then
 qba(e,true)
 end
 e.dir=dirs[1]
@@ -801,71 +785,71 @@ end
 qba(e)
 end
 local function qdg()
-if qw.over or qw.win then return end
-if qi=="link"or qi=="basewar"then return end
-if qi=="raid"then
-if not qh then qrx()end
+if qsz.qw.over or qsz.qw.win then return end
+if qsz.qi=="link"or qsz.qi=="basewar"then return end
+if qsz.qi=="raid"then
+if not qsz.qh then qrx()end
 return
 end
 if qal()then
-qbb(qab+1)
-elseif qab>=#qbc then
-qw.win=true
-qad=false
+qbb(qsz.qab+1)
+elseif qsz.qab>=#qbc then
+qsz.qw.win=true
+qsz.qad=false
 qag()
 else
-qbb(qab+1)
+qbb(qsz.qab+1)
 end
 end
 local function qci()
-if not qq then return end
-for i=#qq,1,-1 do
-local bo=qq[i]
+if not qsz.qq then return end
+for i=#qsz.qq,1,-1 do
+local bo=qsz.qq[i]
 bo.ttl=bo.ttl-qap
 if bo.ttl<=0 then
-table.remove(qq,i)
-elseif qa.alive and qa.x==bo.x and qa.y==bo.y then
+table.remove(qsz.qq,i)
+elseif qsz.qa.alive and qsz.qa.x==bo.x and qsz.qa.y==bo.y then
 qde(bo.kind)
-table.remove(qq,i)
+table.remove(qsz.qq,i)
 end
 end
 end
 local function qbl()
-if not qc then return end
-for i=#qc,1,-1 do
-local ex=qc[i]
+if not qsz.qc then return end
+for i=#qsz.qc,1,-1 do
+local ex=qsz.qc[i]
 ex.t=ex.t-qap
-if ex.t<=0 then table.remove(qc,i)end
+if ex.t<=0 then table.remove(qsz.qc,i)end
 end
 end
 local function tick()
 qbl()
-if roundClearT>0 then
-roundClearT=roundClearT-qap
-if roundClearT<=0 then
-roundClearT=0
+if qsz.roundClearT>0 then
+qsz.roundClearT=qsz.roundClearT-qap
+if qsz.roundClearT<=0 then
+qsz.roundClearT=0
 local newAttack=math.random()<0.5
-if newAttack==qh and raidStreak>=3 then
+if newAttack==qsz.qh and qsz.raidStreak>=3 then
 newAttack=not newAttack
-raidStreak=1
-elseif newAttack==qh then
-raidStreak=raidStreak+1
+qsz.raidStreak=1
+elseif newAttack==qsz.qh then
+qsz.raidStreak=qsz.raidStreak+1
 else
-raidStreak=1
+qsz.raidStreak=1
 end
-qh=newAttack
-raidRound=raidRound+1
+qsz.qh=newAttack
+qsz.raidRound=qsz.raidRound+1
 qbb(1)
 end
 return
 end
-if qr and not qw.over and not qw.win then
-qr=qr-qap
-if qr<=0 then
-qr=0
-if qi=="raid"and not qh then
-qw.win=true
-qad=false
+if qsz.qr and not qsz.qw.over and not qsz.qw.win then
+qsz.qr=qsz.qr-qap
+if qsz.qr<=0 then
+qsz.qr=0
+if qsz.qi=="raid"and not qsz.qh then
+qsz.qw.win=true
+qsz.qad=false
 qag()
 else
 qbg(TR("Time up!","时间到!"))
@@ -873,52 +857,52 @@ end
 return
 end
 end
-if qah>0 then qah=qah-qap end
-if qa.alive then
-if qa.invuln>0 then qa.invuln=qa.invuln-qap end
-if(qa.shield or 0)>0 then qa.shield=qa.shield-qap end
-if qa.shootCd>0 then qa.shootCd=qa.shootCd-qap end
-if qa.moveCd>0 then qa.moveCd=qa.moveCd-qap end
-if qa.queued and qa.moveCd<=0 then
-qa.queued=false
-local nx,ny=qa.x+qay[qa.dir],qa.y+qaz[qa.dir]
-if qaa(nx,ny,qa)then
-qa.x,qa.y=nx,ny
-qa.moveCd=qat*(qa.moveMul or 1)
+if qsz.qah>0 then qsz.qah=qsz.qah-qap end
+if qsz.qa.alive then
+if qsz.qa.invuln>0 then qsz.qa.invuln=qsz.qa.invuln-qap end
+if(qsz.qa.shield or 0)>0 then qsz.qa.shield=qsz.qa.shield-qap end
+if qsz.qa.shootCd>0 then qsz.qa.shootCd=qsz.qa.shootCd-qap end
+if qsz.qa.moveCd>0 then qsz.qa.moveCd=qsz.qa.moveCd-qap end
+if qsz.qa.queued and qsz.qa.moveCd<=0 then
+qsz.qa.queued=false
+local nx,ny=qsz.qa.x+qay[qsz.qa.dir],qsz.qa.y+qaz[qsz.qa.dir]
+if qaa(nx,ny,qsz.qa)then
+qsz.qa.x,qsz.qa.y=nx,ny
+qsz.qa.moveCd=qat*(qsz.qa.moveMul or 1)
 end
 end
 else
-if qa.respawnT>0 then
-qa.respawnT=qa.respawnT-qap
-if qa.respawnT<=0 then qbm()end
+if qsz.qa.respawnT>0 then
+qsz.qa.respawnT=qsz.qa.respawnT-qap
+if qsz.qa.respawnT<=0 then qbm()end
 end
 end
 qci()
-if qw.over then return end
+if qsz.qw.over then return end
 qcf()
-if qw.over then return end
+if qsz.qw.over then return end
 qcv()
-if qah<=0 then
-for i=#qj,1,-1 do
-local e=qj[i]
+if qsz.qah<=0 then
+for i=#qsz.qj,1,-1 do
+local e=qsz.qj[i]
 if e then qcw(e)end
 end
 end
-if qw.over then return end
-if qed>0 then qed=qed-qap end
-if qai==0 and#qj==0 then qdg()end
+if qsz.qw.over then return end
+if qsz.qed>0 then qsz.qed=qsz.qed-qap end
+if qsz.qai==0 and#qsz.qj==0 then qdg()end
 end
 local function qby()
-if qi=="basewar"then
+if qsz.qi=="basewar"then
 return TR("Destroy the enemy HQ (EH) and protect your HQ!","摧毁敌方基地 (EH) 并守住己方基地!")
-elseif qi=="raid"then
-if qh then
+elseif qsz.qi=="raid"then
+if qsz.qh then
 return TR("BLITZ - ATTACKER (3 tanks): destroy the enemy base (EH)!","闪击战 - 进攻方(3辆)：摧毁敌方基地 (EH)!")
 end
 return TR("BLITZ - DEFENDER (5 tanks): protect HQ and destroy 3 attackers!","闪击战 - 防守方(5辆)：守住基地并消灭3辆进攻坦克!")
-elseif qi=="growth"then
+elseif qsz.qi=="growth"then
 return TR("Eat pickups to grow: speed, fire rate, firepower and lives!","吃道具养成：提升移速、射速、火力并获得生命!")
-elseif qi=="endless"then
+elseif qsz.qi=="endless"then
 return TR("Survive as long as possible!","尽可能存活更久!")
 end
 return TR("Destroy all enemy tanks and protect HQ!","消灭所有敌方坦克并保护基地!")
@@ -928,12 +912,12 @@ if qk then return 0,0xFFFFFF end
 return b,f
 end
 local function qs(x,y,txt,b,f)
-local c=qdt[y][x]
+local c=qsz.qdt[y][x]
 c[1],c[2],c[3]=txt,b,f
 end
 local function qaj(qb)
-local bw=qae*2
-local cy=oy+math.floor(qv/2)-math.floor((#qb-1)/2)
+local bw=qsz.qae*2
+local cy=qsz.oy+math.floor(qsz.qv/2)-math.floor((#qb-1)/2)
 for i,qfw in ipairs(qb)do
 local txt=cut(qfw,math.max(1,bw-4))
 local pad=bw-qaq(txt)-4
@@ -941,69 +925,69 @@ if pad<0 then pad=0 end
 local left=math.floor(pad/2)
 local qaw=string.rep(" ",2+left)..txt..string.rep(" ",pad-left+2)
 bg(0xFFFFFF)fg(0)
-g.set(ox+1,cy+i-1,cut(qaw,bw))
+g.set(qsz.ox+1,cy+i-1,cut(qaw,bw))
 end
 bg(0)fg(0xFFFFFF)
 end
 local function draw(nowT)
 bg(0)fg(0xFFFFFF)
 g.fill(1,1,W0,H0," ")
-local enemyLeft=(qi=="basewar")and#qj or(qai+#qj)
+local enemyLeft=(qsz.qi=="basewar")and#qsz.qj or(qsz.qai+#qsz.qj)
 local wl=qdq()
 local mdl=qdr()
 local qce
-if qi=="campaign"then
-qce=TR("LV %d/%d","关%d/%d",qab,#qbc)
+if qsz.qi=="campaign"then
+qce=TR("LV %d/%d","关%d/%d",qsz.qab,#qbc)
 elseif qal()then
-qce=TR("WAVE %d","波%d",qab)
-elseif qi=="basewar"then
+qce=TR("WAVE %d","波%d",qsz.qab)
+elseif qsz.qi=="basewar"then
 qce=TR("VS","攻防")
-elseif qi=="raid"then
-qce=qh and TR("BLITZ R%d ATK","闪击战 第%d局 进攻",raidRound)or TR("BLITZ R%d DEF","闪击战 第%d局 防守",raidRound)
+elseif qsz.qi=="raid"then
+qce=qsz.qh and TR("BLITZ R%d ATK","闪击战 第%d局 进攻",qsz.raidRound)or TR("BLITZ R%d DEF","闪击战 第%d局 防守",qsz.raidRound)
 else
-qce=TR("LV %d","关%d",qab)
+qce=TR("LV %d","关%d",qsz.qab)
 end
 local qdo=""
-if qr then
-qdo=TR("  TIME %ds","  时间 %ds",math.ceil(qr))
-elseif qi=="growth"then
-qdo=TR("  GROW %d","  养成 %d",qcc)
+if qsz.qr then
+qdo=TR("  TIME %ds","  时间 %ds",math.ceil(qsz.qr))
+elseif qsz.qi=="growth"then
+qdo=TR("  GROW %d","  养成 %d",qsz.qcc)
 end
 local hud
 if W0>=76 then
 hud=TR(" TANK WAR [%s/%s]  %s  LIVES %d  ENEMIES %d  SCORE %d  BEST %d%s",
 " 坦克大战 [%s/%s]  %s  命%d  敌%d  分%d  最高%d%s",
-wl,mdl,qce,math.max(0,qar),enemyLeft,qax,qbt,qdo)
+wl,mdl,qce,math.max(0,qsz.qar),enemyLeft,qsz.qax,qsz.qbt,qdo)
 else
 hud=TR(" TANK [%s/%s] %s L%d E%d S%d B%d%s",
 " 坦克 [%s/%s] %s 命%d 敌%d 分%d 高%d%s",
-wl,mdl,qce,math.max(0,qar),enemyLeft,qax,qbt,qdo)
+wl,mdl,qce,math.max(0,qsz.qar),enemyLeft,qsz.qax,qsz.qbt,qdo)
 end
 bg(0)
 fg(qk and 0xFFFFFF or 0xFFD166)
-g.set(ox,qes,cut(hud,math.max(1,W0-ox+1)))
-if qak>0 then
+g.set(qsz.ox,qsz.qes,cut(hud,math.max(1,W0-qsz.ox+1)))
+if qsz.qak>0 then
 local qan
-if qi=="campaign"then
-qan=TR("Lv %d/%d %s","关%d/%d %s",qab,#qbc,wl)
+if qsz.qi=="campaign"then
+qan=TR("Lv %d/%d %s","关%d/%d %s",qsz.qab,#qbc,wl)
 elseif qal()then
-qan=TR("Wave %d %s","波 %d %s",qab,wl)
-elseif qi=="raid"then
-qan=qh and TR("Attacker R%d","进攻方 第%d局",raidRound)or TR("Defender R%d","防守方 第%d局",raidRound)
+qan=TR("Wave %d %s","波 %d %s",qsz.qab,wl)
+elseif qsz.qi=="raid"then
+qan=qsz.qh and TR("Attacker R%d","进攻方 第%d局",qsz.raidRound)or TR("Defender R%d","防守方 第%d局",qsz.raidRound)
 else
 qan=wl
 end
 local qb={
 TR("== STATUS ==","== 状态 =="),
 qan,
-TR("Lives %d","命 %d",math.max(0,qar)),
+TR("Lives %d","命 %d",math.max(0,qsz.qar)),
 TR("Enemy %d","敌 %d",enemyLeft),
-TR("Score %d","分 %d",qax),
+TR("Score %d","分 %d",qsz.qax),
 }
-if qi=="growth"then
-qb[#qb+1]=TR("Grow %d Pow %d","养成 %d 火力 %d",qcc,qa.power or 0)
-elseif qr then
-qb[#qb+1]=TR("Time %ds","时间 %ds",math.ceil(qr))
+if qsz.qi=="growth"then
+qb[#qb+1]=TR("Grow %d Pow %d","养成 %d 火力 %d",qsz.qcc,qsz.qa.power or 0)
+elseif qsz.qr then
+qb[#qb+1]=TR("Time %ds","时间 %ds",math.ceil(qsz.qr))
 end
 qb[#qb+1]=TR("== LEGEND ==","== 图例 ==")
 qb[#qb+1]="@^   "..TR("you","玩家")
@@ -1025,25 +1009,25 @@ qb[#qb+1]="WW   "..TR(qf.repair[1],qf.repair[2])
 qb[#qb+1]="^^   "..TR(qf.power[1],qf.power[2])
 bg(0)fg(qk and 0xFFFFFF or 0x9CDCFE)
 for i=1,#qb do
-local y=qbh+i-1
-if y<=qds then g.set(qdk,y,cut(qb[i],qak))end
+local y=qsz.qbh+i-1
+if y<=qsz.qds then g.set(qsz.qdk,y,cut(qb[i],qsz.qak))end
 end
 end
 local qew=qk and 0xFFFFFF or 0x5C9CFF
 bg(0)fg(qew)
-local qge="+"..string.rep("-",qae*2).."+"
-g.set(ox,qbh,qge)
-g.set(ox,oy+qv,qge)
-for y=oy,oy+qv-1 do
-g.set(ox,y,"|")
-g.set(ox+qae*2+1,y,"|")
+local qge="+"..string.rep("-",qsz.qae*2).."+"
+g.set(qsz.ox,qsz.qbh,qge)
+g.set(qsz.ox,qsz.oy+qsz.qv,qge)
+for y=qsz.oy,qsz.oy+qsz.qv-1 do
+g.set(qsz.ox,y,"|")
+g.set(qsz.ox+qsz.qae*2+1,y,"|")
 end
-for y=1,qv do
-for x=1,qae do
-local c=map[y][x]
+for y=1,qsz.qv do
+for x=1,qsz.qae do
+local c=qsz.map[y][x]
 local txt,b,f
 if c==1 then
-txt=((bhp[y][x]or 1)<=1)and"#."or"##"
+txt=((qsz.bhp[y][x]or 1)<=1)and"#."or"##"
 b,f=qaf(0x7A3B1E,0xF2C18B)
 elseif c==2 then
 txt="[]"
@@ -1064,25 +1048,25 @@ end
 qs(x,y,txt,b,f)
 end
 end
-if qa.alive and not(qa.invuln>0 and math.floor(nowT*12)%2==0)then
+if qsz.qa.alive and not(qsz.qa.invuln>0 and math.floor(nowT*12)%2==0)then
 local b,f=qaf(0x2ECC71,0x06130B)
-local tag=((qa.shield or 0)>0)and"S"or"@"
-qs(qa.x,qa.y,tag..DIR_CH[qa.dir],b,f)
+local tag=((qsz.qa.shield or 0)>0)and"S"or"@"
+qs(qsz.qa.x,qsz.qa.y,tag..DIR_CH[qsz.qa.dir],b,f)
 end
-for _,e in ipairs(qj)do
+for _,e in ipairs(qsz.qj)do
 if not((e.invuln or 0)>0 and math.floor(nowT*14)%2==0)then
 local b,f=qaf(e.type.col[1],e.type.col[2])
 qs(e.x,e.y,e.type.tag..DIR_CH[e.dir],b,f)
 end
 end
-for _,bo in ipairs(qq or{})do
+for _,bo in ipairs(qsz.qq or{})do
 if bo.ttl>0 and qg(bo.x,bo.y)then
 local bb,bf
 if qk then bb,bf=0xFFFFFF,0 else bb,bf=0xFFD166,0x1A1406 end
 qs(bo.x,bo.y,qcx[bo.kind]or"??",bb,bf)
 end
 end
-for _,b in ipairs(qd)do
+for _,b in ipairs(qsz.qd)do
 if qg(b.x,b.y)then
 local bb,bf
 if b.owner=="p"then
@@ -1093,7 +1077,7 @@ end
 qs(b.x,b.y," *",bb,bf)
 end
 end
-for _,ex in ipairs(qc or{})do
+for _,ex in ipairs(qsz.qc or{})do
 if qg(ex.x,ex.y)then
 local bb,bf
 if qk then bb,bf=0xFFFFFF,0 else bb,bf=0xFF8C42,0x1A0E03 end
@@ -1101,55 +1085,55 @@ local glyph=ex.t>0.13 and"**"or"()"
 qs(ex.x,ex.y,glyph,bb,bf)
 end
 end
-for y=1,qv do
-local sy=oy+y-1
-for x=1,qae do
-local c=qdt[y][x]
+for y=1,qsz.qv do
+local sy=qsz.oy+y-1
+for x=1,qsz.qae do
+local c=qsz.qdt[y][x]
 bg(c[2])fg(c[3])
-g.set(ox+1+(x-1)*2,sy,c[1])
+g.set(qsz.ox+1+(x-1)*2,sy,c[1])
 end
 end
 bg(0)fg(0xFFFFFF)
 local function statusText()
 local parts={}
-if qa and qa.alive then
-if(qa.shield or 0)>0 then
-parts[#parts+1]=TR("Shield %ds","护盾 %ds",math.ceil(qa.shield))
+if qsz.qa and qsz.qa.alive then
+if(qsz.qa.shield or 0)>0 then
+parts[#parts+1]=TR("Shield %ds","护盾 %ds",math.ceil(qsz.qa.shield))
 end
-if(qa.power or 0)>0 then
-parts[#parts+1]=TR("Power Lv%d","火力 Lv%d",qa.power)
+if(qsz.qa.power or 0)>0 then
+parts[#parts+1]=TR("Power Lv%d","火力 Lv%d",qsz.qa.power)
 end
 end
-if qah>0 then
-parts[#parts+1]=TR("Freeze %ds","冰冻 %ds",math.ceil(qah))
+if qsz.qah>0 then
+parts[#parts+1]=TR("Freeze %ds","冰冻 %ds",math.ceil(qsz.qah))
 end
 if#parts>0 then return table.concat(parts,"  ")end
 return nil
 end
-local qdd=(qed>0 and msg~="")and msg or statusText()or qby()
+local qdd=(qsz.qed>0 and msg~="")and msg or statusText()or qby()
 bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
-g.set(ox,qds,cut(qdd,math.max(1,W0-ox+1)))
+g.set(qsz.ox,qsz.qds,cut(qdd,math.max(1,W0-qsz.ox+1)))
 local hintFg=qk and 0xFFFFFF or 0x9CA3AF
 bg(0)fg(hintFg)
-if qdm then
-g.set(ox,qdl,cut(TR("Arrows/WASD move   Space/J fire   P pause   R restart   Q quit",
-"方向键/WASD 移动   空格/J 开火   P 暂停   R 重开   Q 退出"),math.max(1,W0-ox+1)))
-g.set(ox,qdm,cut(qby(),math.max(1,W0-ox+1)))
+if qsz.qdm then
+g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move   Space/J fire   P pause   R restart   Q quit",
+"方向键/WASD 移动   空格/J 开火   P 暂停   R 重开   Q 退出"),math.max(1,W0-qsz.ox+1)))
+g.set(qsz.ox,qsz.qdm,cut(qby(),math.max(1,W0-qsz.ox+1)))
 else
-g.set(ox,qdl,cut(TR("Arrows/WASD move  Space/J fire  P pause  R restart  Q quit",
-"方向/WASD 移动 空格/J 开火 P 暂停 R 重开 Q 退出"),math.max(1,W0-ox+1)))
+g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move  Space/J fire  P pause  R restart  Q quit",
+"方向/WASD 移动 空格/J 开火 P 暂停 R 重开 Q 退出"),math.max(1,W0-qsz.ox+1)))
 end
-if qw.over then
+if qsz.qw.over then
 qaj({
 TR(" GAME OVER ","  游戏结束 "),
-qw.reason,
+qsz.qw.reason,
 TR("R restart  M menu  Q quit","R 重开  M 菜单  Q 退出"),
 })
-elseif qw.win then
+elseif qsz.qw.win then
 local qcs
-if qi=="basewar"or(qi=="raid"and qh)then
+if qsz.qi=="basewar"or(qsz.qi=="raid"and qsz.qh)then
 qcs=TR("Enemy HQ destroyed!","敌方基地已被摧毁!")
-elseif qi=="raid"then
+elseif qsz.qi=="raid"then
 qcs=TR("HQ held until time up!","成功坚守到时间结束!")
 else
 qcs=TR("All 3 levels cleared!","已通关全部 3 关!")
@@ -1159,12 +1143,12 @@ TR(" VICTORY! ","  胜利! "),
 qcs,
 TR("R restart  M menu  Q quit","R 重开  M 菜单  Q 退出"),
 })
-elseif roundClearT>0 then
+elseif qsz.roundClearT>0 then
 qaj({
 TR(" ROUND CLEAR! ","  本局胜利! "),
 TR("Next round starting...","下一回合即将开始..."),
 })
-elseif qad then
+elseif qsz.qad then
 qaj({
 TR("  PAUSED  ","  已暂停  "),
 TR("P resume  R restart  M menu  Q quit","P 继续  R 重开  M 菜单  Q 退出"),
@@ -1174,24 +1158,24 @@ bg(0)fg(0xFFFFFF)
 g.flush()
 end
 local function qcj()
-if not qa.alive then return false end
-local nx,ny=qa.x+qay[qa.dir],qa.y+qaz[qa.dir]
-if qaa(nx,ny,qa)then
-qa.x,qa.y=nx,ny
+if not qsz.qa.alive then return false end
+local nx,ny=qsz.qa.x+qay[qsz.qa.dir],qsz.qa.y+qaz[qsz.qa.dir]
+if qaa(nx,ny,qsz.qa)then
+qsz.qa.x,qsz.qa.y=nx,ny
 return true
 end
 return false
 end
 local function qbz()
-if not qa.alive or qa.shootCd>0 then return end
-if qbf("p")>=(qa.maxBullets or 2)then return end
-qca(qa,"p")
-qa.shootCd=math.max(0.10,qbu*(qa.shootMul or 1)-(qa.power or 0)*0.02)
+if not qsz.qa.alive or qsz.qa.shootCd>0 then return end
+if qbf("p")>=(qsz.qa.maxBullets or 2)then return end
+qca(qsz.qa,"p")
+qsz.qa.shootCd=math.max(0.10,qbu*(qsz.qa.shootMul or 1)-(qsz.qa.power or 0)*0.02)
 end
 local function qck(c,k)
 local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="q"then
-qbw=false
+qsz.qbw=false
 return
 end
 if ch=="r"then
@@ -1199,19 +1183,19 @@ qcl()
 draw(now())
 return
 end
-if ch=="m"and(qad or qw.over or qw.win or roundClearT>0)then
-qbw=false
-qdi=true
+if ch=="m"and(qsz.qad or qsz.qw.over or qsz.qw.win or qsz.roundClearT>0)then
+qsz.qbw=false
+qsz.qdi=true
 return
 end
 if ch=="p"then
-if not qw.over and not qw.win and roundClearT<=0 then
-qad=not qad
+if not qsz.qw.over and not qsz.qw.win and qsz.roundClearT<=0 then
+qsz.qad=not qsz.qad
 draw(now())
 end
 return
 end
-if qad or qw.over or qw.win or roundClearT>0 then return end
+if qsz.qad or qsz.qw.over or qsz.qw.win or qsz.roundClearT>0 then return end
 local dir
 if k==200 or c==200 or ch=="w"then dir=1
 elseif k==208 or c==208 or ch=="s"then dir=2
@@ -1219,12 +1203,12 @@ elseif k==203 or c==203 or ch=="a"then dir=3
 elseif k==205 or c==205 or ch=="d"then dir=4
 end
 if dir then
-if qa.alive then
-qa.dir=dir
-if qa.moveCd<=0 then
-if qcj()then qa.moveCd=qat*(qa.moveMul or 1)end
+if qsz.qa.alive then
+qsz.qa.dir=dir
+if qsz.qa.moveCd<=0 then
+if qcj()then qsz.qa.moveCd=qat*(qsz.qa.moveMul or 1)end
 else
-qa.queued=true
+qsz.qa.queued=true
 end
 end
 elseif ch==" "or c==32 or k==57 or ch=="j"then
@@ -1266,9 +1250,9 @@ g.set(1,y,txt)
 end
 end
 fg(mc(0xFFD166))
-g.set(2,top+10,cut(TR("BEST SCORE: %d","最高分: %d",qbt or 0),W0-2))
+g.set(2,top+10,cut(TR("BEST SCORE: %d","最高分: %d",qsz.qbt or 0),W0-2))
 fg(mc(0x9CA3AF))
-local ffText=ql and TR("ON","开启")or TR("OFF","关闭")
+local ffText=qsz.ql and TR("ON","开启")or TR("OFF","关闭")
 local qbo={
 TR("Settings (O): friendly fire on own HQ is %s","设置 (O): 自家基地友伤 %s",ffText),
 TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
@@ -1315,15 +1299,15 @@ for i,key in ipairs(qp)do
 local d=m.diffs[key]
 local name=LANG=="zh"and qda[key].zh or qda[key].en
 local stats
-if qi=="campaign"then
+if qsz.qi=="campaign"then
 stats=TR("%d lives  Enemies %d/%d/%d  AI x%.2f  Active %d",
 "%d 条命  敌人 %d/%d/%d  AI x%.2f  同屏 %d",
 d.lives,d.totals[1],d.totals[2],d.totals[3],d.speed,d.maxActive)
-elseif qi=="basewar"then
+elseif qsz.qi=="basewar"then
 stats=TR("%d lives  HQ wall %d  AI x%.2f  Active %d",
 "%d 条命  基地墙 %d  AI x%.2f  同屏 %d",
 d.lives,d.wall,d.speed,d.maxActive)
-elseif qi=="raid"then
+elseif qsz.qi=="raid"then
 stats=TR("Defender 5 / Attacker 3  AI x%.2f  Active %d",
 "守方5辆/攻方3辆  AI x%.2f  同屏 %d",
 d.speed,d.maxActive)
@@ -1347,11 +1331,11 @@ g.set(1,y,txt)
 end
 end
 fg(mc(0xFFD166))
-g.set(2,top+7,cut(TR("BEST SCORE: %d","最高分: %d",qbt or 0),W0-2))
+g.set(2,top+7,cut(TR("BEST SCORE: %d","最高分: %d",qsz.qbt or 0),W0-2))
 fg(mc(0x9CA3AF))
-local ffText=ql and TR("ON","开启")or TR("OFF","关闭")
+local ffText=qsz.ql and TR("ON","开启")or TR("OFF","关闭")
 local qbo={
-TR("Goal: %s","目标: %s",(qi=="raid")and TR("random role each round, win to continue","每局随机攻防，胜利继续，失败结束")or qby()),
+TR("Goal: %s","目标: %s",(qsz.qi=="raid")and TR("random role each round, win to continue","每局随机攻防，胜利继续，失败结束")or qby()),
 TR("Friendly fire on own HQ: %s (O settings in main menu)",
 "自家基地友伤: %s (主菜单 O 设置)",ffText),
 TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
@@ -1374,7 +1358,7 @@ end
 local function qdy()
 local sel=1
 for i,key in ipairs(qp)do
-if key==qy then sel=i end
+if key==qsz.qy then sel=i end
 end
 while true do
 qdx(sel)
@@ -1518,7 +1502,7 @@ fg(mc(0xE6EDF3))
 g.set(1,y,t)
 end
 end
-local qhg=ql and TR("ON","开启")or TR("OFF","关闭")
+local qhg=qsz.ql and TR("ON","开启")or TR("OFF","关闭")
 row(top+3,TR("%d. Friendly fire on own HQ: < %s >","%d. 自家基地友伤: < %s >",1,qhg),sel==1)
 local qfd=tostring(qau or"")
 if#qfd>W0-26 then qfd="..."..qfd:sub(-(W0-29))end
@@ -1555,7 +1539,7 @@ elseif k==208 or c==208 or ch=="s"then
 sel=2
 elseif sel==1 and(ch=="a"or k==203 or c==203 or ch=="d"or k==205 or c==205
 or ch==" "or c==32 or k==57 or k==28 or k==156 or c==13 or c==28)then
-ql=not ql
+qsz.ql=not qsz.ql
 qdn()
 elseif sel==2 and(k==28 or k==156 or c==13 or c==28 or ch=="e"or ch==" "or c==32 or k==57)then
 local url=qep(TR("EDIT SERVER URL","修改服务器地址"),
@@ -1680,35 +1664,35 @@ local qfv={
 {0x3498DB,0xFFFFFF},
 }
 local function qey()
-qak=0
-qae,qv=qgh,qgi
-qdj=qae*2+2
-ox=math.max(1,math.floor((W0-qdj)/2)+1)
-local totalH=qv+5
+qsz.qak=0
+qsz.qae,qsz.qv=qgh,qgi
+qsz.qdj=qsz.qae*2+2
+qsz.ox=math.max(1,math.floor((W0-qsz.qdj)/2)+1)
+local totalH=qsz.qv+5
 local topY=math.max(1,math.floor((H0-totalH)/2)+1)
-qes=topY
-qbh=topY+1
-oy=topY+2
-qds=oy+qv+1
-qdl=qds+1
-qdm=nil
-qdt={}
-for y=1,qv do
-qdt[y]={}
-for x=1,qae do qdt[y][x]={"  ",0,0xFFFFFF}end
+qsz.qes=topY
+qsz.qbh=topY+1
+qsz.oy=topY+2
+qsz.qds=qsz.oy+qsz.qv+1
+qsz.qdl=qsz.qds+1
+qsz.qdm=nil
+qsz.qdt={}
+for y=1,qsz.qv do
+qsz.qdt[y]={}
+for x=1,qsz.qae do qsz.qdt[y][x]={"  ",0,0xFFFFFF}end
 end
 end
 local function qga(seed)
-map,bhp={},{}
-for y=1,qv do
-map[y],bhp[y]={},{}
-for x=1,qae do map[y][x],bhp[y][x]=0,0 end
+qsz.map,qsz.bhp={},{}
+for y=1,qsz.qv do
+qsz.map[y],qsz.bhp[y]={},{}
+for x=1,qsz.qae do qsz.map[y][x],qsz.bhp[y][x]=0,0 end
 end
 math.randomseed(seed or 1)
 for y=2,5 do
 for x=2,9 do
 if math.random()<0.32 then
-local pts={{x,y},{qae+1-x,y},{x,qv+1-y},{qae+1-x,qv+1-y}}
+local pts={{x,y},{qsz.qae+1-x,y},{x,qsz.qv+1-y},{qsz.qae+1-x,qsz.qv+1-y}}
 for _,p in ipairs(pts)do
 local px,py=p[1],p[2]
 local qhi=false
@@ -1716,7 +1700,7 @@ for slot=1,4 do
 local sp=qdz[slot]
 if math.abs(px-sp.x)<=1 and math.abs(py-sp.y)<=1 then qhi=true end
 end
-if not qhi then map[py][px]=2 bhp[py][px]=0 end
+if not qhi then qsz.map[py][px]=2 qsz.bhp[py][px]=0 end
 end
 end
 end
@@ -1726,7 +1710,7 @@ local sp=qdz[slot]
 for dx=-2,2 do
 for dy=-2,2 do
 local x,y=sp.x+dx,sp.y+dy
-if x>=1 and x<=qae and y>=1 and y<=qv then map[y][x]=0 end
+if x>=1 and x<=qsz.qae and y>=1 and y<=qsz.qv then qsz.map[y][x]=0 end
 end
 end
 end
@@ -1750,7 +1734,7 @@ if dir then
 me.dir=dir
 if t>=A.moveAt then
 local nx,ny=me.x+qay[dir],me.y+qaz[dir]
-local blocked=nx<1 or nx>qae or ny<1 or ny>qv or map[ny][nx]~=0
+local blocked=nx<1 or nx>qsz.qae or ny<1 or ny>qsz.qv or qsz.map[ny][nx]~=0
 if not blocked then
 for slot=1,4 do
 local pl=A.players[slot]
@@ -1779,7 +1763,7 @@ local qfp=false
 while b.acc>=0.075 do
 b.acc=b.acc-0.075
 local nx,ny=b.x+qay[b.dir],b.y+qaz[b.dir]
-if nx<1 or nx>qae or ny<1 or ny>qv or map[ny][nx]~=0 then
+if nx<1 or nx>qsz.qae or ny<1 or ny>qsz.qv or qsz.map[ny][nx]~=0 then
 qfp=true
 break
 end
@@ -1844,19 +1828,19 @@ if pl then hp[#hp+1]="P"..slot..(slot==A.meSlot and"*"or"")..":"..(pl.alive and 
 end
 local hud=TR(" LINK DUEL [%s]  YOU P%d  %s"," 联机对战 [%s]  你是 P%d  %s",qeh,A.meSlot,table.concat(hp," "))
 bg(0)fg(qk and 0xFFFFFF or 0xFFD166)
-g.set(ox,qes,cut(hud,math.max(1,W0-ox+1)))
+g.set(qsz.ox,qsz.qes,cut(hud,math.max(1,W0-qsz.ox+1)))
 local qew=qk and 0xFFFFFF or 0x5C9CFF
 bg(0)fg(qew)
-local qge="+"..string.rep("-",qae*2).."+"
-g.set(ox,qbh,qge)
-g.set(ox,oy+qv,qge)
-for y=oy,oy+qv-1 do
-g.set(ox,y,"|")
-g.set(ox+qae*2+1,y,"|")
+local qge="+"..string.rep("-",qsz.qae*2).."+"
+g.set(qsz.ox,qsz.qbh,qge)
+g.set(qsz.ox,qsz.oy+qsz.qv,qge)
+for y=qsz.oy,qsz.oy+qsz.qv-1 do
+g.set(qsz.ox,y,"|")
+g.set(qsz.ox+qsz.qae*2+1,y,"|")
 end
-for y=1,qv do
-for x=1,qae do
-if map[y][x]==2 then
+for y=1,qsz.qv do
+for x=1,qsz.qae do
+if qsz.map[y][x]==2 then
 local b,f=qaf(0x6E7781,0xF0F4F8)
 qs(x,y,"[]",b,f)
 else
@@ -1875,31 +1859,31 @@ qs(pl.x,pl.y,qhj..DIR_CH[pl.dir],b,f)
 end
 end
 for _,b in ipairs(A.bullets)do
-if b.x>=1 and b.x<=qae and b.y>=1 and b.y<=qv then
+if b.x>=1 and b.x<=qsz.qae and b.y>=1 and b.y<=qsz.qv then
 local bb,bf=qaf(0x0E1620,0x7FE7C4)
 qs(b.x,b.y," *",bb,bf)
 end
 end
 for _,ex in ipairs(A.exps)do
-if ex.x>=1 and ex.x<=qae and ex.y>=1 and ex.y<=qv then
+if ex.x>=1 and ex.x<=qsz.qae and ex.y>=1 and ex.y<=qsz.qv then
 local bb,bf
 if qk then bb,bf=0xFFFFFF,0 else bb,bf=0xFF8C42,0x1A0E03 end
 qs(ex.x,ex.y,ex.t>0.13 and"**"or"()",bb,bf)
 end
 end
-for y=1,qv do
-local sy=oy+y-1
-for x=1,qae do
-local c=qdt[y][x]
+for y=1,qsz.qv do
+local sy=qsz.oy+y-1
+for x=1,qsz.qae do
+local c=qsz.qdt[y][x]
 bg(c[2])fg(c[3])
-g.set(ox+1+(x-1)*2,sy,c[1])
+g.set(qsz.ox+1+(x-1)*2,sy,c[1])
 end
 end
 bg(0)fg(0xFFFFFF)
 local qdd=A.outcome and A.outcome.hint
 or TR("Arrows/WASD move   Space/J fire   Esc/Q quit","方向键/WASD 移动   空格/J 开火   Esc/Q 退出")
 bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
-g.set(ox,qds,cut(qdd,math.max(1,W0-ox+1)))
+g.set(qsz.ox,qsz.qds,cut(qdd,math.max(1,W0-qsz.ox+1)))
 if A.outcome then
 qaj({A.outcome.title,A.outcome.sub,TR("M menu  Q quit","M 菜单  Q 退出")})
 end
@@ -2006,7 +1990,7 @@ end
 end
 end
 local function qeo(code,pid,qt,qcn)
-qbi="online"
+qsz.qbi="online"
 qey()
 qga(qcn.seed)
 local players={}
@@ -2183,7 +2167,7 @@ end
 return players
 end
 local function qei(md,code,ids,qfx,qt,seed)
-qbi="offline"
+qsz.qbi="offline"
 qey()
 qga(seed)
 local players=qfi(ids)
@@ -2466,7 +2450,7 @@ bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
 local function qfc()
-local sel=(qbi=="offline")and 2 or 1
+local sel=(qsz.qbi=="offline")and 2 or 1
 while true do
 qfb(sel)
 local c,k=pk(0.1)
@@ -2560,7 +2544,7 @@ end
 local function qgn()
 local sel=1
 for i,key in ipairs(qe)do
-if key==qi then sel=i end
+if key==qsz.qi then sel=i end
 end
 while true do
 qdw(sel)
@@ -2598,11 +2582,11 @@ qem()
 while true do
 local qgo=qgn()
 if not qgo then break end
-qi=qgo
-if qi=="link"then
+qsz.qi=qgo
+if qsz.qi=="link"then
 local conn=qfc()
 if conn then
-qbi=conn
+qsz.qbi=conn
 local act=qfk(conn)
 if act then
 if conn=="online"then
@@ -2616,16 +2600,16 @@ end
 else
 local df=qdy()
 if df then
-qy=df
+qsz.qy=df
 qdn()
 qer()
 qcl()
 draw(now())
-qbw=true
-qdi=false
+qsz.qbw=true
+qsz.qdi=false
 local qfe=now()
-while qbw do
-if qad or qw.over or qw.win then
+while qsz.qbw do
+if qsz.qad or qsz.qw.over or qsz.qw.win then
 local c,k=pk(0.1)
 if c or k then qck(c,k)end
 else
@@ -2642,12 +2626,12 @@ if c or k then qck(c,k)end
 end
 end
 qag()
-if not qdi then break end
+if not qsz.qdi then break end
 end
 end
 end
 bg(0)fg(0xFFFFFF)
 clr()
-W(TR("tankwar: closed","tankwar: 已关闭")..TR("  level ","  关卡 ")..tostring(qab or 1)..
-TR("  score ","  分数 ")..tostring(qax or 0)..TR("  best ","  最高 ")..tostring(qbt or 0).."\n")
+W(TR("tankwar: closed","tankwar: 已关闭")..TR("  level ","  关卡 ")..tostring(qsz.qab or 1)..
+TR("  score ","  分数 ")..tostring(qsz.qax or 0)..TR("  best ","  最高 ")..tostring(qsz.qbt or 0).."\n")
 end
