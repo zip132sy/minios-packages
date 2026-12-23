@@ -1,4 +1,4 @@
--- tankwar 1.9 (minified to save space)
+-- tankwar 1.11 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -121,7 +121,7 @@ freeze={"freeze","冰冻"},repair={"repair","修墙"},power={"power","火力"},
 local qcz={{-1,0},{1,0},{0,-1},{-1,-1},{1,-1}}
 local qdv={{-1,0},{1,0},{0,1},{-1,1},{1,1},{0,-1}}
 local qu=4721
-local qsz={qi="campaign",qy="normal",ql=false,qah=0,qh=false,raidRound=1,raidStreak=1,roundClearT=0,qcc=0,qbj=1,qav=1,qbx=2,qbi="online",qw={over=false,win=false,reason=""},qee=0}
+local qsz={qi="campaign",qy="normal",ql=false,qah=0,qh=false,raidRound=1,raidStreak=1,roundClearT=0,qcc=0,qbj=1,qav=1,qbx=2,qbi="online",qw={over=false,win=false,reason=""},qee=0,qinfo=false}
 local msg
 local function now()
 if computer and computer.uptime then return computer.uptime()end
@@ -1116,14 +1116,46 @@ g.set(qsz.ox,qsz.qds,cut(qdd,math.max(1,W0-qsz.ox+1)))
 local hintFg=qk and 0xFFFFFF or 0x9CA3AF
 bg(0)fg(hintFg)
 if qsz.qdm then
-g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move   Space/J fire   P pause   R restart   Q quit",
-"方向键/WASD 移动   空格/J 开火   P 暂停   R 重开   Q 退出"),math.max(1,W0-qsz.ox+1)))
+g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move   Space/J fire   I status   P pause   R restart   Q quit",
+"方向键/WASD 移动   空格/J 开火   I 状态   P 暂停   R 重开   Q 退出"),math.max(1,W0-qsz.ox+1)))
 g.set(qsz.ox,qsz.qdm,cut(qby(),math.max(1,W0-qsz.ox+1)))
 else
-g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move  Space/J fire  P pause  R restart  Q quit",
-"方向/WASD 移动 空格/J 开火 P 暂停 R 重开 Q 退出"),math.max(1,W0-qsz.ox+1)))
+g.set(qsz.ox,qsz.qdl,cut(TR("Arrows/WASD move  Space/J fire  I status  P pause  R restart  Q quit",
+"方向/WASD 移动 空格/J 开火 I 状态 P 暂停 R 重开 Q 退出"),math.max(1,W0-qsz.ox+1)))
 end
-if qsz.qw.over then
+if qsz.qinfo then
+local qa0=qsz.qa or{}
+local qml=(qa0.moveMul or 1)
+local qsl=(qa0.shootMul or 1)
+local qpw=(qa0.power or 0)
+local qsdir=DIR_CH[qa0.dir or 1]or"-"
+local qsmove=qat*qml
+local qsshoot=math.max(0.10,qbu*qsl-qpw*0.02)
+local qsenemy=(qsz.qi=="basewar")and#(qsz.qj or{})or((qsz.qai or 0)+#(qsz.qj or{}))
+local qsbul=qbf("p")
+local qsbhp=0
+if qsz.bhp then
+for yy=1,#qsz.bhp do
+local row=qsz.bhp[yy]
+for xx=1,#row do qsbhp=qsbhp+(row[xx] or 0)end
+end
+end
+local qslv
+if qsz.qi=="raid"then
+qslv=TR("Round %d (%s)","闪击战 第%d局 (%s)",qsz.raidRound or 1,qsz.qh and TR("Attacker","进攻方")or TR("Defender","防守方"))
+else
+qslv=TR("Level/Wave %d","关卡/波次 %d",qsz.qab or 1)
+end
+qaj({
+TR(" TANK STATUS (PAUSED) "," 坦克状态 (已暂停) "),
+TR("Mode: %s / %s   %s","模式: %s / %s   %s",qdq(),qdr(),qslv),
+TR("Lives: %d  Score: %d  Best: %d  Enemies left: %d","生命: %d  得分: %d  最高分: %d  剩余敌人: %d",math.max(0,qsz.qar or 0),qsz.qax or 0,qsz.qbt or 0,qsenemy),
+TR("Pos: (%d,%d) Dir: %s  Power: Lv%d  Bullets: %d/%d","位置: (%d,%d) 朝向: %s  火力: Lv%d  子弹: %d/%d",qa0.x or 0,qa0.y or 0,qsdir,qpw,qsbul,qa0.maxBullets or 2),
+TR("Move interval: %.2fs  Fire interval: %.2fs  Shield: %.1fs","移动间隔: %.2fs  射击间隔: %.2fs  护盾: %.1fs",qsmove,qsshoot,qa0.shield or 0),
+TR("Growth Lv%d  Invuln: %.1fs  Freeze: %.1fs  Base HP: %d","养成 Lv%d  无敌: %.1fs  冰冻: %.1fs  基地耐久: %d",qsz.qcc or 0,qa0.invuln or 0,qsz.qah or 0,qsbhp),
+TR("Press any key to close and resume","按任意键关闭并继续"),
+})
+elseif qsz.qw.over then
 qaj({
 TR(" GAME OVER ","  游戏结束 "),
 qsz.qw.reason,
@@ -1174,12 +1206,23 @@ qsz.qa.shootCd=math.max(0.10,qbu*(qsz.qa.shootMul or 1)-(qsz.qa.power or 0)*0.02
 end
 local function qck(c,k)
 local ch=chof(c)
+if qsz.qinfo then
+qsz.qinfo=false
+draw(now())
+return
+end
 if k==1 or c==1 or c==27 or ch=="q"then
 qsz.qbw=false
 return
 end
 if ch=="r"then
+qsz.qinfo=false
 qcl()
+draw(now())
+return
+end
+if ch=="i"and not qsz.qw.over and not qsz.qw.win and qsz.roundClearT<=0 then
+qsz.qinfo=true
 draw(now())
 return
 end
@@ -1251,12 +1294,17 @@ end
 end
 fg(mc(0xFFD166))
 g.set(2,top+10,cut(TR("BEST SCORE: %d","最高分: %d",qsz.qbt or 0),W0-2))
+if qsz.quser then
+g.set(2,top+11,cut(TR("Account: %s  %d pts [%s]","账号: %s  %d分 [%s]",qsz.quser,qsz.qpoints or 0,qsz.qtier or""),W0-2))
+else
+g.set(2,top+11,cut(TR("Not logged in - press L to login (register on website)","未登录 - 按 L 登录（注册请前往网站）"),W0-2))
+end
 fg(mc(0x9CA3AF))
 local ffText=qsz.ql and TR("ON","开启")or TR("OFF","关闭")
 local qbo={
 TR("Settings (O): friendly fire on own HQ is %s","设置 (O): 自家基地友伤 %s",ffText),
-TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
-"操作: 方向键/WASD 移动, 空格/J 开火, P 暂停, R 重开, Q 退出"),
+TR("Controls: arrows/WASD move, space/J fire, I tank status, P pause, R restart, Q quit",
+"操作: 方向键/WASD 移动, 空格/J 开火, I 查看坦克状态, P 暂停, R 重开, Q 退出"),
 TR("Tanks: @ you (S shield), s scout, h hunter, n sniper, H heavy",
 "坦克: @ 玩家(S 护盾), s 侦察, h 猎手, n 狙击, H 重装"),
 TR("Terrain: ## brick, [] steel, ~~ water, HQ base",
@@ -1270,8 +1318,8 @@ local y=qdc+i-1
 if y<=H0-2 then g.set(2,y,cut(l,W0-2))end
 end
 fg(mc(0xFFFFFF))
-local qcm=TR("Up/Down select   Enter/Space/1-6 choose mode   O settings   Q quit",
-"上下选择   回车/空格/1-6 选择模式   O 设置   Q 退出")
+local qcm=TR("Up/Down select  Enter/1-6 mode  L login  T events/ranking  O settings  Q quit",
+"上下选择 回车/1-6 选择模式 L 登录 T 赛事/排行 O 设置 Q 退出")
 if not qk then bg(0x1F2937)else bg(0)end
 local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
 g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
@@ -1338,8 +1386,8 @@ local qbo={
 TR("Goal: %s","目标: %s",(qsz.qi=="raid")and TR("random role each round, win to continue","每局随机攻防，胜利继续，失败结束")or qby()),
 TR("Friendly fire on own HQ: %s (O settings in main menu)",
 "自家基地友伤: %s (主菜单 O 设置)",ffText),
-TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
-"操作: 方向键/WASD 移动, 空格/J 开火, P 暂停, R 重开, Q 退出"),
+TR("Controls: arrows/WASD move, space/J fire, I tank status, P pause, R restart, Q quit",
+"操作: 方向键/WASD 移动, 空格/J 开火, I 查看坦克状态, P 暂停, R 重开, Q 退出"),
 }
 local qdc=math.max(top+9,H0-6)
 for i,l in ipairs(qbo)do
@@ -1578,7 +1626,7 @@ local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
 local ok,h,e=pcall(it.request,url,false,{
-["User-Agent"]="MiniOS-TankWar/1.7",
+["User-Agent"]="MiniOS-TankWar/1.11",
 ["Cache-Control"]="no-cache",
 })
 if not ok then return nil,tostring(h)end
@@ -1621,6 +1669,13 @@ if m:find("only host")then return TR("Only the host can start","只有房主可�
 if m:find("busy")then return TR("Server busy, try again","服务器繁忙，请重试")end
 if m:find("bad code")then return TR("Bad room code","房间号格式错误")end
 if m:find("not in room")then return TR("You are not in this room","你不在该房间中")end
+if m:find("need login")then return TR("Please log in first","请先登录账号")end
+if m:find("bad user or pass")then return TR("Wrong username or password","用户名或密码错误")end
+if m:find("user exists")then return TR("Username already exists, please log in","用户名已存在，请直接登录")end
+if m:find("invalid user")then return TR("Username must be 3-16 letters/digits/_","用户名需为 3-16 位字母/数字/下划线")end
+if m:find("weak pass")then return TR("Password must be 6-64 characters","密码长度需为 6-64 位")end
+if m:find("account banned")then return TR("Account banned, contact admin","账号已被封禁，请联系管理员")end
+if m:find("not queued")then return TR("Matchmaking cancelled","已取消匹配")end
 return m
 end
 local function qft(qaw)
@@ -1631,7 +1686,7 @@ if#f<6 then return nil end
 local qcn={
 phase=f[2],seed=tonumber(f[3])or 0,
 winner=tonumber(f[4])or 0,host=tonumber(f[5])or 0,
-players={},
+players={},map=nil,tickSeq=0,
 }
 for qhh in string.gmatch(f[6]or"","[^;]+")do
 local a={}
@@ -1648,7 +1703,107 @@ alive=(a[7]=="1"),online=(a[8]=="1"),
 end
 end
 end
+if#f>=7 then
+local m7=f[7]or""
+if#m7==171 and not m7:find("[^02]")then
+qcn.map=m7
+qcn.tickSeq=tonumber(f[8])or 0
+else
+qcn.tickSeq=tonumber(m7)or 0
+end
+end
 return qcn
+end
+qsz.qnStart=function(qs)
+local it=fd("internet")
+if not it then return nil,TR("no internet card","没有网络卡")end
+local qhf=tostring(qau or""):gsub("/+$","")
+if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
+local url=qhf.."/api?"..qs
+local hdr={["User-Agent"]="MiniOS-TankWar/1.11",["Cache-Control"]="no-cache"}
+if it.requestAsync then
+local ok,h,e=pcall(it.requestAsync,url,false,hdr)
+if not ok then return nil,tostring(h)end
+if not h then return nil,tostring(e or TR("request failed","请求失败"))end
+return{async=true,h=h,start=now(),done=false}
+end
+local qaw,err=qcr(qs)
+return{async=false,done=true,body=qaw,err=err}
+end
+qsz.qnPoll=function(req)
+if not req then return true,nil,"request failed"end
+if req.done then return true,req.body,req.err end
+local h=req.h
+if not h then req.done=true req.err="request failed" return true,nil,req.err end
+local ok,done=pcall(h.isDone)
+if not ok then req.done=true req.err=tostring(done) return true,nil,req.err end
+if not done then
+if now()-req.start>4 then
+pcall(h.close)
+req.done=true req.err=TR("request timed out","请求超时")
+return true,nil,req.err
+end
+return false,nil,nil
+end
+local ok2,er=pcall(h.getError)
+if ok2 and er and er~=""then
+pcall(h.close)
+req.done=true req.err=tostring(er)
+return true,nil,req.err
+end
+local code=nil
+local ok3,c=pcall(h.response)
+if ok3 and type(c)=="number"then code=c end
+local chunks={}
+if h.read then
+for _=1,200 do
+local ok4,chunk=pcall(h.read,4096)
+if not ok4 or chunk==nil or chunk==""then break end
+chunks[#chunks+1]=chunk
+end
+end
+pcall(h.close)
+if code and(code<200 or code>=300)then
+req.done=true req.err="HTTP "..tostring(code)
+return true,nil,req.err
+end
+local body=table.concat(chunks)
+req.done=true
+if body==""then req.err=TR("no response","无响应") return true,nil,req.err end
+req.body=body
+return true,body,nil
+end
+qsz.qnClose=function(req)
+if req and req.h then pcall(req.h.close)end
+if req then req.done=true end
+end
+qsz.qnLeave=function(code,pid)
+local it=fd("internet")
+if it and it.requestAsync then
+local qhf=tostring(qau or""):gsub("/+$","")
+if qhf~=""then
+pcall(it.requestAsync,qhf.."/api?op=leave&code="..code.."&pid="..pid,false,{["User-Agent"]="MiniOS-TankWar/1.11",["Cache-Control"]="no-cache"})
+else
+pcall(qcr,"op=leave&code="..code.."&pid="..pid)
+end
+else
+pcall(qcr,"op=leave&code="..code.."&pid="..pid)
+end
+end
+qsz.qnMap=function(ms)
+if type(ms)~="string"or #ms~=171 or ms:find("[^02]")then return false end
+if qsz.qmap==ms and qsz.map then return true end
+qsz.qmap=ms
+qsz.map,qsz.bhp={},{}
+for y=1,qsz.qv do
+qsz.map[y],qsz.bhp[y]={},{}
+for x=1,qsz.qae do
+local i=(y-1)*19+x
+local v=ms:sub(i,i)=="2"and 2 or 0
+qsz.map[y][x],qsz.bhp[y][x]=v,0
+end
+end
+return true
 end
 local qgh,qgi=19,9
 local qdz={
@@ -1683,6 +1838,7 @@ for x=1,qsz.qae do qsz.qdt[y][x]={"  ",0,0xFFFFFF}end
 end
 end
 local function qga(seed)
+qsz.qmap=nil
 qsz.map,qsz.bhp={},{}
 for y=1,qsz.qv do
 qsz.map[y],qsz.bhp[y]={},{}
@@ -1943,22 +2099,30 @@ local function qez(code,pid,qt)
 local msg=""
 local qgc=-1
 local qcn=nil
+local req=nil
 while true do
 local t=now()
-if t>=qgc then
-qgc=t+0.22
-local qaw,err=qcr("op=tick&code="..code.."&pid="..pid)
-if qaw then
-local e=qff(qaw)
+if not req and t>=qgc then
+qgc=t+0.18
+local rq,er=qsz.qnStart("op=tick&code="..code.."&pid="..pid)
+if rq then req=rq else req={done=true,err=er}end
+end
+if req then
+local done,body,err=qsz.qnPoll(req)
+if done then
+req=nil
+if body then
+local e=qff(body)
 if e then
 msg=e
 qcn=nil
 else
-qcn=qft(qaw)
+qcn=qft(body)
 if qcn then msg=""end
 end
 else
 msg=tostring(err or TR("network error","网络错误"))
+end
 end
 if qcn and qcn.phase=="battle"then return qcn end
 end
@@ -1969,12 +2133,13 @@ local pl=qcn.players[s]
 if pl then qfl[s]={slot=s,online=pl.online,pid=pl.pid}end
 end
 end
-qeq(code,qfl,qcn and qcn.host or 1,qt,TR("Online","在线"),msg)
+qeq(code,qfl,qcn and qcn.host or 0,qt,TR("Online","在线"),msg)
 local c,k=pk(0.04)
 if c or k then
 local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="q"then
-qcr("op=leave&code="..code.."&pid="..pid)
+if req then qsz.qnClose(req)end
+qsz.qnLeave(code,pid)
 return nil
 elseif(k==28 or k==156 or c==13 or c==28 or c==32 or k==57 or ch==" ")
 and qcn and qcn.host==qt then
@@ -1992,7 +2157,7 @@ end
 local function qeo(code,pid,qt,qcn)
 qsz.qbi="online"
 qey()
-qga(qcn.seed)
+if not(qcn.map and qsz.qnMap(qcn.map))then qga(qcn.seed)end
 local players={}
 for s=1,4 do
 local sp=qcn.players[s]
@@ -2002,23 +2167,36 @@ hp=sp.hp,alive=sp.alive,online=sp.online}
 end
 end
 local me=players[qt]
+if not me then
+local sp=qdz[qt]
+me={slot=qt,pid=pid,x=sp.x,y=sp.y,dir=sp.dir,hp=5,alive=true,online=true}
+players[qt]=me
+end
 local A={
 players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
 moveAt=0,shootAt=0,invuln=0,pendingHit=nil,lastT=now(),
 }
-local qgs=TR("Online","在线")
+local qgs=(qsz.qtour and qsz.qtour.code==code)and TR("Tournament","赛事")or TR("Online","在线")
 local qgl=0
 local qgt=now()
 local qgd=now()
+local reqs={}
+local lastSeq=0
+local seqN=0
+local lastSend=-1
 local function qfa(c,k)
 if not(c or k)then return false end
 local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="q"then
-qcr("op=leave&code="..code.."&pid="..pid)
+for i=#reqs,1,-1 do qsz.qnClose(reqs[i].r)end
+reqs={}
+qsz.qnLeave(code,pid)
 return true
 elseif A.outcome then
 if ch=="m"or k==28 or k==156 or c==13 or c==28 or k==57 or c==32 or ch==" "then
-qcr("op=leave&code="..code.."&pid="..pid)
+for i=#reqs,1,-1 do qsz.qnClose(reqs[i].r)end
+reqs={}
+qsz.qnLeave(code,pid)
 return true
 end
 else
@@ -2035,21 +2213,23 @@ local c,k=pk(0.004)
 if qfa(c,k)then return end
 if not A.outcome then
 qek(A,dt,function(qej)A.pendingHit=qej end)
-local hit=0
-if A.pendingHit and me.alive then hit=A.pendingHit A.pendingHit=nil end
-local qs="op=tick&code="..code.."&pid="..pid.."&x="..me.x.."&y="..me.y
-.."&dir="..me.dir.."&hit="..hit
-local qaw,err=qcr(qs)
-if qaw then
+for i=#reqs,1,-1 do
+local item=reqs[i]
+local done,body,err=qsz.qnPoll(item.r)
+if done then
+table.remove(reqs,i)
+if body then
 qgl=0
-qgt=t
-local e=qff(qaw)
+qgt=now()
+local e=qff(body)
 if e then
 A.outcome={title=TR(" DISCONNECTED ","  连接中断 "),sub=e,
 hint=TR("M menu  Q quit","M 菜单  Q 退出")}
 else
-local sn=qft(qaw)
-if sn then
+local sn=qft(body)
+if sn and((sn.tickSeq or 0)==0 or sn.tickSeq>=lastSeq)then
+if(sn.tickSeq or 0)>0 then lastSeq=sn.tickSeq end
+if sn.map then qsz.qnMap(sn.map)end
 for s=1,4 do
 local sp=sn.players[s]
 local pl=players[s]
@@ -2062,7 +2242,7 @@ if s~=qt then pl.x,pl.y,pl.dir=sp.x,sp.y,sp.dir end
 local qgm=pl.hp
 pl.hp,pl.alive,pl.online,pl.pid=sp.hp,sp.alive,sp.online,sp.pid
 if s==qt and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
-if s~=qt and pl.alive and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
+if s~=qt and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
 end
 elseif pl then
 pl.alive=false
@@ -2077,16 +2257,37 @@ end
 end
 else
 qgl=qgl+1
-if qgl>=8 and now()-qgt>3 then
-A.outcome={title=TR(" CONNECTION LOST ","  连接中断 "),sub=tostring(err or""),
-hint=TR("M menu  Q quit","M 菜单  Q 退出")}
 end
+end
+end
+if not A.outcome then
+if qgl>=2 and now()-qgt>3 then
+A.outcome={title=TR(" CONNECTION LOST ","  连接中断 "),sub=TR("Network timeout","网络连接中断"),
+hint=TR("M menu  Q quit","M 菜单  Q 退出")}
+elseif #reqs<2 and(t-lastSend>=0.07 or(A.pendingHit and me.alive)or t-qgt>=0.20)then
+local hit=0
+if A.pendingHit and me.alive then hit=A.pendingHit A.pendingHit=nil end
+seqN=seqN+1
+local qs="op=tick&code="..code.."&pid="..pid.."&x="..me.x.."&y="..me.y
+.."&dir="..me.dir.."&hit="..hit.."&seq="..seqN
+lastSend=t
+local rq,er=qsz.qnStart(qs)
+if rq then
+reqs[#reqs+1]={r=rq}
+else
+qgl=qgl+1
+end
+end
+end
+if A.outcome and #reqs>0 then
+for i=#reqs,1,-1 do qsz.qnClose(reqs[i].r)end
+reqs={}
 end
 end
 qfu(A,qgs)
 local qgy=now()-qgd
-if qgy<0.075 then
-local rem=0.075-qgy
+if qgy<0.03 then
+local rem=0.03-qgy
 local c2,k2=pk(rem)
 if qfa(c2,k2)then return end
 end
@@ -2387,6 +2588,443 @@ end
 end
 end
 end
+qsz.qenc=function(s)
+return(tostring(s or""):gsub("[^%w%-%._~]",function(ch)return string.format("%%%02X",string.byte(ch))end))
+end
+qsz.qwait=function(qs,timeout)
+local rq,er=qsz.qnStart(qs)
+if not rq then return nil,er end
+local t0=now()
+local lim=timeout or 6
+while true do
+local done,body,err=qsz.qnPoll(rq)
+if done then
+if body then return body,err end
+return nil,err or TR("request failed","请求失败")
+end
+if now()-t0>lim then
+qsz.qnClose(rq)
+return nil,TR("request timed out","请求超时")
+end
+computer.pullSignal(0.03)
+end
+end
+qsz.qnLeaveQueue=function()
+if qsz.qtoken then qsz.qwait("op=queueCancel&token="..qsz.qenc(qsz.qtoken),3)end
+end
+qsz.qlogin=function()
+local it=fd("internet")
+if not it then
+qbq(TR("NO INTERNET CARD","未检测到网络卡"),{TR("Online login and tournament need an internet card.","在线登录与赛事需要网络卡。")})
+return false
+end
+local user=qep(TR("LOGIN - USERNAME","登录 - 用户名"),
+TR("Register on the website first: %s","请先在网站注册账号: %s",tostring(qau)),"",16,
+function(s)return s:match("[%w_]")~=nil end,3)
+if not user then return false end
+local pass=qep(TR("LOGIN - PASSWORD","登录 - 密码"),
+TR("Account: %s  (MiniOS only supports login)","账号: %s  (MiniOS 端仅支持登录)",user),"",64,nil,6)
+if not pass then return false end
+local body,err=qsz.qwait("op=login&user="..qsz.qenc(user).."&pass="..qsz.qenc(pass))
+if not body then
+qbq(TR("LOGIN FAILED","登录失败"),{tostring(err or TR("request failed","请求失败"))})
+return false
+end
+if body:sub(1,4)=="ERR|"then
+qbq(TR("LOGIN FAILED","登录失败"),{qff(body)or body})
+return false
+end
+local f={}
+for v in string.gmatch(body,"[^|]+")do f[#f+1]=v end
+if f[1]~="OK"or not f[2]then
+qbq(TR("LOGIN FAILED","登录失败"),{body})
+return false
+end
+qsz.qtoken=f[2]
+qsz.quser=f[3]or user
+qsz.qpoints=tonumber(f[4])or 0
+qsz.qtier=f[5]or""
+qsz.qrank=tonumber(f[6])or 0
+qsz.qwins=tonumber(f[7])or 0
+qsz.qloss=tonumber(f[8])or 0
+qbq(TR("LOGIN OK","登录成功"),{
+TR("Player: %s","玩家: %s",qsz.quser),
+TR("Points: %d [%s]  Rank #%d","积分: %d [%s]  第%d名",qsz.qpoints,qsz.qtier,qsz.qrank),
+})
+return true
+end
+qsz.qme=function()
+if not qsz.qtoken then return false end
+local body=qsz.qwait("op=me&token="..qsz.qenc(qsz.qtoken),4)
+if not body or body:sub(1,4)=="ERR|"then
+local m=body and(qff(body)or body)or""
+if m:find("封禁")or m:find("登录")then
+qsz.qtoken=nil
+qsz.quser=nil
+end
+return false
+end
+local f={}
+for v in string.gmatch(body,"[^|]+")do f[#f+1]=v end
+if f[1]~="ME"then return false end
+qsz.quser=f[2]or qsz.quser
+qsz.qpoints=tonumber(f[3])or 0
+qsz.qwins=tonumber(f[4])or 0
+qsz.qloss=tonumber(f[5])or 0
+qsz.qrank=tonumber(f[6])or 0
+qsz.qtier=f[7]or""
+return true
+end
+qsz.qensure=function()
+if qsz.qtoken then return true end
+return qsz.qlogin()
+end
+qsz.qmenu=function(title,info,items)
+local sel=1
+while true do
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(title))/2)+1),1,cut(title,W0))
+bg(bgc)
+local y=3
+for _,ln in ipairs(info or{})do
+local txt=type(ln)=="table"and ln[1]or ln
+local col=mc(type(ln)=="table"and(ln[2]or 0x9CDCFE)or 0x9CDCFE)
+if y<=H0-4 then fg(col)g.set(2,y,cut(txt,W0-2))end
+y=y+1
+end
+local iy=math.max(y+1,math.floor((H0-#items-3)/2))
+for i,it in ipairs(items)do
+local y2=iy+(i-1)
+if y2<=H0-2 then
+local txt=cut("  "..(i==sel and"> "or"  ")..it,W0-1)
+if i==sel then
+local hb=qk and 0xFFFFFF or 0xFFD166
+local hf=qk and 0 or 0x0B1220
+bg(hb)fg(hf)
+g.set(1,y2,cut(txt..string.rep(" ",W0),W0))
+bg(bgc)
+else
+fg(mc(0xE6EDF3))
+g.set(1,y2,txt)
+end
+end
+end
+fg(mc(0xFFFFFF))
+local qcm=TR("Up/Down select   Enter/Space/1-9 choose   Esc back","上下选择   回车/空格/1-9 选择   Esc 返回")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+local c,k=pk(0.1)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"then return nil end
+if k==200 or c==200 or ch=="w"or k==203 or c==203 or ch=="a"then
+sel=sel>1 and sel-1 or#items
+elseif k==208 or c==208 or ch=="s"or k==205 or c==205 or ch=="d"then
+sel=sel<#items and sel+1 or 1
+elseif ch>="1"and ch<="9"then
+local n=tonumber(ch)
+if n and n<=#items then return n end
+elseif k==28 or k==156 or c==13 or c==28 or c==32 or k==57 or ch==" "then
+return sel
+end
+end
+end
+end
+qsz.qlist=function(title,head,lines,footer)
+local off=1
+while true do
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(title))/2)+1),2,cut(title,W0))
+bg(bgc)
+if head and head~=""then
+fg(mc(0xFFD166))
+g.set(2,4,cut(head,W0-2))
+end
+local y0=head and 5 or 4
+local show=math.max(3,H0-y0-2)
+if off>#lines then off=math.max(1,#lines-show+1)end
+for i=1,show do
+local idx=off+i-1
+local ln=lines[idx]
+if ln then
+local txt=type(ln)=="table"and ln[1]or ln
+local col=mc(type(ln)=="table"and(ln[2]or 0xE6EDF3)or 0xE6EDF3)
+fg(col)
+g.set(2,y0+i-1,cut(txt,W0-2))
+end
+end
+fg(mc(0xFFFFFF))
+local qcm=footer or""
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+local c,k=pk(0.1)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"or ch=="b"or k==28 or k==156 or c==13 or c==28 or k==57 or c==32 or ch==" "then return end
+if k==200 or c==200 or ch=="w"then off=math.max(1,off-1)
+elseif k==208 or c==208 or ch=="s"then off=math.min(math.max(1,#lines-show+1),off+1)end
+end
+end
+end
+qsz.qleader=function()
+if not qsz.qensure()then return end
+qsz.qme()
+local body,err=qsz.qwait("op=leaderboard&token="..qsz.qenc(qsz.qtoken or""),6)
+if not body then
+qbq(TR("LEADERBOARD FAILED","排行榜加载失败"),{tostring(err or"")})
+return
+end
+if body:sub(1,4)=="ERR|"then
+local m=qff(body)or body
+if m:find("登录")then qsz.qtoken=nil end
+qbq(TR("LEADERBOARD FAILED","排行榜加载失败"),{m})
+return
+end
+local f={}
+for v in string.gmatch(body,"[^|]+")do f[#f+1]=v end
+if f[1]~="LB"then
+qbq(TR("LEADERBOARD FAILED","排行榜加载失败"),{body})
+return
+end
+local lines={}
+lines[#lines+1]={TR("Rank Player            Pts  Tier   W/L","排名 玩家            积分 段位   胜/负"),0x9CDCFE}
+for seg in string.gmatch(f[2]or"","[^;]+")do
+local a={}
+for v in string.gmatch(seg,"[^~]+")do a[#a+1]=v end
+if#a>=6 then
+local col=(a[2]==qsz.quser)and 0xFFD166 or 0xE6EDF3
+lines[#lines+1]={string.format("%-3s %-14s %4s [%s] %s/%s",a[1],a[2],a[3],a[6],a[4],a[5]),col}
+end
+end
+local head=TR("Me: rank #%d  %d pts [%s]","我: 第%d名  %d分 [%s]",tonumber(f[3])or 0,tonumber(f[4])or 0,f[5]or"")
+if tonumber(f[3])and tonumber(f[3])>0 then
+qsz.qrank=tonumber(f[3])or qsz.qrank
+qsz.qpoints=tonumber(f[4])or qsz.qpoints
+qsz.qtier=f[5]or qsz.qtier
+end
+qsz.qlist(TR(" LEADERBOARD "," 赛事排行榜 "),head,lines,TR("Up/Down scroll   Enter/Esc back","上下 滚动   回车/Esc 返回"))
+end
+qsz.qqueue=function()
+local body,err=qsz.qwait("op=queue&token="..qsz.qenc(qsz.qtoken or""),6)
+if not body then
+qbq(TR("MATCH FAILED","匹配失败"),{tostring(err or"")})
+return
+end
+if body:sub(1,4)=="ERR|"then
+local m=qff(body)or body
+if m:find("登录")or m:find("封禁")then qsz.qtoken=nil end
+qbq(TR("MATCH FAILED","匹配失败"),{m})
+return
+end
+local f={}
+for v in string.gmatch(body,"[^|]+")do f[#f+1]=v end
+if f[1]~="OK"then
+qbq(TR("MATCH FAILED","匹配失败"),{body})
+return
+end
+if f[2]=="MATCH"then
+qsz.qhandleMatch(f)
+return
+end
+qsz.qpoints=tonumber(f[3])or qsz.qpoints
+qsz.qtier=f[4]or qsz.qtier
+qsz.qrank=tonumber(f[5])or qsz.qrank
+local req=nil
+local nextReq=0
+while true do
+local tt=now()
+if not req and tt>=nextReq then
+nextReq=tt+0.28
+local r,ee=qsz.qnStart("op=queuePoll&token="..qsz.qenc(qsz.qtoken or""))
+if r then req=r end
+end
+if req then
+local done,b,er3=qsz.qnPoll(req)
+if done then
+req=nil
+if b then
+if b:sub(1,4)=="ERR|"then
+local m=qff(b)or b
+if m:find("登录")or m:find("封禁")or m:find("取消")or m:find("不在")then
+if m:find("登录")or m:find("封禁")then qsz.qtoken=nil end
+qbq(TR("MATCH ENDED","匹配结束"),{m})
+return
+end
+else
+local pf={}
+for v in string.gmatch(b,"[^|]+")do pf[#pf+1]=v end
+if pf[1]=="OK"and pf[2]=="MATCH"then
+qsz.qhandleMatch(pf)
+return
+elseif pf[1]=="OK"and pf[2]=="WAIT"then
+qsz.qpoints=tonumber(pf[3])or qsz.qpoints
+qsz.qtier=pf[4]or qsz.qtier
+qsz.qrank=tonumber(pf[5])or qsz.qrank
+end
+end
+end
+end
+end
+local bgc=qk and 0 or 0x0B1220
+local function mc(c)if qk then return 0xFFFFFF end return c end
+bg(bgc)fg(mc(0xFFFFFF))
+g.fill(1,1,W0,H0," ")
+local qam=TR(" TOURNAMENT MATCHMAKING "," 赛事随机匹配 ")
+local tb=qk and 0xFFFFFF or 0xFFD166
+local tf=qk and 0 or 0x0B1220
+bg(tb)fg(tf)
+g.set(math.max(1,math.floor((W0-qaq(qam))/2)+1),3,cut(qam,W0))
+bg(bgc)fg(mc(0xFFD166))
+local s1=TR("Searching for an opponent%s","正在随机匹配对手%s",string.rep(".",(math.floor(tt*3)%4)))
+g.set(math.max(1,math.floor((W0-qaq(s1))/2)+1),7,cut(s1,W0))
+fg(mc(0x9CDCFE))
+local s2=TR("Points: %d [%s]  Rank #%d","积分: %d [%s]  第%d名",qsz.qpoints or 0,qsz.qtier or"",qsz.qrank or 0)
+g.set(math.max(1,math.floor((W0-qaq(s2))/2)+1),9,cut(s2,W0))
+fg(mc(0x9CA3AF))
+local s3=TR("Win: promote +3   Lose: -2","赢: 晋级 +3 分   输: 降分 -2 分")
+g.set(math.max(1,math.floor((W0-qaq(s3))/2)+1),11,cut(s3,W0))
+fg(mc(0xFFFFFF))
+local qcm=TR("Esc cancel matchmaking","Esc 取消匹配")
+if not qk then bg(0x1F2937)else bg(0)end
+local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
+g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))
+bg(bgc)fg(0xFFFFFF)
+g.flush()
+local c,k=pk(0.04)
+if c or k then
+local ch=chof(c)
+if k==1 or c==1 or c==27 or ch=="q"or ch=="x"then
+if req then qsz.qnClose(req)end
+qsz.qnLeaveQueue()
+qbq(TR("MATCH CANCELLED","已取消匹配"),{})
+return
+end
+end
+end
+end
+qsz.qhandleMatch=function(f)
+local code=f[3]or""
+local pid=f[4]or""
+local slot=tonumber(f[5])or 1
+local mid=f[6]or""
+local opp=f[7]or""
+qsz.qpoints=tonumber(f[8])or qsz.qpoints
+qsz.qtier=f[9]or qsz.qtier
+qsz.qrank=tonumber(f[10])or qsz.qrank
+local body,err=qsz.qwait("op=spectate&code="..qsz.qenc(code),5)
+local qcn=body and qft(body)
+if not qcn then
+qbq(TR("MATCH ENTER FAILED","进入赛场失败"),{tostring(err or TR("Room not found","房间不存在"))})
+return
+end
+qsz.qtour={code=code,matchId=mid,opponent=opp,pid=pid,slot=slot}
+qeo(code,pid,slot,qcn)
+qsz.qtourResult(qsz.qtour)
+qsz.qtour=nil
+end
+qsz.qtourResult=function(m)
+m=m or qsz.qtour
+if not m or not qsz.qtoken then return end
+local mid=tostring(m.matchId or"")
+for _=1,16 do
+local body=qsz.qwait("op=matchResult&token="..qsz.qenc(qsz.qtoken).."&matchId="..qsz.qenc(mid),4)
+if body then
+local f={}
+for v in string.gmatch(body,"[^|]+")do f[#f+1]=v end
+if f[1]=="RES"then
+qsz.qpoints=tonumber(f[5])or qsz.qpoints
+qsz.qtier=f[6]or qsz.qtier
+qsz.qrank=tonumber(f[7])or qsz.qrank
+if f[2]=="settled"then
+local delta=tonumber(f[4])or 0
+local reason=f[9]or""
+local flagged=(f[10]=="1")
+local lines={}
+if delta>0 then
+lines[#lines+1]=TR("PROMOTED! +%d points","晋级成功! +%d 分",delta)
+elseif delta<0 then
+lines[#lines+1]=TR("POINTS DEDUCTED %d","降分 %d 分",delta)
+elseif flagged or reason:find("anti%-cheat")then
+lines[#lines+1]=TR("Anti-cheat: points frozen, admin will review","行为异常：积分冻结，等待管理员审核")
+else
+lines[#lines+1]=TR("Draw / no points change","平局或异常：积分不变")
+end
+lines[#lines+1]=TR("Opponent: %s","对手: %s",f[8]or"")
+lines[#lines+1]=TR("Current: %d pts [%s] Rank #%d","当前: %d 分 [%s] 第%d名",qsz.qpoints or 0,qsz.qtier or"",qsz.qrank or 0)
+lines[#lines+1]=TR("Record: %dW / %dL","战绩: %d 胜 / %d 负",qsz.qwins or 0,qsz.qloss or 0)
+qbq(TR(" MATCH SETTLED "," 赛事结算 "),lines)
+qsz.qme()
+return
+end
+end
+end
+computer.pullSignal(0.25)
+end
+qbq(TR(" SETTLEMENT PENDING "," 结算中 "),{TR("Server settlement is still pending, check again later.","服务端仍在结算，请稍后重新查看。")})
+end
+qsz.qtourMenu=function()
+if not qsz.qensure()then return end
+while true do
+qsz.qme()
+if not qsz.qtoken then
+if not qsz.qensure()then return end
+end
+local info={
+{TR("Player: %s   Points: %d [%s]   Rank #%d","玩家: %s   积分: %d [%s]   第%d名",qsz.quser or"?",qsz.qpoints or 0,qsz.qtier or"",qsz.qrank or 0),0xFFD166},
+{TR("Record: %d wins / %d losses","战绩: %d 胜 / %d 负",qsz.qwins or 0,qsz.qloss or 0),0xE6EDF3},
+{TR("Rule: random 1v1 online match. Win: promote +3 points; lose: -2 points.","规则：随机 1v1 在线对战。赢：晋级 +3 分；输：降分 -2 分。"),0x9CDCFE},
+{TR("Default 20 points. Server checks teleport/wall/range/fire-rate cheating.","初始 20 分；服务端检测瞬移/穿墙/超距命中/射速等防作弊。"),0x9CA3AF},
+}
+local sel=qsz.qmenu(TR(" TOURNAMENT / RANKING "," 赛事 / 排行榜 "),info,{
+TR("1. Start random match (1v1)","1. 开始随机匹配（随机联机 1v1）"),
+TR("2. Leaderboard","2. 查看排行榜"),
+TR("3. Refresh profile","3. 刷新账号信息"),
+TR("4. Logout","4. 退出登录"),
+})
+if not sel then return end
+if sel==1 then
+qsz.qqueue()
+elseif sel==2 then
+qsz.qleader()
+elseif sel==3 then
+if qsz.qme()then
+qbq(TR(" PROFILE "," 账号信息 "),{
+TR("Player: %s","玩家: %s",qsz.quser or"?"),
+TR("Points: %d [%s]  Rank #%d","积分: %d [%s]  第%d名",qsz.qpoints or 0,qsz.qtier or"",qsz.qrank or 0),
+TR("Record: %d wins / %d losses","战绩: %d 胜 / %d 负",qsz.qwins or 0,qsz.qloss or 0),
+})
+end
+elseif sel==4 then
+qsz.qtoken=nil
+qsz.quser=nil
+qsz.qpoints=0
+qsz.qtier=""
+qsz.qrank=0
+qsz.qwins=0
+qsz.qloss=0
+qbq(TR("LOGGED OUT","已退出登录"),{})
+return
+end
+end
+end
 local function qfb(sel)
 local bgc=qk and 0 or 0x0B1220
 local function mc(c)if qk then return 0xFFFFFF end return c end
@@ -2554,6 +3192,10 @@ local ch=chof(c)
 if k==1 or c==1 or c==27 or ch=="q"then return nil end
 if ch=="o"then
 qfn()
+elseif ch=="l"then
+if qsz.qlogin then qsz.qlogin()end
+elseif ch=="t"then
+if qsz.qtourMenu then qsz.qtourMenu()end
 elseif k==200 or c==200 or ch=="w"or k==203 or c==203 or ch=="a"then
 sel=sel>1 and sel-1 or#qe
 elseif k==208 or c==208 or ch=="s"or k==205 or c==205 or ch=="d"then
@@ -2609,7 +3251,7 @@ qsz.qbw=true
 qsz.qdi=false
 local qfe=now()
 while qsz.qbw do
-if qsz.qad or qsz.qw.over or qsz.qw.win then
+if qsz.qad or qsz.qinfo or qsz.qw.over or qsz.qw.win then
 local c,k=pk(0.1)
 if c or k then qck(c,k)end
 else
