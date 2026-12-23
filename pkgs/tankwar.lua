@@ -1,5 +1,7 @@
--- tankwar 1.2 - pixel tank battle game: difficulty select, 4 AI tank types, power-ups,
--- water terrain, explosions, high score, bricks/steel/HQ and 3 levels (adds: tankwar; deps: ui)
+-- tankwar 1.4 - pixel tank battle game: 5 game modes (each with own difficulty), 4 AI tank types,
+-- power-ups, water terrain, explosions, high score, bricks/steel/HQ and 3 levels
+-- Settings: friendly fire on own HQ is OFF by default, toggle in menu (O), saved to /tankwar.cfg
+-- (adds: tankwar; deps: ui)
 -- Controls: arrows/WASD move, space/j fire, p pause, r restart, m menu (paused/over), q quit
 -- Low color depth / monochrome screens fall back to white symbols on black.
 local realG = fd("gpu")
@@ -76,11 +78,23 @@ local LEVELS = {
   { total = 8, maxActive = 3, spawnEvery = 1.9 },
   { total = 10, maxActive = 3, spawnEvery = 1.6 },
 }
-local DIFF_ORDER = { "easy", "normal", "hard" }
-local DIFFICULTIES = {
-  easy = { en = "Easy", zh = "简单", lives = 4, totals = { 5, 7, 9 }, speed = 0.90, shoot = 1.25, maxActive = 3 },
-  normal = { en = "Normal", zh = "普通", lives = 3, totals = { 6, 8, 10 }, speed = 1.00, shoot = 1.00, maxActive = 3 },
-  hard = { en = "Hard", zh = "困难", lives = 2, totals = { 8, 10, 12 }, speed = 1.08, shoot = 0.80, maxActive = 4 },
+local MODE_ORDER = { "rookie", "classic", "veteran", "blitz", "survival" }
+local MODES = {
+  rookie = { en = "Rookie", zh = "新手", descEn = "5 lives, slow AI, few enemies - relaxed start",
+    descZh = "5 条命 · 敌人慢且少 · 轻松上手",
+    lives = 5, totals = { 4, 6, 8 }, speed = 0.86, shoot = 1.30, maxActive = 2, wallHp = 4, spawn = 1.08 },
+  classic = { en = "Classic", zh = "经典", descEn = "3 lives, balanced AI - the original tank war",
+    descZh = "3 条命 · AI 均衡 · 原汁原味",
+    lives = 3, totals = { 6, 8, 10 }, speed = 1.00, shoot = 1.00, maxActive = 3, wallHp = 3, spawn = 1.00 },
+  veteran = { en = "Veteran", zh = "老兵", descEn = "2 lives, faster and more aggressive AI, thinner walls",
+    descZh = "2 条命 · 敌人更快更凶 · 砖墙更薄",
+    lives = 2, totals = { 8, 10, 12 }, speed = 1.10, shoot = 0.78, maxActive = 4, wallHp = 2, spawn = 0.92 },
+  blitz = { en = "Blitz", zh = "闪电战", descEn = "2 lives, rapid enemy fire and fast reinforcements",
+    descZh = "2 条命 · 敌人火力极快 · 增援迅速",
+    lives = 2, totals = { 5, 7, 9 }, speed = 1.22, shoot = 0.62, maxActive = 4, wallHp = 2, spawn = 0.68 },
+  survival = { en = "Survival", zh = "生存", descEn = "1 life, endless waves, paper-thin HQ walls",
+    descZh = "1 条命 · 高压人海 · 脆皮围墙",
+    lives = 1, totals = { 8, 10, 12 }, speed = 1.12, shoot = 0.60, maxActive = 5, wallHp = 1, spawn = 0.82 },
 }
 local BONUS_KINDS = { "shield", "life", "bomb", "freeze", "repair", "power" }
 local BONUS_GLYPH = { shield = "()", life = "++", bomb = "!!", freeze = "ZZ", repair = "WW", power = "^^" }
@@ -98,7 +112,8 @@ local map, bhp, hqX, hqY, spawnX, spawnY, spawnPoints
 local player, enemies, bullets, bonuses, explosions
 local level, score, best, lives, toSpawn, spawnTimer, msg, msgT
 local paused, running, toMenu
-local difficulty = "normal"
+local mode = "classic"
+local friendlyFire = false
 local freezeT = 0
 local game = { over = false, win = false, reason = "" }
 local disp
@@ -127,13 +142,27 @@ local function putBrick(x, y, hp)
   end
 end
 
-local function diffCfg()
-  return DIFFICULTIES[difficulty] or DIFFICULTIES.normal
+local function modeCfg()
+  return MODES[mode] or MODES.classic
 end
 
-local function diffLabel()
-  local d = diffCfg()
+local function modeLabel()
+  local d = modeCfg()
   return LANG == "zh" and d.zh or d.en
+end
+
+local function loadCfg()
+  local ok, d = pcall(R, "/tankwar.cfg")
+  if not ok or type(d) ~= "string" then return end
+  local ff = d:match("friendly_fire%s*=%s*(%d)")
+  if ff then friendlyFire = (ff == "1") end
+  local m = d:match("mode%s*=%s*([%w_]+)")
+  if m and MODES[m] then mode = m end
+end
+
+local function saveCfg()
+  pcall(V, "/tankwar.cfg", "friendly_fire=" .. (friendlyFire and "1" or "0") ..
+    "\nmode=" .. tostring(mode) .. "\n")
 end
 
 local function addScore(n)
@@ -255,7 +284,7 @@ local function genMap(lv)
 
   -- HQ base and reinforced brick wall around it
   map[hqY][hqX] = 3
-  local wallHp = ({ easy = 4, normal = 3, hard = 2 })[difficulty] or 3
+  local wallHp = modeCfg().wallHp or 3
   for _, d in ipairs(HQ_WALLS) do
     putBrick(hqX + d[1], hqY + d[2], wallHp)
   end
@@ -311,7 +340,7 @@ local function startLevel(lv)
   bonuses = {}
   explosions = {}
   freezeT = 0
-  local dc = diffCfg()
+  local dc = modeCfg()
   toSpawn = dc.totals[lv] or LEVELS[lv].total
   spawnTimer = 0.35
   player = {
@@ -323,7 +352,7 @@ end
 
 local function startGame()
   score = 0
-  lives = diffCfg().lives
+  lives = modeCfg().lives
   game.over, game.win, game.reason = false, false, ""
   paused = false
   startLevel(1)
@@ -413,7 +442,7 @@ local function applyBonus(kind)
     freezeT = 4
     setMsg(TR("Enemies frozen 4s!", "敌人冰冻 4秒!"))
   elseif kind == "repair" then
-    local wallHp = ({ easy = 4, normal = 3, hard = 2 })[difficulty] or 3
+    local wallHp = modeCfg().wallHp or 3
     map[hqY][hqX] = 3
     for _, d in ipairs(HQ_WALLS) do
       local x, y = hqX + d[1], hqY + d[2]
@@ -463,7 +492,15 @@ local function hitCellForBullet(b)
     end
     return true
   elseif cell == 3 then
-    gameOver(TR("HQ destroyed!", "基地被摧毁!"))
+    if b.owner == "p" and not friendlyFire then
+      setMsg(TR("Friendly fire is off: HQ is safe!", "友伤已关闭: 基地安全!"), 0.9)
+      return true
+    end
+    if b.owner == "p" then
+      gameOver(TR("HQ destroyed by friendly fire!", "基地被自己的炮火摧毁了!"))
+    else
+      gameOver(TR("HQ destroyed!", "基地被摧毁!"))
+    end
     return true
   end
   if b.owner == "p" then
@@ -554,14 +591,15 @@ end
 local function updateSpawn()
   if toSpawn <= 0 then return end
   local cfg = LEVELS[level]
-  local maxActive = math.min(diffCfg().maxActive or cfg.maxActive, cfg.maxActive + 1)
+  local mc = modeCfg()
+  local maxActive = math.min(mc.maxActive or cfg.maxActive, 5)
   if COLS < 24 then maxActive = math.min(maxActive, 2) end
   if #enemies >= maxActive then return end
   spawnTimer = spawnTimer - TICK
   if spawnTimer > 0 then return end
   if trySpawnEnemy() then
     toSpawn = toSpawn - 1
-    spawnTimer = cfg.spawnEvery
+    spawnTimer = cfg.spawnEvery * (mc.spawn or 1)
   else
     spawnTimer = 0.3
   end
@@ -595,7 +633,7 @@ local function tryEnemyShoot(e, force)
   end
   if want and countBullets("e") < 6 then
     fireBullet(e, "e")
-    e.shootCd = info.shoot * diffCfg().shoot * (0.8 + math.random() * 0.4)
+    e.shootCd = info.shoot * modeCfg().shoot * (0.8 + math.random() * 0.4)
     return true
   end
   return false
@@ -608,7 +646,7 @@ local function updateEnemy(e)
   if e.moveT > 0 then e.moveT = e.moveT - TICK end
   if e.moveT <= 0 then
     local levelSpeed = 1 - (level - 1) * 0.07
-    e.moveT = math.max(0.07, info.move * levelSpeed * (0.85 + math.random() * 0.3) / diffCfg().speed)
+    e.moveT = math.max(0.07, info.move * levelSpeed * (0.85 + math.random() * 0.3) / modeCfg().speed)
     local function passable(d)
       return canTankEnter(e.x + DIR_X[d], e.y + DIR_Y[d], e)
     end
@@ -768,7 +806,7 @@ local function draw(nowT)
 
   -- HUD
   local enemyLeft = toSpawn + #enemies
-  local dl = diffLabel()
+  local dl = modeLabel()
   local hud
   if W0 >= 76 then
     hud = TR(" TANK WAR [%s]  LV %d/%d  LIVES %d  ENEMIES %d  SCORE %d  BEST %d",
@@ -1044,15 +1082,15 @@ local function drawMenu(sel)
   g.set(tx, top, title)
   bg(bgc)
   fg(mc(0x9CDCFE))
-  local sub = TR("Pixel tank battle - 3 levels, 4 AI tank types, power-ups",
-    "像素坦克大战 - 3 关 · 4 种 AI 坦克 · 多种道具")
+  local sub = TR("Choose a game mode - each mode has its own difficulty",
+    "选择游戏模式 - 每个模式都有不同的难度")
   g.set(math.max(1, math.floor((W0 - strw(sub)) / 2) + 1), top + 1, cut(sub, W0))
-  for i, key in ipairs(DIFF_ORDER) do
-    local d = DIFFICULTIES[key]
-    local name = LANG == "zh" and d.zh or d.en
-    local line = TR("%d. %-6s  %d lives  AI %d/%d/%d  speed x%.2f",
-      "%d. %-4s  %d 条命  AI %d/%d/%d  速度 x%.2f",
-      i, name, d.lives, d.totals[1], d.totals[2], d.totals[3], d.speed)
+  for i, key in ipairs(MODE_ORDER) do
+    local m = MODES[key]
+    local name = LANG == "zh" and m.zh or m.en
+    local line = TR("%d. %-8s %d lives  AI %d/%d/%d  Speed x%.2f  Active %d",
+      "%d. %-4s  %d 条命  敌人 %d/%d/%d  速度 x%.2f  同屏 %d",
+      i, name, m.lives, m.totals[1], m.totals[2], m.totals[3], m.speed, m.maxActive)
     local y = top + 3 + (i - 1)
     local txt = cut("  " .. (i == sel and "> " or "  ") .. line, W0 - 1)
     if i == sel then
@@ -1066,10 +1104,15 @@ local function drawMenu(sel)
       g.set(1, y, txt)
     end
   end
+  local sm = MODES[MODE_ORDER[sel]]
+  fg(mc(0x9CDCFE))
+  g.set(2, top + 8, cut("  " .. TR(sm.descEn, sm.descZh), W0 - 1))
   fg(mc(0xFFD166))
-  g.set(2, top + 7, cut(TR("BEST SCORE: %d", "最高分: %d", best or 0), W0 - 2))
+  g.set(2, top + 9, cut(TR("BEST SCORE: %d", "最高分: %d", best or 0), W0 - 2))
   fg(mc(0x9CA3AF))
+  local ffText = friendlyFire and TR("ON", "开启") or TR("OFF", "关闭")
   local info = {
+    TR("Settings (O): friendly fire on own HQ is %s", "设置 (O): 自家基地友伤 %s", ffText),
     TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
       "操作: 方向键/WASD 移动, 空格/J 开火, P 暂停, R 重开, Q 退出"),
     TR("Tanks: @ you (S shield), s scout, h hunter, n sniper, H heavy",
@@ -1079,14 +1122,14 @@ local function drawMenu(sel)
     TR("Pickups: () shield, ++ life, !! bomb, ZZ freeze, WW repair, ^^ power",
       "道具: () 护盾, ++ 生命, !! 炸弹, ZZ 冰冻, WW 修墙, ^^ 火力"),
   }
-  local infoStart = math.max(top + 8, H0 - 7)
+  local infoStart = math.max(top + 11, H0 - 8)
   for i, l in ipairs(info) do
     local y = infoStart + i - 1
     if y <= H0 - 2 then g.set(2, y, cut(l, W0 - 2)) end
   end
   fg(mc(0xFFFFFF))
-  local hint = TR("Up/Down select   Enter/Space/1-3 start   Q quit",
-    "上下选择   回车/空格/1-3 开始   Q 退出")
+  local hint = TR("Up/Down select   Enter/Space/1-5 start   O settings   Q quit",
+    "上下选择   回车/空格/1-5 开始   O 设置   Q 退出")
   if not mono then bg(0x1F2937) else bg(0) end
   local hx = math.max(1, math.floor((W0 - strw(hint)) / 2) + 1)
   g.set(1, H0, cut(string.rep(" ", hx - 1) .. hint, W0))
@@ -1094,10 +1137,73 @@ local function drawMenu(sel)
   g.flush()
 end
 
+local function drawSettings()
+  local bgc = mono and 0 or 0x0B1220
+  local function mc(c) if mono then return 0xFFFFFF end return c end
+  bg(bgc) fg(mc(0xFFFFFF))
+  g.fill(1, 1, W0, H0, " ")
+  local top = math.max(1, math.floor((H0 - 12) / 2) + 1)
+  local title = TR(" SETTINGS ", " 设置 ")
+  local tb = mono and 0xFFFFFF or 0xFFD166
+  local tf = mono and 0 or 0x0B1220
+  local tx = math.max(1, math.floor((W0 - strw(title)) / 2) + 1)
+  bg(tb) fg(tf)
+  g.set(tx, top, title)
+  bg(bgc) fg(mc(0x9CDCFE))
+  local sub = TR("Tank War options (saved to /tankwar.cfg)", "坦克大战选项 (保存到 /tankwar.cfg)")
+  g.set(math.max(1, math.floor((W0 - strw(sub)) / 2) + 1), top + 1, cut(sub, W0))
+  local label = TR("Friendly fire on own HQ", "自家基地友伤")
+  local state = friendlyFire and TR("ON", "开启") or TR("OFF", "关闭")
+  local row = TR("%s:  < %s >", "%s:  < %s >", label, state)
+  local ry = top + 4
+  local hb = mono and 0xFFFFFF or 0xFFD166
+  local hf = mono and 0 or 0x0B1220
+  local pad = math.max(0, math.floor((W0 - strw(row)) / 2))
+  bg(hb) fg(hf)
+  g.set(1, ry, cut(string.rep(" ", pad) .. row .. string.rep(" ", W0), W0))
+  bg(bgc) fg(mc(0xE6EDF3))
+  local lines = {
+    TR("OFF (default): your bullets cannot destroy your own HQ.",
+      "关闭 (默认): 你的子弹不会摧毁自家基地。"),
+    TR("ON: your own bullets can destroy your HQ by mistake.",
+      "开启: 你的子弹可能误伤并摧毁自家基地。"),
+  }
+  for i, l in ipairs(lines) do
+    local y = ry + 2 + (i - 1)
+    if y < H0 then
+      local px = math.max(1, math.floor((W0 - strw(l)) / 2) + 1)
+      g.set(px, y, cut(l, W0))
+    end
+  end
+  fg(mc(0xFFFFFF))
+  local hint = TR("Left/Right/Enter/Space toggle   O/Esc back", "左右/回车/空格 切换   O/Esc 返回")
+  if not mono then bg(0x1F2937) else bg(0) end
+  local hx = math.max(1, math.floor((W0 - strw(hint)) / 2) + 1)
+  g.set(1, H0, cut(string.rep(" ", hx - 1) .. hint, W0))
+  bg(bgc) fg(0xFFFFFF)
+  g.flush()
+end
+
+local function showSettings()
+  while true do
+    drawSettings()
+    local c, k = pk(0.1)
+    if c or k then
+      local ch = chof(c)
+      if k == 1 or c == 1 or c == 27 or ch == "o" or ch == "q" then return end
+      if ch == "a" or k == 203 or c == 203 or ch == "d" or k == 205 or c == 205
+        or ch == " " or c == 32 or k == 57 or k == 28 or k == 156 or c == 13 or c == 28 then
+        friendlyFire = not friendlyFire
+        saveCfg()
+      end
+    end
+  end
+end
+
 local function showMenu()
   local sel = 1
-  for i, key in ipairs(DIFF_ORDER) do
-    if key == difficulty then sel = i end
+  for i, key in ipairs(MODE_ORDER) do
+    if key == mode then sel = i end
   end
   while true do
     drawMenu(sel)
@@ -1105,19 +1211,23 @@ local function showMenu()
     if c or k then
       local ch = chof(c)
       if k == 1 or c == 1 or c == 27 or ch == "q" then return nil end
-      if k == 200 or c == 200 or ch == "w" then
-        sel = sel > 1 and sel - 1 or #DIFF_ORDER
+      if ch == "o" then
+        showSettings()
+      elseif k == 200 or c == 200 or ch == "w" then
+        sel = sel > 1 and sel - 1 or #MODE_ORDER
       elseif k == 208 or c == 208 or ch == "s" then
-        sel = sel < #DIFF_ORDER and sel + 1 or 1
+        sel = sel < #MODE_ORDER and sel + 1 or 1
       elseif k == 203 or c == 203 or ch == "a" then
-        sel = sel > 1 and sel - 1 or #DIFF_ORDER
+        sel = sel > 1 and sel - 1 or #MODE_ORDER
       elseif k == 205 or c == 205 or ch == "d" then
-        sel = sel < #DIFF_ORDER and sel + 1 or 1
-      elseif ch == "1" then return DIFF_ORDER[1]
-      elseif ch == "2" then return DIFF_ORDER[2]
-      elseif ch == "3" then return DIFF_ORDER[3]
+        sel = sel < #MODE_ORDER and sel + 1 or 1
+      elseif ch == "1" then return MODE_ORDER[1]
+      elseif ch == "2" then return MODE_ORDER[2]
+      elseif ch == "3" then return MODE_ORDER[3]
+      elseif ch == "4" then return MODE_ORDER[4]
+      elseif ch == "5" then return MODE_ORDER[5]
       elseif k == 28 or k == 156 or c == 13 or c == 28 or c == 32 or k == 57 or ch == " " then
-        return DIFF_ORDER[sel]
+        return MODE_ORDER[sel]
       end
     end
   end
@@ -1131,10 +1241,12 @@ D.tankwar = function()
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
   loadBest()
+  loadCfg()
   while true do
     local chosen = showMenu()
     if not chosen then break end
-    difficulty = chosen
+    mode = chosen
+    saveCfg()
     startGame()
     draw(now())
     running = true

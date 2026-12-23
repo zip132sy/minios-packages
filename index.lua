@@ -219,9 +219,9 @@ return {
     deps = { "ui" },
   },
   tankwar = {
-    ver = "1.3",
-    desc = "pixel tank battle game: difficulty menu (Easy/Normal/Hard), high score, 4 AI tank types (scout/hunter/sniper/heavy), 6 power-ups (shield/life/bomb/freeze/repair/firepower), water terrain, explosions, bricks/steel/HQ, 3 levels, pause/restart/menu, seamless canvas refresh and low-depth/monochrome fallback",
-    desc_zh = "像素坦克大战：难度菜单（简单/普通/困难）、最高分记录、4 种 AI 坦克（侦察/猎手/狙击/重装）、6 种道具（护盾/生命/炸弹/冰冻/修墙/火力）、水域地形、爆炸特效、砖墙/钢墙/基地、3 关，支持暂停/重开/返回菜单、无缝刷新与低色深/单色降级",
+    ver = "1.4",
+    desc = "pixel tank battle game: mode menu (Rookie/Classic/Veteran/Blitz/Survival, each with its own difficulty and enemy speed/lives/waves), friendly fire on own HQ OFF by default with persistent settings menu (O, /tankwar.cfg), high score, 4 AI tank types (scout/hunter/sniper/heavy), 6 power-ups (shield/life/bomb/freeze/repair/firepower), water terrain, explosions, bricks/steel/HQ, 3 levels, pause/restart/menu, seamless canvas refresh and low-depth/monochrome fallback",
+    desc_zh = "像素坦克大战：模式菜单（新手/经典/老兵/闪电战/生存，每个模式有独立难度、命数、敌人速度与出兵节奏）、默认关闭自家基地友伤并在设置菜单（O 键，保存到 /tankwar.cfg）中可重新开启、最高分记录、4 种 AI 坦克（侦察/猎手/狙击/重装）、6 种道具（护盾/生命/炸弹/冰冻/修墙/火力）、水域地形、爆炸特效、砖墙/钢墙/基地、3 关，支持暂停/重开/返回菜单、无缝刷新与低色深/单色降级",
     file = "pkgs/tankwar.lua",
     deps = { "ui" },
   },
