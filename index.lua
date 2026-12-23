@@ -219,9 +219,9 @@ return {
     deps = { "ui" },
   },
   tankwar = {
-    ver = "1.5",
-    desc = "pixel tank battle game (compact minified source): 4 game modes (Campaign 3 levels / Endless waves / Defense HQ rush / Blitz countdown), each mode then offers Easy/Normal/Hard difficulty with its own lives, enemy count, AI speed, concurrent enemies and HQ walls; friendly fire on own HQ OFF by default with persistent settings menu (O, /tankwar.cfg), high score, 4 AI tank types (scout/hunter/sniper/heavy), 6 power-ups (shield/life/bomb/freeze/repair/firepower), water terrain, explosions, bricks/steel/HQ, pause/restart/menu, seamless canvas refresh and low-depth/monochrome fallback",
-    desc_zh = "像素坦克大战（源码已压缩以节省空间）：4 种游戏模式（战役 3 关 / 无尽波次 / 守卫基地 / 限时倒计时），选完模式再选简单/普通/困难难度，各难度有独立命数、敌人数、AI 速度、同屏上限与基地围墙；默认关闭自家基地友伤，可在设置菜单（O 键，保存到 /tankwar.cfg）重新开启；最高分记录、4 种 AI 坦克（侦察/猎手/狙击/重装）、6 种道具（护盾/生命/炸弹/冰冻/修墙/火力）、水域地形、爆炸特效、砖墙/钢墙/基地，支持暂停/重开/返回菜单、无缝刷新与低色深/单色降级",
+    ver = "1.6",
+    desc = "pixel tank battle game (compact minified source): 6 game modes, each then offers Easy/Normal/Hard difficulty — Campaign (3 levels), Base War (two bases: destroy enemy EH while defending your HQ, enemy assault/defend mix), Lightning Raid (random attacker or defender role each game: attacker destroys enemy base before time runs out, defender holds HQ until time ends), Growth (eat pickups to grow movement speed, fire rate, max bullets, firepower and lives), Endless waves, Link Duel 1v1 vs another computer with online (wireless network card) or offline (link card / direct cable) connection; friendly fire on own HQ OFF by default with persistent settings menu (O, /tankwar.cfg), high score, 4 AI tank types, 6 power-ups, water, explosions, bricks/steel/HQs, pause/restart/menu, seamless canvas refresh and monochrome fallback",
+    desc_zh = "像素坦克大战（源码已压缩以节省空间）：6 种游戏模式，选完模式后再选简单/普通/困难难度——战役（3 关闯关）、攻防战（双基地：摧毁敌方基地 EH 同时守住己方 HQ，敌人分进攻与防守）、闪击突袭（每局随机进攻方/防守方：进攻方限时摧毁敌基地，防守方坚守到时间结束）、养成（吃道具提升移速、射速、弹夹、火力与生命）、无尽波次、联机对战（与另一台电脑 1v1，支持在线无线网卡或离线连接卡/线缆直连）；默认关闭自家基地友伤，可在设置菜单（O 键，保存到 /tankwar.cfg）重新开启；最高分记录、4 种 AI 坦克、6 种道具、水域地形、爆炸特效、砖墙/钢墙/基地，支持暂停/重开/返回菜单、无缝刷新与单色降级",
     file = "pkgs/tankwar.lua",
     deps = { "ui" },
   },
