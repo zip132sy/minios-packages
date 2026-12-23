@@ -84,12 +84,12 @@ easy={lives=4,speed=0.88,shoot=1.25,maxActive=2,wall=4,spawn=1.15},
 normal={lives=3,speed=1.00,shoot=1.00,maxActive=3,wall=3,spawn=1.00},
 hard={lives=2,speed=1.12,shoot=0.78,maxActive=4,wall=2,spawn=0.85},
 }},
-raid={en="Lightning Raid",zh="闪击突袭",
-descEn="Random role: attacker destroys the enemy base, defender holds out",descZh="随机阵营突袭：进攻方摧毁敌基地，防守方坚守到时间结束",
+raid={en="Blitz War",zh="闪击战",
+descEn="One base, random role each round: defender 5 tanks, attacker 3; win to continue, lose to end",descZh="单基地随机攻防：守方5辆、攻方3辆；每局胜利继续，失败结束",
 diffs={
-easy={lives=3,time=55,speed=0.90,shoot=1.20,maxActive=3,wall=4,spawn=1.10},
-normal={lives=2,time=45,speed=1.00,shoot=1.00,maxActive=3,wall=3,spawn=1.00},
-hard={lives=2,time=35,speed=1.10,shoot=0.80,maxActive=4,wall=2,spawn=0.85},
+easy={speed=0.90,shoot=1.20,maxActive=3,wall=4,spawn=1.10},
+normal={speed=1.00,shoot=1.00,maxActive=3,wall=3,spawn=1.00},
+hard={speed=1.10,shoot=0.80,maxActive=4,wall=2,spawn=0.85},
 }},
 growth={en="Growth",zh="养成",
 descEn="Eat pickups to grow stronger: speed, fire rate, firepower, lives",descZh="吃道具养成：提升移速、射速、火力与生命",
@@ -132,6 +132,7 @@ local ql=false
 local qah=0
 local qr
 local qh=false
+local raidRound,raidStreak,roundClearT=1,1,0
 local qcc,qbj,qav,qbx=0,1,1,2
 local qbi="online"
 local qw={over=false,win=false,reason=""}
@@ -255,7 +256,9 @@ qo={
 {x=hqX,y=1},
 {x=math.max(4,qae-2),y=1},
 }
-if qbp()then
+local enemyBase=(qi=="basewar")or(qi=="raid"and qh)
+local ownBase=not(qi=="raid"and qh)
+if enemyBase then
 qef,qeg=hqX,2
 qo={
 {x=3,y=1},
@@ -275,7 +278,7 @@ end
 end
 reserve(hqX,hqY,2)
 reserve(qz,qbn,1)
-if qbp()then reserve(qef,qeg,2)end
+if enemyBase then reserve(qef,qeg,2)end
 for _,sp in ipairs(qo)do reserve(sp.x,1,1)end
 for by=2,qv-1,3 do
 for bx=2,qae-1,3 do
@@ -312,12 +315,14 @@ if qg(qz,qv-1)then map[qv-1][qz]=0 end
 for _,sp in ipairs(qo)do
 if qg(sp.x,2)then map[2][sp.x]=0 end
 end
-map[hqY][hqX]=3
 local qcq=cur().wall or 3
+if ownBase then
+map[hqY][hqX]=3
 for _,d in ipairs(qcz)do
 qbe(hqX+d[1],hqY+d[2],qcq)
 end
-if qbp()then
+end
+if enemyBase then
 map[qeg][qef]=5
 for _,d in ipairs(qdv)do
 qbe(qef+d[1],qeg+d[2],qcq)
@@ -361,6 +366,13 @@ qw.reason=reason
 qad=false
 qag()
 end
+local function qrx()
+if qw.over or qw.win or roundClearT>0 then return end
+roundClearT=1.6
+qbd(500)
+qag()
+qn(TR("Round clear! Next round starting...","本局胜利! 下一回合即将开始..."),1.6)
+end
 local function qbb(lv)
 qab=lv
 qeb(lv)
@@ -372,12 +384,15 @@ qah=0
 local dc=cur()
 if qal()then
 qai=(dc.base or 4)+(lv-1)*(dc.inc or 2)
-elseif qi=="basewar"or qi=="raid"then
+elseif qi=="basewar"then
 qai=99999
+elseif qi=="raid"then
+qai=qh and 5 or 3
+qar=qh and 3 or 5
 else
 qai=(dc.totals and dc.totals[lv])or(qbc[lv]and qbc[lv].total)or 8
 end
-qr=(qi=="raid")and(dc.time or 45)or nil
+qr=nil
 qx=0.35
 qa={
 x=qz,y=qbn,dir=1,alive=true,power=0,shield=0,
@@ -388,9 +403,9 @@ if qi=="basewar"then
 qn(TR("Destroy enemy base (EH) and protect your HQ!","摧毁敌方基地 (EH) 并守住己方基地!"),2.5)
 elseif qi=="raid"then
 if qh then
-qn(TR("RAID: You are ATTACKER - destroy enemy EH in time!","闪击突袭: 你是进攻方 - 限时摧毁敌方基地!"),2.8)
+qn(TR("Blitz R%d: You are ATTACKER (3 tanks) - destroy enemy EH!","闪击战 第%d局: 你是进攻方(3辆坦克) - 摧毁敌方基地!",raidRound),2.8)
 else
-qn(TR("RAID: You are DEFENDER - hold HQ until time up!","闪击突袭: 你是防守方 - 坚持到时间结束!"),2.8)
+qn(TR("Blitz R%d: You are DEFENDER (5 tanks) - protect HQ and destroy 3 attackers!","闪击战 第%d局: 你是防守方(5辆坦克) - 守住基地并消灭3辆进攻坦克!",raidRound),2.8)
 end
 elseif qi=="growth"then
 qn(TR("Wave %d - eat pickups to grow stronger!","第 %d 波 - 吃道具壮大自己!",lv),2.5)
@@ -404,7 +419,7 @@ local function qcl()
 qax=0
 qar=cur().lives or 3
 qcc,qbj,qav,qbx=0,1,1,2
-if qi=="raid"then qh=math.random()<0.5 end
+if qi=="raid"then qh=math.random()<0.5; raidRound=1; raidStreak=1; roundClearT=0 end
 qw.over,qw.win,qw.reason=false,false,""
 qad=false
 qbb(1)
@@ -500,6 +515,9 @@ elseif qcb=="freeze"then
 qah=4
 qn(TR("Enemies frozen 4s!","敌人冰冻 4秒!"))
 elseif qcb=="repair"then
+if qi=="raid"and qh then
+qn(TR("No own base to repair!","进攻方没有己方基地可修复!"))
+else
 local qcq=cur().wall or 3
 map[hqY][hqX]=3
 for _,d in ipairs(qcz)do
@@ -507,6 +525,7 @@ local x,y=hqX+d[1],hqY+d[2]
 if not qcp(x,y,nil)then qbe(x,y,qcq)end
 end
 qn(TR("HQ walls repaired!","基地围墙已修复!"))
+end
 elseif qcb=="power"then
 qa.power=math.min(qi=="growth"and 4 or 2,(qa.power or 0)+1)
 qn(TR("Firepower Lv%d!","火力升级到 Lv%d!",qa.power))
@@ -563,10 +582,14 @@ elseif cell==5 then
 if b.owner=="p"then
 map[ny][nx]=0
 qm(nx,ny,true)
+if qi=="raid"then
+qrx()
+else
 qbd(1000)
 qw.win=true
 qad=false
 qag()
+end
 end
 return true
 end
@@ -779,7 +802,11 @@ qba(e)
 end
 local function qdg()
 if qw.over or qw.win then return end
-if qi=="basewar"or qi=="raid"or qi=="link"then return end
+if qi=="link"or qi=="basewar"then return end
+if qi=="raid"then
+if not qh then qrx()end
+return
+end
 if qal()then
 qbb(qab+1)
 elseif qab>=#qbc then
@@ -813,6 +840,25 @@ end
 end
 local function tick()
 qbl()
+if roundClearT>0 then
+roundClearT=roundClearT-qap
+if roundClearT<=0 then
+roundClearT=0
+local newAttack=math.random()<0.5
+if newAttack==qh and raidStreak>=3 then
+newAttack=not newAttack
+raidStreak=1
+elseif newAttack==qh then
+raidStreak=raidStreak+1
+else
+raidStreak=1
+end
+qh=newAttack
+raidRound=raidRound+1
+qbb(1)
+end
+return
+end
 if qr and not qw.over and not qw.win then
 qr=qr-qap
 if qr<=0 then
@@ -867,9 +913,9 @@ if qi=="basewar"then
 return TR("Destroy the enemy HQ (EH) and protect your HQ!","摧毁敌方基地 (EH) 并守住己方基地!")
 elseif qi=="raid"then
 if qh then
-return TR("RAID - ATTACKER: destroy the enemy HQ before time is up!","闪击突袭 - 进攻方：在时间耗尽前摧毁敌方基地!")
+return TR("BLITZ - ATTACKER (3 tanks): destroy the enemy base (EH)!","闪击战 - 进攻方(3辆)：摧毁敌方基地 (EH)!")
 end
-return TR("RAID - DEFENDER: protect your HQ until time is up!","闪击突袭 - 防守方：坚持到时间结束守住基地!")
+return TR("BLITZ - DEFENDER (5 tanks): protect HQ and destroy 3 attackers!","闪击战 - 防守方(5辆)：守住基地并消灭3辆进攻坦克!")
 elseif qi=="growth"then
 return TR("Eat pickups to grow: speed, fire rate, firepower and lives!","吃道具养成：提升移速、射速、火力并获得生命!")
 elseif qi=="endless"then
@@ -902,7 +948,7 @@ end
 local function draw(nowT)
 bg(0)fg(0xFFFFFF)
 g.fill(1,1,W0,H0," ")
-local enemyLeft=(qi=="basewar"or qi=="raid")and#qj or(qai+#qj)
+local enemyLeft=(qi=="basewar")and#qj or(qai+#qj)
 local wl=qdq()
 local mdl=qdr()
 local qce
@@ -913,7 +959,7 @@ qce=TR("WAVE %d","波%d",qab)
 elseif qi=="basewar"then
 qce=TR("VS","攻防")
 elseif qi=="raid"then
-qce=qh and TR("RAID","进攻")or TR("DEF","防守")
+qce=qh and TR("BLITZ R%d ATK","闪击战 第%d局 进攻",raidRound)or TR("BLITZ R%d DEF","闪击战 第%d局 防守",raidRound)
 else
 qce=TR("LV %d","关%d",qab)
 end
@@ -943,7 +989,7 @@ qan=TR("Lv %d/%d %s","关%d/%d %s",qab,#qbc,wl)
 elseif qal()then
 qan=TR("Wave %d %s","波 %d %s",qab,wl)
 elseif qi=="raid"then
-qan=qh and TR("Attacker","进攻方")or TR("Defender","防守方")
+qan=qh and TR("Attacker R%d","进攻方 第%d局",raidRound)or TR("Defender R%d","防守方 第%d局",raidRound)
 else
 qan=wl
 end
@@ -1113,6 +1159,11 @@ TR(" VICTORY! ","  胜利! "),
 qcs,
 TR("R restart  M menu  Q quit","R 重开  M 菜单  Q 退出"),
 })
+elseif roundClearT>0 then
+qaj({
+TR(" ROUND CLEAR! ","  本局胜利! "),
+TR("Next round starting...","下一回合即将开始..."),
+})
 elseif qad then
 qaj({
 TR("  PAUSED  ","  已暂停  "),
@@ -1148,19 +1199,19 @@ qcl()
 draw(now())
 return
 end
-if ch=="m"and(qad or qw.over or qw.win)then
+if ch=="m"and(qad or qw.over or qw.win or roundClearT>0)then
 qbw=false
 qdi=true
 return
 end
 if ch=="p"then
-if not qw.over and not qw.win then
+if not qw.over and not qw.win and roundClearT<=0 then
 qad=not qad
 draw(now())
 end
 return
 end
-if qad or qw.over or qw.win then return end
+if qad or qw.over or qw.win or roundClearT>0 then return end
 local dir
 if k==200 or c==200 or ch=="w"then dir=1
 elseif k==208 or c==208 or ch=="s"then dir=2
@@ -1273,9 +1324,9 @@ stats=TR("%d lives  HQ wall %d  AI x%.2f  Active %d",
 "%d 条命  基地墙 %d  AI x%.2f  同屏 %d",
 d.lives,d.wall,d.speed,d.maxActive)
 elseif qi=="raid"then
-stats=TR("%d lives  Time %ds  AI x%.2f  Active %d",
-"%d 条命  限时 %d秒  AI x%.2f  同屏 %d",
-d.lives,d.time,d.speed,d.maxActive)
+stats=TR("Defender 5 / Attacker 3  AI x%.2f  Active %d",
+"守方5辆/攻方3辆  AI x%.2f  同屏 %d",
+d.speed,d.maxActive)
 else
 stats=TR("%d lives  Start %d (+%d/wave)  AI x%.2f  Active %d",
 "%d 条命  起始 %d (+%d/波)  AI x%.2f  同屏 %d",
@@ -1300,7 +1351,7 @@ g.set(2,top+7,cut(TR("BEST SCORE: %d","最高分: %d",qbt or 0),W0-2))
 fg(mc(0x9CA3AF))
 local ffText=ql and TR("ON","开启")or TR("OFF","关闭")
 local qbo={
-TR("Goal: %s","目标: %s",qby()),
+TR("Goal: %s","目标: %s",(qi=="raid")and TR("random role each round, win to continue","每局随机攻防，胜利继续，失败结束")or qby()),
 TR("Friendly fire on own HQ: %s (O settings in main menu)",
 "自家基地友伤: %s (主菜单 O 设置)",ffText),
 TR("Controls: arrows/WASD move, space/J fire, P pause, R restart, Q quit",
