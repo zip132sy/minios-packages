@@ -1,4 +1,4 @@
--- tankwar 1.14 (minified to save space)
+-- tankwar 1.15 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -1697,7 +1697,7 @@ local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
 local ok,h,e=pcall(it.request,url,false,{
-["User-Agent"]="MiniOS-TankWar/1.14",
+["User-Agent"]="MiniOS-TankWar/1.15",
 ["Cache-Control"]="no-cache",
 })
 if not ok then return nil,tostring(h)end
@@ -1806,7 +1806,7 @@ if not it then return nil,TR("no internet card","没有网络卡")end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
-local hdr={["User-Agent"]="MiniOS-TankWar/1.14",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.15",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 local ok,h,e=pcall(it.requestAsync,url,false,hdr)
 if not ok then return nil,tostring(h)end
@@ -1925,7 +1925,7 @@ if not it then return end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return end
 local url=qhf.."/api?op=leave&code="..code.."&pid="..pid
-local hdr={["User-Agent"]="MiniOS-TankWar/1.14",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.15",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 pcall(it.requestAsync,url,false,hdr)
 elseif it.request then
@@ -2315,6 +2315,38 @@ end
 end
 end
 end
+qsz.qextrap=function(A,qt)
+local tE=now()
+local players=A.players
+for s=1,4 do
+if s~=qt then
+local pl=players[s]
+if pl and pl.alive and pl.sx then
+local steps=0
+if pl.extrap==1 and A.rtt and A.rtt>0 then
+local ex=math.min(0.35,A.rtt*0.5)
+local dtE=tE-(pl.snapT or tE)
+if dtE>0 and ex>=0.10 then
+steps=math.min(4,math.floor(math.min(dtE,ex)/0.10+0.0001))
+end
+end
+local px,py=pl.sx,pl.sy
+for _=1,steps do
+local nx,ny=px+qay[pl.dir],py+qaz[pl.dir]
+if nx<1 or nx>qsz.qae or ny<1 or ny>qsz.qv or qsz.map[ny][nx]~=0 then break end
+local blocked=false
+for s2=1,4 do
+local p2=players[s2]
+if p2 and p2.alive and s2~=s and p2.x==nx and p2.y==ny then blocked=true end
+end
+if blocked then break end
+px,py=nx,ny
+end
+pl.x,pl.y=px,py
+end
+end
+end
+end
 local function qeo(code,pid,qt,qcn)
 qsz.qbi="online"
 qey()
@@ -2336,7 +2368,7 @@ end
 local A={
 players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
 moveAt=0,shootAt=0,invuln=0,pendingHit=nil,lastT=now(),
-holdDir=nil,holdFire=false,respawnNotice=0,
+holdDir=nil,holdFire=false,respawnNotice=0,rtt=nil,
 }
 local qgs=(qsz.qtour and qsz.qtour.code==code)and TR("Tournament","赛事")or TR("Online","在线")
 local qgl=0
@@ -2417,6 +2449,12 @@ local item=reqs[i]
 local done,body,err=qsz.qnPoll(item.r)
 if done then
 table.remove(reqs,i)
+if item.t then
+local qlat=now()-item.t
+if qlat>0 and qlat<1.5 then
+if A.rtt then A.rtt=A.rtt*0.7+qlat*0.3 else A.rtt=qlat end
+end
+end
 if body then
 qgl=0
 qgt=now()
@@ -2436,16 +2474,27 @@ if sp then
 if not pl then
 players[s]={slot=s,pid=sp.pid,x=sp.x,y=sp.y,dir=sp.dir,
 hp=sp.hp,alive=sp.alive,online=sp.online,shield=sp.shield or 0,lives=sp.lives or 3}
+if s~=qt then
+local np=players[s]
+np.sx,np.sy,np.snapT,np.extrap=sp.x,sp.y,now(),0
+end
 else
 local qgm=pl.hp
 local qglv=pl.lives or 1
 local qgx,qgy=pl.x,pl.y
 local qnl=sp.lives or qglv
 local qrs=qnl<qglv
+local qoldx,qoldy=pl.sx or pl.x,pl.sy or pl.y
+local qmoved=(sp.x~=qoldx or sp.y~=qoldy)
 if s~=qt or qrs then pl.x,pl.y,pl.dir=sp.x,sp.y,sp.dir end
 pl.hp,pl.alive,pl.online,pl.pid=sp.hp,sp.alive,sp.online,sp.pid
 pl.shield=sp.shield or 0
 pl.lives=qnl
+if s~=qt then
+pl.sx,pl.sy=sp.x,sp.y
+pl.snapT=now()
+pl.extrap=(qmoved and not qrs)and 1 or 0
+end
 if qrs then
 qcd(A,qgx,qgy,true)
 qcd(A,pl.x,pl.y,true)
@@ -2481,7 +2530,7 @@ if not A.outcome then
 if qgl>=2 and now()-qgt>3 then
 A.outcome={title=TR(" CONNECTION LOST ","  连接中断 "),sub=TR("Network timeout","网络连接中断"),
 hint=TR("M menu  Q quit","M 菜单  Q 退出")}
-elseif #reqs<2 and(t-lastSend>=0.07 or(A.pendingHit and me.alive)or t-qgt>=0.20)then
+elseif #reqs<3 and(t-lastSend>=0.07 or(A.pendingHit and me.alive)or t-qgt>=0.20)then
 local hit=0
 if A.pendingHit and me.alive then hit=A.pendingHit A.pendingHit=nil end
 seqN=seqN+1
@@ -2490,12 +2539,13 @@ local qs="op=tick&code="..code.."&pid="..pid.."&x="..me.x.."&y="..me.y
 lastSend=t
 local rq,er=qsz.qnStart(qs)
 if rq then
-reqs[#reqs+1]={r=rq}
+reqs[#reqs+1]={r=rq,t=t}
 else
 qgl=qgl+1
 end
 end
 end
+if not A.outcome then qsz.qextrap(A,qt)end
 if A.outcome and #reqs>0 then
 for i=#reqs,1,-1 do qsz.qnClose(reqs[i].r)end
 reqs={}
