@@ -506,3 +506,57 @@ status bar, help text and title. Also use `STRW` when calculating layout widths
 core `W()` writer and `nano` advance the cursor by the display width of each
 wide character, so adjacent CJK characters render without overlap or missing
 halves.
+
+## 12. DevKit app development (`pkg install devkit`)
+
+`devkit` is a normal package app that depends on `ui`. After
+`pkg install devkit` it adds the global `DEV` table and the `dev` command
+(alias `devkit`).
+
+Projects live in `/dev/projects/<name>/` and contain `app.lua` (package
+payload), `tests.lua` (sandbox assertions), `meta.lua` (name, version,
+author, description, command, dependencies, changelog) and `README.md`.
+Built artifacts are written to `/dev/dist/<name>/` (payload,
+`index_entry.lua`, `README_row.md`, `manifest.lua`).
+
+Common commands:
+
+```
+dev                       # full-screen workbench
+dev new <name> [ui]       # create a project from the command/ui template
+dev list                  # list projects
+dev edit <name> [file]    # built-in editor (F1 help, F5 save, F6 switch
+                          # app/tests/meta, F8 snippet picker, F9/Esc exit)
+dev test <name>           # run sandbox tests (tests.lua, test_*.lua)
+dev lint <name>           # static checks (syntax, forbidden OC APIs,
+                          # LuaJ goto/label, top-level local budget, i18n,
+                          # custom User-Agent, header/meta consistency)
+dev hint <term>           # contextual coding hints and API snippets
+dev snip [id]             # list or print a snippet
+dev pack <name>           # lint + test, then build into /dev/dist/<name>
+dev publish <name>        # pack and submit to the review server
+dev status <id>           # PENDING / APPROVED / REJECTED
+dev submissions           # local submission history
+dev config [key val]      # set author/server, show config
+dev repo                  # print the approved pkg source URL
+```
+
+Tests run in a sandbox: `app.lua` is loaded with a virtual filesystem,
+fake GPU/UI/computer, and a `T` assertion table (`T.test(name, fn)`,
+`T.eq`, `T.ok`, `T.contains`, `T.match`, `T.near`, `T.key`, `T.input`,
+`T.output`, `T.clearOutput`, `T.error`).
+
+Publishing posts the packed source and metadata to
+`https://m.zip132sy.asia/devkit/api` (op `submit`). Submissions stay
+`PENDING` until an administrator approves or rejects them in the web
+console at `https://m.zip132sy.asia/devkit/admin`. Approved packages are
+served as a standard MiniOS package source:
+
+```
+pkg source add https://m.zip132sy.asia/devkit/repo
+pkg update
+pkg install <name>
+```
+
+A new submission for an already approved package must use a higher version
+number; rejected submissions include the review reason.

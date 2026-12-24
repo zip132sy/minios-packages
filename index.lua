@@ -57,6 +57,13 @@ return {
     file = "pkgs/drone.lua",
     deps = { "ui" },
   },
+  devkit = {
+    ver = "1.0",
+    desc = "MiniOS app development tool (installable package like ui, adds global DEV + full-screen workbench + built-in editor): new project templates, sandbox tests (T.*), static lint/sandbox checks, contextual coding hints and snippets, packaging to /dev/dist, and review publishing to https://m.zip132sy.asia/devkit (admin approval required; reviewed packages installable via pkg source)",
+    desc_zh = "MiniOS 应用开发工具包（像 ui 一样通过 pkg 安装，提供全局 DEV + 全屏开发工作台 + 内置编辑器）：项目模板、沙箱测试（T.*）、静态代码检查/沙箱兼容检查、编写提示与代码片段、打包到 /dev/dist，以及提交审核仓库 https://m.zip132sy.asia/devkit（需管理员审核，通过后可用 pkg 源安装）",
+    file = "pkgs/devkit.lua",
+    deps = { "ui" },
+  },
   fm = {
     ver = "1.6",
     desc = "file manager with file viewer, file size display, seamless refresh and two-mode run for .lua files (x): 1 run as Lua script, 2 run as MiniOS application command",

@@ -14,6 +14,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | name | version | deps | description |
 |---|---|---|---|
 | `ui` | 1.3 | - | small screen helpers, global `UI` table; seamless incremental `UI.screen()` row renderer and buffered `UI.canvas()` cell renderer; color depth detection (`UI.mono()`, `UI.highColor()`, `UI.colorDepth()`, `UI.maxColorDepth()`) for low-depth/monochrome screens |
+| `devkit` | 1.0 | `ui` | MiniOS app development tool (package app like `ui`, adds global `DEV` + full-screen `dev` workbench + built-in editor): `dev new <name> [command|ui]`, sandbox test runner (`tests.lua` with `T.test/T.eq/T.ok/T.contains/T.key/T.input`), static lint (syntax, forbidden OC APIs, LuaJ goto/local-limit, i18n, cleanup, custom UA), contextual coding hints + F8 snippet picker, packaging (`/dev/dist/<name>/`: payload, index entry, README row, manifest), and review publishing (`dev publish` → `https://m.zip132sy.asia/devkit`, admin review required; approved packages served as a MiniOS `pkg` source at `https://m.zip132sy.asia/devkit/repo`) |
 | `hello` | 1.1 | - | print a greeting (`hello [name]`) |
 | `fortune` | 1.1 | - | print a random saying |
 | `clock` | 1.2 | - | live clock until a key is pressed; seamless refresh |
@@ -91,6 +92,25 @@ pkg update          refresh index and automatically install all updates
 ```
 
 Packages are installed into `/packages` and load automatically at boot.
+
+## DevKit (application development tool)
+
+`pkg install devkit` installs the developer toolkit (as a normal package app, like `ui`; it also exposes the global `DEV` library table).
+
+```
+dev                         # full-screen DevKit workbench
+dev new myapp [command|ui]  # create /dev/projects/myapp/{app.lua,tests.lua,meta.lua,README.md}
+dev edit myapp              # built-in editor: F1 hints, F5 save, F6 switch file, F8 insert snippet
+dev test myapp              # sandbox runner for tests.lua / test_*.lua (T.* assertions)
+dev lint myapp              # static checks: syntax, OC sandbox APIs, LuaJ compat, i18n, cleanup, network UA
+dev hint [word] / dev snip <id>  # coding hints & snippets
+dev pack myapp              # lint + tests + build /dev/dist/myapp/
+dev publish myapp [note]    # submit to the review server (pending admin approval)
+dev status <id>             # query review result
+dev repo                    # reviewed repository address and pkg source command
+```
+
+Publishing goes to `https://m.zip132sy.asia/devkit`; a reviewer must approve it in `https://m.zip132sy.asia/devkit/admin`. Approved packages are served as a standard MiniOS package source (`pkg source add https://m.zip132sy.asia/devkit/repo` then `pkg install <name>`).
 
 Example: `pkg install tetris` installs `ui` automatically first, then `tetris`.
 Installing a package skips dependencies that are already installed; if an
