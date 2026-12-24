@@ -1,4 +1,4 @@
--- ui 1.3 - small screen helpers for MiniOS apps (global UI)
+-- ui 1.4 - small screen helpers for MiniOS apps (global UI)
 UI = {}
 
 local function TR(en, zh, ...)
@@ -137,6 +137,40 @@ function UI.screen()
   end
 end
 
+-- Default 16-colour palette (Minecraft / OpenComputers standard) plus the 240
+-- fixed 3-3-2 colours for 8-bit palette indices 16..255.
+local UI_PALETTE = {
+  [0] = 0x000000, [1] = 0x0000AA, [2] = 0x00AA00, [3] = 0x00AAAA,
+  [4] = 0xAA0000, [5] = 0xAA00AA, [6] = 0xFFAA00, [7] = 0xAAAAAA,
+  [8] = 0x555555, [9] = 0x5555FF, [10] = 0x55FF55, [11] = 0x55FFFF,
+  [12] = 0xFF5555, [13] = 0xFF55FF, [14] = 0xFFFF55, [15] = 0xFFFFFF,
+}
+for i = 16, 255 do
+  local r, gg, b = math.floor(i / 32) % 8, math.floor(i / 4) % 8, i % 4
+  UI_PALETTE[i] = math.floor(r * 255 / 7) * 65536 + math.floor(gg * 255 / 7) * 256 + math.floor(b * 255 / 3)
+end
+local function uiPaletteColor(idx)
+  idx = math.floor(tonumber(idx) or -1)
+  if idx < 0 or idx > 255 then return nil end
+  return UI_PALETTE[idx] or 0
+end
+-- Accept 24-bit RGB (0xRRGGBB), palette indices 0..15 (compat with apps using
+-- gpu palette numbers) or explicit palette indices when isPalette is true.
+local function uiResolveColor(c, isPalette, def)
+  local n = tonumber(c)
+  if not n then return def end
+  n = math.floor(n)
+  if isPalette then
+    local col = uiPaletteColor(n)
+    if col then return col end
+    return 0
+  end
+  if n >= 0 and n <= 15 then return UI_PALETTE[n] or n end
+  if n < 0 then return 0 end
+  if n > 0xFFFFFF then return 0xFFFFFF end
+  return n
+end
+
 -- Seamless buffered canvas for graphics apps: same setBackground/setForeground/
 -- set/fill calls as gpu, buffered into a virtual screen; flush() writes only
 -- changed cell runs through gpu.set, so full-screen redraw code never blanks
@@ -169,8 +203,8 @@ function UI.canvas()
   end
   local bg, fg = 0, 0xFFFFFF
   local api = {}
-  function api.setBackground(c) bg = c end
-  function api.setForeground(c) fg = c end
+  function api.setBackground(c, isPalette) bg = uiResolveColor(c, isPalette, 0) end
+  function api.setForeground(c, isPalette) fg = uiResolveColor(c, isPalette, 0xFFFFFF) end
   function api.fill(x, y, fw, fh, ch)
     local fillCh = tostring(ch or " ")
     if fillCh == "" then fillCh = " " end

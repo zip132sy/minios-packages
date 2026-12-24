@@ -268,9 +268,9 @@ return {
     deps = { "ui" },
   },
   ui = {
-    ver = "1.3",
-    desc = "small screen helpers for apps (UI table) with seamless incremental screen and buffered canvas renderers plus display color depth detection (UI.mono/UI.highColor/UI.colorDepth) for low-depth/monochrome screens",
-    desc_zh = "应用屏幕辅助工具（UI 表）：无缝增量屏幕与缓冲画布渲染器，以及显示色深检测（UI.mono/UI.highColor/UI.colorDepth）用于低色深/单色屏幕降级",
+    ver = "1.4",
+    desc = "small screen helpers for apps (UI table) with seamless incremental screen and buffered canvas renderers (UI.canvas accepts 24-bit RGB and palette indices 0..15, or 0..255 with isPalette=true) plus display color depth detection (UI.mono/UI.highColor/UI.colorDepth) for low-depth/monochrome screens",
+    desc_zh = "应用屏幕辅助工具（UI 表）：无缝增量屏幕与缓冲画布渲染器（UI.canvas 支持 24 位 RGB 与 0..15 调色板索引，isPalette=true 时支持 0..255 调色板），以及显示色深检测（UI.mono/UI.highColor/UI.colorDepth）用于低色深/单色屏幕降级",
     file = "pkgs/ui.lua",
     deps = {},
   },

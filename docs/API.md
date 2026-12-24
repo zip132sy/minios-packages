@@ -81,6 +81,11 @@ g.setForeground(0xFFFFFF)      -- optional
 - Coordinates are 1-based. `g.set` writes a string with the current
   background/foreground colors.
 - A cell is one character; for wide/UTF-8 text use `unicode` helpers.
+- Colors are normally 24-bit RGB (`0xRRGGBB`). `UI.canvas()` also accepts
+  palette indices `0..15` (default OpenComputers/Minecraft 16-colour palette)
+  or `0..255` when the second `isPalette` argument is true; on real GPUs
+  `gpu.setForeground(index, true)` / `setBackground(index, true)` selects
+  palette entries explicitly.
 - Always query `getResolution()` and adapt instead of hardcoding 80×25.
 - Full-screen apps typically keep a header line, content area and footer help
   line, and truncate lines with `line:sub(1, w)`.
