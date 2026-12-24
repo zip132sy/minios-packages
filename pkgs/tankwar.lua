@@ -1,4 +1,4 @@
--- tankwar 1.12 (minified to save space)
+-- tankwar 1.13 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -422,16 +422,86 @@ if n%4==0 then qsz.qar=math.min(9,qsz.qar+1)end
 qn(TR("Growth Lv%d! Speed/Fire up","养成 Lv%d! 速度与火力提升",n),1.8)
 end
 local function qbm()
-if qsz.map[qsz.qbn][qsz.qz]~=0 or qcp(qsz.qz,qsz.qbn,qsz.qa)then
+local sx,sy=qsz.qz,qsz.qbn
+if not qg(sx,sy)or qsz.map[sy][sx]~=0 then
 qsz.qa.respawnT=0.2
 return
 end
-qsz.qa.x,qsz.qa.y=qsz.qz,qsz.qbn
+local seen={}
+local list={{sx,sy}}
+seen[sy*qsz.qae+sx]=true
+local qi=1
+while qi<=#list do
+local cx,cy=list[qi][1],list[qi][2]
+qi=qi+1
+local nb={{cx-1,cy},{cx+1,cy},{cx,cy-1},{cx,cy+1}}
+for _,c in ipairs(nb)do
+local nx,ny=c[1],c[2]
+if qg(nx,ny)and qsz.map[ny][nx]==0 then
+local key=ny*qsz.qae+nx
+if not seen[key]then
+seen[key]=true
+list[#list+1]={nx,ny}
+end
+end
+end
+end
+local function qscore(x,y)
+if qsz.map[y][x]~=0 or qcp(x,y,qsz.qa)then return nil end
+for _,b in ipairs(qsz.qd or{})do
+if b.owner~="p"and b.x==x and b.y==y then return nil end
+end
+local de=99
+for _,e in ipairs(qsz.qj or{})do
+local d=math.abs(e.x-x)+math.abs(e.y-y)
+if d<de then de=d end
+end
+local db=99
+local aligned=false
+for _,b in ipairs(qsz.qd or{})do
+if b.owner~="p"then
+local d=math.abs(b.x-x)+math.abs(b.y-y)
+if d<db then db=d end
+if(b.dir==3 and b.y==y and b.x>x and b.x-x<=9)
+or(b.dir==4 and b.y==y and b.x<x and x-b.x<=9)
+or(b.dir==1 and b.x==x and b.y>y and b.y-y<=9)
+or(b.dir==2 and b.x==x and b.y<y and y-b.y<=9)then aligned=true end
+end
+end
+local sc=math.min(de,12)*12+math.min(db,8)*5
+if aligned then sc=sc-55 end
+if de<=1 then sc=sc-120 elseif de<=2 then sc=sc-60 elseif de<=3 then sc=sc-25 end
+return sc
+end
+local bx,by,best=nil,nil,nil
+local spawnScore=qscore(sx,sy)
+if spawnScore and spawnScore>=75 then
+bx,by,best=sx,sy,spawnScore
+else
+for _,c in ipairs(list)do
+local x,y=c[1],c[2]
+local sc=qscore(x,y)
+if sc then
+if not bx or sc>best or(sc==best and(math.abs(x-sx)+math.abs(y-sy)<math.abs(bx-sx)+math.abs(by-sy)))then
+bx,by,best=x,y,sc
+end
+end
+end
+end
+if not bx then
+if not qcp(sx,sy,qsz.qa)then bx,by=sx,sy end
+end
+if not bx then
+qsz.qa.respawnT=0.2
+return
+end
+qsz.qa.x,qsz.qa.y=bx,by
 qsz.qa.dir=1
 qsz.qa.alive=true
-qsz.qa.invuln=1.6
+qsz.qa.invuln=0
+qsz.qa.shield=math.max(3,qsz.qa.shield or 0)
 qsz.qa.moveCd,qsz.qa.shootCd,qsz.qa.queued=0,0,false
-qn(TR("Respawned!","已重生!"))
+qn(TR("Respawned safely! 3s shield","已在安全位置重生! 3秒护盾"))
 end
 local function qdp()
 if not qsz.qa.alive or qsz.qa.invuln>0 or(qsz.qa.shield or 0)>0 then return end
@@ -1627,7 +1697,7 @@ local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
 local ok,h,e=pcall(it.request,url,false,{
-["User-Agent"]="MiniOS-TankWar/1.12",
+["User-Agent"]="MiniOS-TankWar/1.13",
 ["Cache-Control"]="no-cache",
 })
 if not ok then return nil,tostring(h)end
@@ -1735,7 +1805,7 @@ if not it then return nil,TR("no internet card","没有网络卡")end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
-local hdr={["User-Agent"]="MiniOS-TankWar/1.12",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.13",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 local ok,h,e=pcall(it.requestAsync,url,false,hdr)
 if not ok then return nil,tostring(h)end
@@ -1854,7 +1924,7 @@ if not it then return end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return end
 local url=qhf.."/api?op=leave&code="..code.."&pid="..pid
-local hdr={["User-Agent"]="MiniOS-TankWar/1.12",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.13",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 pcall(it.requestAsync,url,false,hdr)
 elseif it.request then
@@ -1966,6 +2036,8 @@ end
 if dir then
 me.dir=dir
 if t>=A.moveAt then
+if A.moveAt<t-0.25 then A.moveAt=t end
+A.moveAt=A.moveAt+0.10
 local nx,ny=me.x+qay[dir],me.y+qaz[dir]
 local blocked=nx<1 or nx>qsz.qae or ny<1 or ny>qsz.qv or qsz.map[ny][nx]~=0
 if not blocked then
@@ -1975,15 +2047,15 @@ if pl and slot~=A.meSlot and pl.alive and pl.x==nx and pl.y==ny then blocked=tru
 end
 end
 if not blocked then me.x,me.y=nx,ny end
-A.moveAt=t+0.10
 end
 elseif ch==" "or c==32 or k==57 or ch=="j"then
 if t>=A.shootAt then
+if A.shootAt<t-0.5 then A.shootAt=t end
 local cnt=0
 for _,b in ipairs(A.bullets)do if b.mine then cnt=cnt+1 end end
 if cnt<3 then
 A.bullets[#A.bullets+1]={x=me.x,y=me.y,dir=me.dir,acc=0,mine=true}
-A.shootAt=t+0.30
+A.shootAt=A.shootAt+0.30
 end
 end
 end
@@ -2252,6 +2324,7 @@ end
 local A={
 players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
 moveAt=0,shootAt=0,invuln=0,pendingHit=nil,lastT=now(),
+holdDir=nil,holdFire=false,
 }
 local qgs=(qsz.qtour and qsz.qtour.code==code)and TR("Tournament","赛事")or TR("Online","在线")
 local qgl=0
@@ -2281,14 +2354,51 @@ qfg(A,c,k)
 end
 return false
 end
+local qdirC={[1]=119,[2]=115,[3]=97,[4]=100}
+local function qinp(wait)
+local ev,_,c,k=computer.pullSignal(wait)
+while ev and ev~="key_down" and ev~="key_up"do
+ev,_,c,k=computer.pullSignal(wait)
+end
+if ev and(not c or c==0)and k then c=qdh[k]or c end
+if qsz.qnGc then qsz.qnGc()end
+return ev,c,k
+end
+local function qh(ev,c,k)
+if not ev then return false end
+local ch=chof(c)
+if ev=="key_up"then
+if ch==" "or c==32 or k==57 then A.holdFire=false end
+local hd
+if k==200 or c==200 or ch=="w"then hd=1
+elseif k==208 or c==208 or ch=="s"then hd=2
+elseif k==203 or c==203 or ch=="a"then hd=3
+elseif k==205 or c==205 or ch=="d"then hd=4 end
+if hd and A.holdDir==hd then A.holdDir=nil end
+return false
+end
+if ev~="key_down"then return false end
+if not A.outcome then
+local hd
+if k==200 or c==200 or ch=="w"then hd=1
+elseif k==208 or c==208 or ch=="s"then hd=2
+elseif k==203 or c==203 or ch=="a"then hd=3
+elseif k==205 or c==205 or ch=="d"then hd=4 end
+if hd then A.holdDir=hd end
+if ch==" "or c==32 or k==57 then A.holdFire=true end
+end
+return qfa(c,k)
+end
 while true do
 local t=now()
 local dt=t-A.lastT
 if dt>0.25 then dt=0.25 end
 A.lastT=t
-local c,k=pk(0.004)
-if qfa(c,k)then return end
+local ev,c,k=qinp(0.004)
+if qh(ev,c,k)then return end
 if not A.outcome then
+if A.holdDir and t>=A.moveAt then qfg(A,qdirC[A.holdDir],nil)end
+if A.holdFire and t>=A.shootAt then qfg(A,32,nil)end
 qek(A,dt,function(qej)A.pendingHit=qej end)
 for i=#reqs,1,-1 do
 local item=reqs[i]
@@ -2365,8 +2475,8 @@ qfu(A,qgs)
 local qgy=now()-qgd
 if qgy<0.03 then
 local rem=0.03-qgy
-local c2,k2=pk(rem)
-if qfa(c2,k2)then return end
+local ev2,c2,k2=qinp(rem)
+if qh(ev2,c2,k2)then return end
 end
 qgd=now()
 end
