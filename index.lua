@@ -170,9 +170,9 @@ return {
     deps = { "ui" },
   },
   ppt = {
-    ver = "1.8",
-    desc = "practical slide deck editor and presenter: command menu (Esc/F9/F10, Quit prompt visible), built-in complete example (ppt [file|example] or menu E), F1 help & usage guide, speaker notes (//), presenter timer, black screen (B), slide move/delete/duplicate, 5 themes (midnight/ocean/amber/forest/paper), # title, ## subtitle, nested bullets, numbered lists, quotes, code blocks, @layout; F5 play current, F6 new slide, F7 duplicate, F8 overview, [ ] prev/next; UTF-8/Chinese input, monochrome/low-color fallback",
-    desc_zh = "实用幻灯片编辑器与演示器：命令菜单（Esc/F9/F10，退出保存提示可见）、内置完整示例（ppt [文件|example] 或菜单 E）、F1 帮助与用法说明、演讲者备注（//）、演示计时、黑屏（B）、上移/删除/复制页面、5 套主题（midnight/ocean/amber/forest/paper），支持标题/副标题/分级要点/编号/引用/代码块/@layout；F5 演示、F6 新页、F7 复制、F8 总览、[ ] 翻页；支持中文/UTF-8 与低色深/单色降级",
+    ver = "1.9",
+    desc = "practical slide deck editor and presenter: Tab completion with candidate popup for @layout/@theme directives, themes, layouts and deck vocabulary (repeat Tab cycles, no match inserts two-space indent); command menu (Esc/F9/F10, Quit prompt visible), built-in complete example (ppt [file|example] or menu E), F1 help & usage guide, speaker notes (//), presenter timer, black screen (B), slide move/delete/duplicate, 5 themes (midnight/ocean/amber/forest/paper), # title, ## subtitle, nested bullets, numbered lists, quotes, code blocks, @layout; F5 play current, F6 new slide, F7 duplicate, F8 overview, [ ] prev/next; UTF-8/Chinese input, monochrome/low-color fallback",
+    desc_zh = "实用幻灯片编辑器与演示器：TAB 补齐（候选弹窗，支持 @layout/@theme 指令、主题、布局与文档词汇，重复按 Tab 切换候选，无候选时插入两空格缩进）；命令菜单（Esc/F9/F10，退出保存提示可见）、内置完整示例（ppt [文件|example] 或菜单 E）、F1 帮助与用法说明、演讲者备注（//）、演示计时、黑屏（B）、上移/删除/复制页面、5 套主题（midnight/ocean/amber/forest/paper），支持标题/副标题/分级要点/编号/引用/代码块/@layout；F5 演示、F6 新页、F7 复制、F8 总览、[ ] 翻页；支持中文/UTF-8 与低色深/单色降级",
     file = "pkgs/ppt.lua",
     deps = { "ui" },
   },

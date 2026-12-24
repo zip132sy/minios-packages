@@ -1,11 +1,12 @@
--- ppt 1.7 - practical terminal slide deck editor and presenter with command menu, help guide,
--- built-in example, speaker notes, presenter timer/black-screen, slide management and 5 themes (adds: ppt; deps: ui)
+-- ppt 1.9 - practical terminal slide deck editor and presenter with command menu, help guide,
+-- built-in example, speaker notes, presenter timer/black-screen, slide management and 5 themes,
+-- plus Tab completion for markup directives, themes/layouts and deck vocabulary (adds: ppt; deps: ui)
 -- Usage: ppt [file|example]   (default /slides.ppt; slides are separated by ---)
 -- Markup: # title, ## subtitle, - bullet (indent for sub-bullets), 1. numbered item,
 --         > quote, ``` code block, // speaker note, @layout: title|content|section,
 --         @theme: midnight|ocean|amber|forest|paper
 -- Editor: Esc/F9/F10 command menu, F1 help, F5 play current, F6 new slide, F7 duplicate,
---         F8 overview, [ ] prev/next slide, arrows/enter/backspace edit
+--         F8 overview, [ ] prev/next slide, Tab complete/cycle candidates, arrows/enter/backspace edit
 -- Presenter: left/right page, up/down scroll, Tab overview, T theme, N notes, B blank,
 --         H help, E edit, Q back
 local realG = fd("gpu")
@@ -574,7 +575,7 @@ local function helpLines()
     TR("== EDITOR KEYS ==", "== 编辑器快捷键 =="),
     TR("Arrows / Home / End / PgUp / PgDn : move cursor and scroll", "方向键 / Home / End / PgUp / PgDn : 移动光标与滚动"),
     TR("Enter : new line      Backspace / Delete : delete", "回车 : 换行      退格 / Delete : 删除字符"),
-    TR("Tab : insert two spaces (indent for sub-bullets)", "Tab : 插入两个空格（用于子要点缩进）"),
+    TR("Tab : complete directive/theme/layout/word (repeat to cycle); no match inserts two spaces", "Tab : 补齐指令/主题/布局/文档词汇（重复按切换候选）；无候选时插入两个空格缩进"),
     TR("[ / ] : previous / next slide jump", "[ / ] : 跳到上一页 / 下一页"),
     TR("F5 : play from current slide    F6 : insert slide break (---)", "F5 : 从当前页演示    F6 : 插入新页分隔 (---)"),
     TR("F7 : duplicate current slide     F8 : slide overview", "F7 : 复制当前页     F8 : 幻灯片总览"),
@@ -830,6 +831,36 @@ local function redraw()
       g.set(sx, sy, ch)
       g.setBackground(BLACK) g.setForeground(WHITE)
     end
+  end
+  if comp and comp.line == cy then
+    local n = math.min(#comp.cands, 8)
+    local w = 10
+    local title = string.format(TR(" Tab complete %d/%d ", " Tab 补齐 %d/%d "), comp.idx, #comp.cands)
+    if strw(title) > w then w = strw(title) end
+    for i = 1, n do
+      local sw = strw(comp.cands[i]) + 3
+      if sw > w then w = sw end
+    end
+    if w > W0 then w = W0 end
+    local first = comp.idx - 1
+    if first + n > #comp.cands then first = math.max(0, #comp.cands - n) end
+    local y0 = H0 - 1 - (n + 1)
+    if y0 < 1 then y0 = 1 end
+    bg(mono and WHITE or theme.barBg) fg(mono and BLACK or theme.barFg)
+    g.set(1, y0, cut(title .. string.rep(" ", w), w))
+    for i = 1, n do
+      local ci = first + i
+      if ci > #comp.cands then break end
+      local sel = (ci == comp.idx)
+      if sel then
+        bg(mono and WHITE or theme.accent) fg(mono and BLACK or theme.barFg)
+      else
+        bg(mono and BLACK or theme.bg) fg(mono and WHITE or theme.text)
+      end
+      local s = (sel and "> " or "  ") .. comp.cands[ci]
+      g.set(1, y0 + i, cut(s .. string.rep(" ", w), w))
+    end
+    bg(BLACK) fg(WHITE)
   end
   g.flush()
 end
@@ -1384,6 +1415,154 @@ local function insertStr(s)
   cx = cx + u.len(s) dirty = true
 end
 
+-- ---------- Tab completion ----------
+local comp = nil
+
+local function isWordChar(ch)
+  if ch == "" then return false end
+  local b = ch:byte(1) or 0
+  if b >= 128 then return true end
+  return ch:match("[%w_]") ~= nil
+end
+
+local function deckWords()
+  local set, out = {}, {}
+  for _, raw in ipairs(T) do
+    local s = tostring(raw or "")
+    local i, n = 1, #s
+    while i <= n do
+      local b = s:byte(i)
+      local len = 1
+      if b >= 0xF0 then len = 4 elseif b >= 0xE0 then len = 3 elseif b >= 0xC0 then len = 2 end
+      if b >= 128 or s:sub(i, i):match("[%w_]") then
+        local j = i
+        while j <= n do
+          local bj = s:byte(j)
+          local lj = 1
+          if bj >= 0xF0 then lj = 4 elseif bj >= 0xE0 then lj = 3 elseif bj >= 0xC0 then lj = 2 end
+          if bj >= 128 or s:sub(j, j):match("[%w_]") then j = j + lj else break end
+        end
+        local w = s:sub(i, j - 1)
+        if #w >= 2 and not set[w] then set[w] = true out[#out + 1] = w end
+        i = j
+      else
+        i = i + len
+      end
+    end
+  end
+  for _, w in ipairs({ "title", "content", "section", "auto", "midnight", "ocean", "amber", "forest", "paper", "layout", "theme" }) do
+    if not set[w] then set[w] = true out[#out + 1] = w end
+  end
+  table.sort(out, function(a, b) return a:lower() < b:lower() end)
+  return out
+end
+
+local function matchCands(prefix, list)
+  local out, lp = {}, tostring(prefix or ""):lower()
+  for _, w in ipairs(list) do
+    if w ~= prefix and w:lower():sub(1, #lp) == lp then out[#out + 1] = w end
+  end
+  return out
+end
+
+local function tabComplete()
+  local l = line()
+  if comp and comp.line == cy then
+    if #comp.cands > 1 then
+      comp.idx = comp.idx + 1
+      if comp.idx > #comp.cands then comp.idx = 1 end
+      local cand = comp.cands[comp.idx]
+      T[cy] = u.sub(l, 1, comp.startCx - 1) .. cand .. u.sub(l, comp.endCx)
+      cx = comp.startCx + u.len(cand)
+      comp.endCx = cx
+      dirty = true
+      msg = string.format(TR("complete %d/%d: ", "补齐 %d/%d: "), comp.idx, #comp.cands) .. cand .. TR("  (Tab: next, type: accept)", "  (Tab 切换，输入确认)")
+      return
+    end
+    comp = nil
+    insertStr("  ")
+    return
+  end
+  local before = u.sub(l, 1, cx - 1)
+  local startCx, cands
+  local val
+  local _, tv = before:match("^(%s*@theme:%s*)([%w_]*)$")
+  if tv then
+    val = tv
+    startCx = cx - u.len(val)
+    cands = matchCands(val, THEME_ORDER)
+    if #cands == 0 then cands = nil end
+  end
+  if not cands then
+    local _, lv = before:match("^(%s*@layout:%s*)([%w_]*)$")
+    if lv then
+      tv = lv
+      val = tv
+      startCx = cx - u.len(val)
+      cands = matchCands(val, { "title", "content", "section", "auto" })
+      if #cands == 0 then cands = nil end
+    end
+  end
+  if not cands then
+    local _, tok = before:match("^(%s*)(@[%w_]*)$")
+    if tok and #tok >= 1 then
+      local ds = {}
+      for _, d in ipairs({ "@theme: ", "@layout: " }) do
+        if d ~= tok and d:sub(1, #tok) == tok then ds[#ds + 1] = d end
+      end
+      if #ds > 0 then startCx = cx - u.len(tok); cands = ds end
+    end
+  end
+  if not cands then
+    local marks = { ["#"] = { "# ", "## " }, ["##"] = { "## " }, ["-"] = { "- " }, [">"] = { "> " }, ["//"] = { "// " }, ["1."] = { "1. " } }
+    local _, tok = before:match("^(%s*)([#>/%w%.%-]*)$")
+    if tok and marks[tok] then
+      local ds = {}
+      for _, m in ipairs(marks[tok]) do
+        if m ~= tok and m:sub(1, #tok) == tok then ds[#ds + 1] = m end
+      end
+      if #ds > 0 then startCx = cx - u.len(tok); cands = ds end
+    end
+  end
+  if not cands then
+    local blen = u.len(before)
+    local tokenStart = blen + 1
+    local i = blen
+    while i >= 1 do
+      local ch = u.sub(before, i, i)
+      if not isWordChar(ch) then break end
+      tokenStart = i
+      i = i - 1
+    end
+    local tok = u.sub(before, tokenStart, blen)
+    if u.len(tok) >= 1 then
+      local cs = matchCands(tok, deckWords())
+      if #cs > 0 then startCx = tokenStart; cands = cs end
+    end
+  end
+  if not cands or #cands == 0 then
+    comp = nil
+    insertStr("  ")
+    return
+  end
+  if #cands > 24 then
+    local cut2 = {}
+    for i = 1, 24 do cut2[i] = cands[i] end
+    cands = cut2
+  end
+  comp = { line = cy, startCx = startCx, endCx = cx, cands = cands, idx = 1 }
+  local cand = cands[1]
+  T[cy] = u.sub(l, 1, startCx - 1) .. cand .. u.sub(l, cx)
+  cx = startCx + u.len(cand)
+  comp.endCx = cx
+  dirty = true
+  if #cands == 1 then
+    comp = nil
+  else
+    msg = string.format(TR("complete %d/%d: ", "补齐 %d/%d: "), 1, #cands) .. cand .. TR("  (Tab: next, type: accept)", "  (Tab 切换，输入确认)")
+  end
+end
+
 D.ppt = function(a)
   g = UI.canvas()
   mono = (UI and UI.mono and UI.mono()) or false
@@ -1403,6 +1582,8 @@ D.ppt = function(a)
     local c, k = pk(0.1)
     if c or k then
       msg = ""
+      local isTab = (k == 15 or c == 9)
+      if not isTab then comp = nil end
       local quit = false
       if k == 67 or k == 68 or k == 1 or c == 1 or c == 27 then
         if manage() == "quit" then quit = true end
@@ -1467,8 +1648,8 @@ D.ppt = function(a)
           table.remove(T, cy + 1)
           dirty = true
         end
-      elseif k == 15 or c == 9 then
-        insertStr("  ")
+      elseif isTab then
+        tabComplete()
       elseif isInputChar(c) then
         insertStr(utf8char(c))
       end
