@@ -1,4 +1,4 @@
--- chat 1.19 - MiniOS social: refreshed layout with post/comment publish times, UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, low color depth/monochrome safe rendering (inverse spinner and input bar), auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
+-- chat 1.21 - MiniOS social: refreshed layout with post/comment publish times, UTF-8/Chinese/Traditional Chinese input in posts/comments/chat, like/unlike hint toggles, centered loading spinner, low color depth/monochrome safe rendering (inverse spinner and input bar), auth fallback for cards without custom headers, feed, Markdown, comments/likes, friends, blacklist, groups, PM (adds: chat; deps: ui)
 -- Server: Cloudflare Worker + D1 (default https://m.zip132sy.asia/chat)
 -- Usage: chat                 interactive app (guest can view public posts)
 --        chat register <account> <password> | login <account|uid> <password> | logout | whoami
@@ -422,8 +422,8 @@ local function wrap(s, w)
   local out = {}
   w = math.max(4, w or W0)
   s = tostring(s or "")
-  for para in (s .. "\n"):gmatch("(.-)\n") do
-    para = para:gsub("\r$", "")
+  for paraRaw in (s .. "\n"):gmatch("(.-)\n") do
+    local para = paraRaw:gsub("\r$", "")
     if #para == 0 then
       out[#out + 1] = ""
     else
@@ -742,7 +742,7 @@ local function ask(prompt)
       if k == 28 or k == 156 or c == 13 or c == 28 then
         clearBar()
         return table.concat(buf)
-      elseif k == 1 or c == 1 or c == 27 or c == 3 then
+      elseif k == 67 or k == 68 or k == 1 or c == 1 or c == 27 or c == 3 then
         clearBar()
         return nil
       elseif k == 14 or c == 14 or c == 8 or c == 127 then

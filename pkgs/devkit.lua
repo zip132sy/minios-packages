@@ -1,7 +1,7 @@
--- devkit 1.1 - MiniOS app development tool: projects, tests, lint, hints/snippets, packaging and review publishing (adds: dev, devkit; deps: ui)
--- Usage: dev [new|list|edit|test|lint|hint|snip|pack|publish|status|submissions|config|repo|help]
+-- devkit 1.2 - MiniOS app development tool: projects, import, version bump, editor Tab completion, tests, lint, hints/snippets, packaging and review publishing (adds: dev, devkit; deps: ui)
+-- Usage: dev [new|list|import|edit|bump|test|lint|hint|snip|pack|publish|status|submissions|config|repo|help]
 DEV = {}
-DEV.VERSION = "1.1"
+DEV.VERSION = "1.2"
 DEV.ROOT = "/dev"
 DEV.PROJECTS = "/dev/projects"
 DEV.DIST = "/dev/dist"
@@ -479,6 +479,102 @@ function DEV.projectFiles(name)
   end
   return out
 end
+function DEV.headerLine(meta)
+  local deps = (meta.deps and #meta.deps > 0) and table.concat(meta.deps, ", ") or "none"
+  return "-- " .. tostring(meta.name) .. " " .. tostring(meta.ver) .. " - " .. tostring(meta.desc or "") .. " (adds: " .. tostring(meta.cmd or meta.name) .. "; deps: " .. deps .. ")"
+end
+function DEV.importPackage(name)
+  name = tostring(name or "")
+  if not DEV.validName(name) then return false, TR("invalid name (use lowercase letters, digits, _, 2-24 chars)", "名称无效（小写字母开头，可含数字/下划线，2-24 字符）") end
+  local dir = DEV.PROJECTS .. "/" .. name
+  if DEV.isDir(dir) then return false, TR("project already exists: ", "项目已存在: ") .. name end
+  local src = DEV.readFile("/packages/" .. name .. ".lua")
+  local origin = "installed"
+  if not src or #src < 10 then
+    origin = "repo"
+    src = DEV.http("GET", DEV.REPO_URL .. "/pkgs/" .. name .. ".lua")
+  end
+  if not src or #src < 10 then
+    return false, TR("package not found (install it first or check the network/repo)", "未找到该应用包（请先安装，或检查网络与审核仓库）")
+  end
+  local first = src:match("^([^\n]*)") or ""
+  local hname, hver, rest = first:match("^%-%-%s*(%S+)%s+(%S+)%s*%-%s*(.-)%s*$")
+  hver = hver or "1.0"
+  if not hver:match("^%d+%.%d+") then hver = "1.0" end
+  local hdesc = rest or ""
+  local adds = hdesc:match("%(adds:%s*([^;%)]+)") or ""
+  local depsRaw = hdesc:match("deps:%s*([^%)]*)") or ""
+  hdesc = hdesc:gsub("%s*%(adds:.*$", ""):gsub("%s+$", "")
+  if #hdesc < 6 then hdesc = "imported MiniOS package " .. name end
+  local cmd = adds:match("([%a_][%w_]*)") or name
+  if not cmd:match("^[%a_][%w_]*$") then cmd = name end
+  local deps = {}
+  for _, d in ipairs(splitCsv(depsRaw)) do
+    d = d:lower()
+    if DEV.validName(d) then deps[#deps + 1] = d end
+  end
+  local meta = {
+    name = name, ver = hver, desc = hdesc, desc_zh = "从现有应用导入: " .. name,
+    cmd = cmd, deps = deps, author = "", notes = "imported from " .. origin,
+  }
+  local header = DEV.headerLine(meta)
+  if src:match("^%-%-") then
+    src = src:gsub("^%-%-[^\n]*", function() return header end, 1)
+  else
+    src = header .. "\n" .. src
+  end
+  if src:sub(-1) ~= "\n" then src = src .. "\n" end
+  local cmdPat = cmd:gsub("([^%w_])", "%%%1")
+  local hasCmd = src:find("D%s*[%.%[]%s*" .. cmdPat, 1) ~= nil or src:find("D%s*%[") ~= nil
+  local tests = "-- Tests for " .. name .. " (imported by DevKit; run: dev test " .. name .. ")\n" ..
+    "T.test(\"package loads\", function()\n  T.ok(true, \"loaded\")\nend)\n"
+  if hasCmd then
+    tests = tests .. "\nT.test(\"command is registered\", function()\n  T.ok(type(D." .. cmd .. ") == \"function\", \"expected D." .. cmd .. " function\")\nend)\n"
+  end
+  local readme = "# " .. name .. "\n\n" .. meta.desc .. "\n\n- Version: " .. meta.ver .. "\n- Imported from: " .. origin .. "\n- Command: `" .. meta.cmd .. "`\n- Test: `dev test " .. name .. "`\n- Package: `dev pack " .. name .. "`\n- Publish: `dev publish " .. name .. "`\n"
+  local files = { ["meta.lua"] = DEV.serializeMeta(meta), ["app.lua"] = src, ["tests.lua"] = tests, ["README.md"] = readme }
+  if not DEV.mkdirp(dir) then return false, TR("cannot create project directory (read-only filesystem?)", "无法创建项目目录（文件系统只读？）") end
+  for fn, data in pairs(files) do
+    if not DEV.writeFile(dir .. "/" .. fn, data) then return false, TR("write failed: ", "写入失败: ") .. fn end
+  end
+  DEV.setConfig("current", name)
+  return true, meta
+end
+function DEV.bumpVersion(name, part)
+  if not DEV.isDir(DEV.PROJECTS .. "/" .. tostring(name or "")) then return false, TR("project not found: ", "项目不存在: ") .. tostring(name) end
+  local meta = DEV.loadMeta(name)
+  local cur = tostring(meta.ver or "1.0")
+  local a, b, c = cur:match("^(%d+)%.(%d+)%.?(%d*)$")
+  if not a then return false, TR("invalid current version: ", "当前版本无效: ") .. cur end
+  local na, nb, nc = tonumber(a), tonumber(b), (c ~= "" and tonumber(c)) or 0
+  local newver
+  local p = tostring(part or "patch")
+  if p:match("^%d+%.%d+") then
+    newver = p
+  elseif p == "major" or p == "minor" then
+    if p == "major" then na = na + 1; nb = 0; nc = 0
+    else nb = nb + 1; nc = 0 end
+    newver = string.format("%d.%d.%d", na, nb, nc)
+  else
+    nc = nc + 1
+    newver = string.format("%d.%d.%d", na, nb, nc)
+  end
+  if newver == cur then return false, TR("version unchanged", "版本未变化") end
+  meta.ver = newver
+  if not DEV.writeFile(DEV.PROJECTS .. "/" .. name .. "/meta.lua", DEV.serializeMeta(meta)) then
+    return false, TR("cannot write meta.lua", "无法写入 meta.lua")
+  end
+  local app = DEV.readFile(DEV.PROJECTS .. "/" .. name .. "/app.lua")
+  if app then
+    app = app:gsub("^(%-%-[^\n]*)", function(line)
+      local head, tail = line:match("^(%-%-%s*%S+%s+)%S+(.*)$")
+      if head then return head .. newver .. tail end
+      return DEV.headerLine(meta)
+    end, 1)
+    DEV.writeFile(DEV.PROJECTS .. "/" .. name .. "/app.lua", app)
+  end
+  return true, meta
+end
 
 -- ============================================================
 -- snippets & contextual hints
@@ -622,7 +718,7 @@ function DEV.contextHint(line)
   elseif line:match("function") or line:match("for%s") or line:match("if%s") then
     return TR("Lua hint: avoid goto/bitwise ops for LuaJ 5.1 compatibility; keep top-level locals low.", "Lua 提示：为兼容 LuaJ 5.1 避免 goto/位运算；顶层 local 不要太多。")
   end
-  return TR("F1: context help   F8: insert snippet   F5: save   F6: switch file   F9/Esc: back", "F1: 上下文提示   F8: 插入代码片段   F5: 保存   F6: 切换文件   F9/Esc: 返回")
+  return TR("F1: context help   F8: snippet   Tab: complete   F5: save   F6: file   F9/Esc: back", "F1: 上下文提示   F8: 插入片段   Tab: 补齐   F5: 保存   F6: 切换文件   F9/Esc: 返回")
 end
 function DEV.findSnippet(id)
   id = tostring(id or ""):lower()
@@ -1268,8 +1364,10 @@ function DEV.helpLines()
     "",
     TR("Projects:", "项目:"),
     "  dev new <name> [command|ui]   " .. TR("create project under /dev/projects", "在 /dev/projects 创建项目"),
+    "  dev import <name>             " .. TR("import installed/repo package as a project", "导入已安装/仓库中的包为可编辑项目"),
     "  dev list                      " .. TR("list projects", "列出项目"),
-    "  dev edit <name> [file]        " .. TR("open built-in editor (hints/snippets)", "打开内置编辑器（提示/片段）"),
+    "  dev edit <name> [file]        " .. TR("editor with hints/snippets + Tab completion", "内置编辑器（提示/片段 + Tab 补齐）"),
+    "  dev bump <name> [part]        " .. TR("bump version (patch/minor/major/x.y.z)", "升级版本号（patch/minor/major/x.y.z）"),
     "",
     TR("Check & test:", "检查与测试:"),
     "  dev test <name> [--verbose]   " .. TR("run tests.lua in sandbox", "在沙箱运行 tests.lua"),
@@ -1311,6 +1409,23 @@ function DEV.cli(a)
     else
       W("err: " .. tostring(res) .. "\n")
     end
+  elseif sub == "import" then
+    local name = rest:match("^%s*(%S*)")
+    if not name or name == "" then W("dev import <name>\n") return end
+    local ok, res = DEV.importPackage(name)
+    if ok then
+      W(TR("imported package as project: ", "已导入为项目: ") .. name .. "\n")
+      W(TR("next: dev edit ", "下一步: dev edit ") .. name .. "\n")
+    else
+      W("err: " .. tostring(res) .. "\n")
+    end
+  elseif sub == "bump" then
+    local name, part = rest:match("^%s*(%S*)%s*(%S*)")
+    if not name or name == "" then name = DEV.currentProject() end
+    if not name then W(TR("usage: dev bump <name> [major|minor|patch|x.y.z]\n", "用法: dev bump <项目名> [major|minor|patch|x.y.z]\n")) return end
+    local ok, res = DEV.bumpVersion(name, part and part ~= "" and part or "patch")
+    if ok then W(TR("version: ", "版本: ") .. tostring(res.ver) .. "\n")
+    else W("err: " .. tostring(res) .. "\n") end
   elseif sub == "list" or sub == "projects" or sub == "ls" then
     DEV.printProjects()
   elseif sub == "edit" then
@@ -1414,6 +1529,7 @@ function DEV.editProject(name, file)
   local curFile = file or "app.lua"
   if not DEV.readFile(dir .. "/" .. curFile) then curFile = "app.lua" end
   local lines, dirty, msg = {}, false, ""
+  local comp, edDrawComp = nil, nil
   local cy, cx, top, hoff = 1, 1, 1, 0
   local KEYALT = {
     [0x1E]=97,[0x30]=98,[0x2E]=99,[0x20]=100,[0x12]=101,[0x21]=102,[0x22]=103,[0x23]=104,
@@ -1516,7 +1632,8 @@ function DEV.editProject(name, file)
     if g.setForeground then g.setForeground(0xFFFFFF) end
     if g.setBackground then g.setBackground(0xFFFFFF) end
     if g.setForeground then g.setForeground(0) end
-    g.set(1, H0, cutw(TR(" F1 help  F5 save  F6 file  F8 snippet  F9/Esc save+back", " F1 帮助  F5 保存  F6 切换文件  F8 片段  F9/Esc 保存并返回"), W0))
+    g.set(1, H0, cutw(TR(" F1 help  F5 save  F6 file  F8 snippet  Tab complete  F9 back", " F1 帮助  F5 保存  F6 文件  F8 片段  Tab 补齐  F9 返回"), W0))
+    if edDrawComp then edDrawComp() end
     if g.flush then g.flush() end
   end
   local function save(silent)
@@ -1559,12 +1676,153 @@ function DEV.editProject(name, file)
     dirty = true
     msg = TR("inserted snippet: ", "已插入片段: ") .. s.id
   end
+  -- ---------- Tab completion (keywords / MiniOS API / document words) ----------
+  local ED_KEYWORDS = { "local", "function", "end", "if", "then", "else", "elseif", "for", "in", "do", "while", "repeat", "until", "return", "break", "nil", "true", "false", "and", "or", "not" }
+  local ED_APIS = {
+    "D.", "W(", "L()", "R(", "V(", "A(", "fd(\"gpu\")", "fd(\"internet\")",
+    "UI.screen", "UI.canvas", "UI.clear", "UI.invalidate", "UI.mono", "UI.highColor", "UI.colorDepth", "UI.maxColorDepth", "UI.tr", "UI.ask", "UI.line", "UI.pause",
+    "computer.pullSignal", "computer.uptime", "computer.beep", "computer.address", "computer.totalMemory", "computer.freeMemory", "computer.getArchitecture",
+    "fs.isDirectory", "fs.makeDirectory", "fs.list", "fs.exists", "fs.open", "fs.read", "fs.write", "fs.close",
+    "component.list", "component.proxy", "component.invoke",
+    "T.test", "T.eq", "T.ok", "T.truthy", "T.falsy", "T.neq", "T.near", "T.contains", "T.match", "T.input", "T.key", "T.output", "T.clearOutput", "T.error", "T.fail",
+    "TR(", "LANG", "unicode.len", "unicode.sub", "unicode.char",
+  }
+  local function edDocWords()
+    local set, out = {}, {}
+    for _, l in ipairs(lines) do
+      for w in tostring(l):gmatch("[%a_][%w_]*") do
+        if #w >= 2 and not set[w] then set[w] = true; out[#out + 1] = w end
+      end
+    end
+    table.sort(out)
+    return out
+  end
+  local function edTokenRange()
+    local l = curLine()
+    local start = cx
+    while start > 1 do
+      local ch = u8sub(l, start - 1, start - 1)
+      if ch ~= "" and ch:match("[%w_%.]") then start = start - 1 else break end
+    end
+    return start, u8sub(l, start, cx - 1)
+  end
+  local function edCandidates(token)
+    local out, seen = {}, {}
+    local function add(t, kind)
+      if t and t ~= token and not seen[t] and t:sub(1, #token) == token then
+        seen[t] = true
+        out[#out + 1] = { t = t, kind = kind }
+      end
+    end
+    if token == "" then return out end
+    if token:find(".", 1, true) then
+      for _, a in ipairs(ED_APIS) do add(a, "API") end
+      if token:sub(1, 2) == "D." then
+        local m = DEV.loadMeta(name)
+        add("D." .. trim((m and m.cmd) or name), "API")
+      end
+    else
+      for _, k in ipairs(ED_KEYWORDS) do add(k, "kw") end
+      for _, w in ipairs(edDocWords()) do add(w, "word") end
+      for _, a in ipairs(ED_APIS) do if not a:find(".", 1, true) then add(a, "API") end end
+    end
+    local order = { kw = 1, API = 2, word = 3 }
+    table.sort(out, function(x, y)
+      local ox, oy = order[x.kind] or 9, order[y.kind] or 9
+      if ox ~= oy then return ox < oy end
+      return x.t < y.t
+    end)
+    if #out > 24 then
+      local t = {}
+      for i = 1, 24 do t[i] = out[i] end
+      out = t
+    end
+    return out
+  end
+  local function edApply(text)
+    local l = curLine()
+    lines[cy] = u8sub(l, 1, comp.startCx - 1) .. text .. u8sub(l, comp.endCx)
+    cx = comp.startCx + u8len(text)
+    comp.endCx = cx
+    dirty = true
+  end
+  local function edTabComplete()
+    if comp and comp.line == cy then
+      if #comp.cands > 1 then
+        comp.idx = comp.idx % #comp.cands + 1
+        local t = comp.cands[comp.idx].t
+        edApply(t)
+        msg = TR("complete ", "补齐 ") .. comp.idx .. "/" .. #comp.cands .. ": " .. t .. TR("  (Tab: next, type: accept)", "  (Tab 切换，继续输入确认)")
+        return
+      end
+      comp = nil
+      insertAtCursor("  ")
+      return
+    end
+    local startCx, token = edTokenRange()
+    local cands = edCandidates(token)
+    if #cands == 0 then
+      comp = nil
+      insertAtCursor("  ")
+      return
+    end
+    if #cands == 1 then
+      local l = curLine()
+      local t = cands[1].t
+      lines[cy] = u8sub(l, 1, startCx - 1) .. t .. u8sub(l, cx)
+      cx = startCx + u8len(t)
+      dirty = true
+      comp = nil
+      msg = TR("completed: ", "已补齐: ") .. t
+      return
+    end
+    comp = { line = cy, startCx = startCx, endCx = cx, cands = cands, idx = 1 }
+    edApply(cands[1].t)
+    msg = TR("complete 1/", "补齐 1/") .. #cands .. ": " .. cands[1].t .. TR("  (Tab: next, type: accept)", "  (Tab 切换，继续输入确认)")
+  end
+  edDrawComp = function()
+    if not comp or comp.line ~= cy then return end
+    local mono = UI and UI.mono and UI.mono() or false
+    local n = math.min(#comp.cands, 8)
+    local w = 14
+    local title = TR(" Tab complete ", " Tab 补齐 ") .. comp.idx .. "/" .. #comp.cands
+    if strw(title) > w then w = strw(title) end
+    for i = 1, n do
+      local sw = strw(comp.cands[i].t) + 3
+      if sw > w then w = sw end
+    end
+    if w > W0 then w = W0 end
+    local first = comp.idx - 1
+    if first + n > #comp.cands then first = math.max(0, #comp.cands - n) end
+    local y0 = (H0 - 3) - (n + 1) + 1
+    if y0 < 2 then y0 = 2 end
+    if g.setBackground then g.setBackground(mono and 0xFFFFFF or 0xFFD166) end
+    if g.setForeground then g.setForeground(0) end
+    g.set(1, y0, cutw(title .. string.rep(" ", w), w))
+    for i = 1, n do
+      local ci = first + i
+      if ci > #comp.cands then break end
+      local sel = (ci == comp.idx)
+      if sel then
+        if g.setBackground then g.setBackground(mono and 0xFFFFFF or 0x5C9CFF) end
+        if g.setForeground then g.setForeground(mono and 0 or 0xFFFFFF) end
+      else
+        if g.setBackground then g.setBackground(0x0B1220) end
+        if g.setForeground then g.setForeground(0xEAF2FF) end
+      end
+      local s = (sel and "> " or "  ") .. comp.cands[ci].t
+      g.set(1, y0 + i, cutw(s .. string.rep(" ", w), w))
+    end
+    if g.setBackground then g.setBackground(0) end
+    if g.setForeground then g.setForeground(0xFFFFFF) end
+  end
   local function showHelp()
     local ls = {
       TR("DevKit editor keys:", "DevKit 编辑器按键:"),
       "  arrows / Home / End / PgUp / PgDn  " .. TR("move cursor", "移动光标"),
-      "  Enter: newline   Backspace/Delete: delete char   Tab: 2 spaces",
-      "  F5: save   F6: next file (app/tests/meta)   F9/Esc: save and return",
+      "  Enter: newline   Backspace/Delete: delete char",
+      "  Tab: complete keyword / MiniOS API / word (repeat Tab cycles); no match inserts 2 spaces",
+      "  F5: save   F6: next file (app/tests/meta)   F9/Esc: save and return (use F9 if Esc closes screen)",
       "  F1: this help",
       "  F8: snippet picker - inserts template at current cursor",
       "  " .. TR("Context hints appear above the status bar while typing.", "输入时状态栏上方会显示当前行的上下文编写提示。"),
@@ -1586,7 +1844,7 @@ function DEV.editProject(name, file)
   local function pickSnippet()
     local sel = 1
     while true do
-      local ls = { TR("Insert snippet (Enter insert, Up/Down select, Esc cancel):", "选择要插入的代码片段（Enter 插入，上下选择，Esc 取消）:"), string.rep("-", math.min(W0, 60)) }
+      local ls = { TR("Insert snippet (Enter insert, Up/Down select, Esc/F9 cancel):", "选择要插入的代码片段（Enter 插入，上下选择，Esc/F9 取消）:"), string.rep("-", math.min(W0, 60)) }
       for i, s in ipairs(DEV.snippets) do
         ls[#ls + 1] = (i == sel and " > " or "   ") .. s.id .. " — " .. s.title .. " | " .. s.title_zh
       end
@@ -1604,7 +1862,7 @@ function DEV.editProject(name, file)
       end
       if g.setBackground then g.setBackground(0xFFFFFF) end
       if g.setForeground then g.setForeground(0) end
-      g.set(1, H0, cutw(TR(" Up/Down select   Enter insert   Esc cancel", " 上/下选择   Enter 插入   Esc 取消"), W0))
+      g.set(1, H0, cutw(TR(" Up/Down select   Enter insert   Esc/F9 cancel", " 上/下选择   Enter 插入   Esc/F9 取消"), W0))
       if g.flush then g.flush() end
       local c, k = pk()
       if c == 27 or k == 1 or k == 67 then return end
@@ -1621,6 +1879,8 @@ function DEV.editProject(name, file)
     draw()
     local c, k = pk()
     local ch = chof(c)
+    local isTab = (k == 15 or c == 9)
+    if not isTab then comp = nil end
     if k == 59 then
       showHelp()
     elseif k == 63 or k == 19 then
@@ -1688,8 +1948,8 @@ function DEV.editProject(name, file)
       cy = cy + 1
       cx = 1
       dirty = true
-    elseif k == 15 or c == 9 then
-      insertAtCursor("  ")
+    elseif isTab then
+      edTabComplete()
     elseif isInputChar(c) then
       insertAtCursor(u8char(c))
     end
@@ -1741,13 +2001,13 @@ function DEV.workbench()
     while true do
       if g.setBackground then g.setBackground(0xFFFFFF) end
       if g.setForeground then g.setForeground(0) end
-      g.set(1, H0, cutw(" " .. label .. txt .. " ", W0))
+      g.set(1, H0, cutw(" " .. label .. txt .. TR("  [Enter=OK F9=Cancel]", "  [回车=确定 F9=取消]"), W0))
       if g.flush then g.flush() end
       local ev, _, c, k = computer.pullSignal()
       if ev == "key_down" then
         if (not c or c == 0) and k then c = KEYALT[k] or c end
         if k == 28 or k == 156 or c == 13 or c == 28 then return txt end
-        if k == 27 or k == 1 or c == 27 or c == 1 then return nil end
+        if k == 67 or k == 68 or k == 1 or c == 1 or c == 27 then return nil end
         if k == 14 or c == 8 or c == 127 then
           local n = u8len(txt)
           txt = u8sub(txt, 1, n - 1)
@@ -1840,6 +2100,42 @@ function DEV.workbench()
           pickMode = "picker"
           mode = "picker"
         end },
+      { key = "i", label = TR("Import installed/repo package as project", "导入已安装/仓库应用为项目"), run = function()
+          local nm = promptLine(TR("Package name to import: ", "要导入的包名: "), "")
+          if nm == nil then return end
+          nm = trim(nm)
+          if nm == "" then return end
+          if UI and UI.invalidate then UI.invalidate() end
+          local ok, res = DEV.importPackage(nm)
+          if ok then
+            project = nm
+            showResult(TR("Imported: ", "已导入: ") .. nm, {
+              TR("Project: ", "项目: ") .. DEV.PROJECTS .. "/" .. nm,
+              TR("Version: ", "版本: ") .. tostring(res.ver),
+              TR("Next: edit (e), test (t), lint (l), pack (p).", "下一步: 编辑 (e)、测试 (t)、检查 (l)、打包 (p)。"),
+            })
+          else
+            showResult(TR("Import failed", "导入失败"), { tostring(res) })
+          end
+        end },
+      { key = "b", label = TR("Bump project version (patch/minor/major/x.y.z)", "升级项目版本 (patch/minor/major/x.y.z)"), run = function()
+          if not project then return showResult(TR("No project", "没有项目"), { TR("Select or create a project first.", "请先选择或创建项目。") }) end
+          local part = promptLine(TR("Version part (Enter=patch): ", "版本部分（回车=patch）: "), "")
+          if part == nil then return end
+          part = trim(part)
+          if part == "" then part = "patch" end
+          if UI and UI.invalidate then UI.invalidate() end
+          local ok, res = DEV.bumpVersion(project, part)
+          if ok then
+            reloadProject()
+            showResult(TR("Version bumped: ", "版本已升级: ") .. project, {
+              TR("New version: ", "新版本: ") .. tostring(res.ver),
+              TR("Update changelog when publishing.", "发布时记得填写更新说明。"),
+            })
+          else
+            showResult(TR("Bump failed", "升级失败"), { tostring(res) })
+          end
+        end },
       { key = "r", label = TR("Reviewed package source / portal info", "审核应用源 / 门户信息"), run = function()
           showResult(TR("Reviewed repository", "审核应用源"), {
             TR("Review portal: ", "审核门户: ") .. DEV.apiBase(),
@@ -1896,7 +2192,7 @@ function DEV.workbench()
       end
       drawMenuLine(lines, (sel == #list + 1 and " > " or "   ") .. "+ " .. TR("New project", "新建项目"))
       drawMenuLine(lines, "")
-      drawMenuLine(lines, " " .. TR("Up/Down select  Enter open  n new  Esc back", "上/下选择  Enter 打开  n 新建  Esc 返回"))
+      drawMenuLine(lines, " " .. TR("Up/Down select  Enter open  n new  Esc/F9 back", "上/下选择  Enter 打开  n 新建  Esc/F9 返回"))
     elseif mode == "result" then
       drawMenuLine(lines, " " .. resultTitle)
       drawMenuLine(lines, string.rep("-", math.min(W0, 72)))

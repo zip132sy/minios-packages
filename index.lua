@@ -30,7 +30,7 @@ return {
     deps = { "ui" },
   },
   chat = {
-    ver = "1.20",
+    ver = "1.21",
     desc = "MiniOS social: refreshed layout showing publish time for posts, comments, chats and groups, Chinese/Traditional Chinese UTF-8 input for posts/comments/messages, like hint toggles to unlike after liking, centered loading spinner, monochrome/low-color screen fallback (inverse spinner and input bar), auth fallback via _token query when HTTP headers are dropped, seamless virtual-frame refresh (changed rows only), keeps saved session on rejected requests instead of logging out, lazy/fallback UI screen loading (safe during pkg update), Markdown feed, selected-friend posts, unique account login, UID fallback, friends/blacklist, groups, PM",
     desc_zh = "MiniOS 社交：Markdown 动态、指定好友可见、唯一账号登录、UID 备用登录、好友/黑名单、群组、私聊；低色深/单色屏幕自动降级显示",
     file = "pkgs/chat.lua",
@@ -58,9 +58,9 @@ return {
     deps = { "ui" },
   },
   devkit = {
-    ver = "1.1",
-    desc = "MiniOS app development tool (installable package like ui, adds global DEV + full-screen workbench + built-in editor): new project templates, sandbox tests (T.*), static lint/sandbox checks, contextual coding hints and snippets, packaging to /dev/dist, and review publishing to https://m.zip132sy.asia/devkit (admin approval required; reviewed packages installable via pkg source)",
-    desc_zh = "MiniOS 应用开发工具包（像 ui 一样通过 pkg 安装，提供全局 DEV + 全屏开发工作台 + 内置编辑器）：项目模板、沙箱测试（T.*）、静态代码检查/沙箱兼容检查、编写提示与代码片段、打包到 /dev/dist，以及提交审核仓库 https://m.zip132sy.asia/devkit（需管理员审核，通过后可用 pkg 源安装）",
+    ver = "1.2",
+    desc = "MiniOS app development tool (installable package like ui, adds global DEV + full-screen workbench + built-in editor): new project templates, import installed/repo package as editable project, version bump, editor Tab completion (keywords/MiniOS API/words), sandbox tests (T.*), static lint/sandbox checks, contextual coding hints and snippets, packaging to /dev/dist, and review publishing to https://m.zip132sy.asia/devkit (review required; reviewed packages installable via pkg source)",
+    desc_zh = "MiniOS 应用开发工具包（像 ui 一样通过 pkg 安装，提供全局 DEV + 全屏开发工作台 + 内置编辑器）：项目模板、导入已安装/仓库应用为可编辑项目、升级版本号、编辑器 TAB 补齐（关键字/MiniOS API/文档词汇）、沙箱测试（T.*）、静态代码检查/沙箱兼容检查、编写提示与代码片段、打包到 /dev/dist，以及提交审核仓库 https://m.zip132sy.asia/devkit（需审核，通过后可用 pkg 源安装）",
     file = "pkgs/devkit.lua",
     deps = { "ui" },
   },
@@ -226,7 +226,7 @@ return {
     deps = { "ui" },
   },
   tankwar = {
-    ver = "1.15",
+    ver = "1.16",
     desc = "pixel tank battle game (compact minified source): 6 game modes, each with Easy/Normal/Hard difficulty — Campaign, Base War (two bases), Blitz War (single base, random role each round: 5 defenders vs 3 attackers, win to continue, lose to end, same role capped at 3 in a row with silent forced switch), Growth (eat pickups to grow stats), Endless, and Link Duel; Link Duel supports up to 4 players (at least 2 needed to start) with BOTH Online and Offline having Create and Join room (4-digit room code); Online uses the deployed internet server https://m.zip132sy.asia/tankwar with non-blocking request polling for real OpenComputers and OC-Emulator (server URL editable in Settings O with the internet card; opening https://m.zip132sy.asia/tankwar in a browser offers an online battle and spectate terminal), Offline uses modem/network/link card or direct cable with host/join lobby; single-player modes support I key to view current tank status while paused (excluded from multiplayer); respawn picks a safe reachable spot or the base spawn point and grants a 3s shield; online play supports held-key auto repeat, fixed-rate movement/fire timing and RTT-based remote position extrapolation (3 pipelined requests) for parity with the low-latency web client; account login (L in main menu, registration only on the website), leaderboard (T menu) and random 1v1 tournament matchmaking (default 20 points, win promote +3 / lose -2, server-side anti-cheat checks and admin console); 4-slot arena deathmatch with 5 HP and 3 lives each, destroyed tanks respawn at their spawn point with a 3s shield, last tank standing wins; friendly fire on own HQ OFF by default with persistent settings (/tankwar.cfg stores friendly fire, mode, difficulty, server URL); high score, AI tanks, power-ups, water, explosions, bricks/steel/HQs; seamless canvas refresh and monochrome fallback",
     desc_zh = "像素坦克大战（源码已压缩以节省空间）：6 种游戏模式，各带简单/普通/困难难度——战役、攻防战（双基地）、闪击战（单基地每局随机攻防：守方5辆、攻方3辆，胜利继续、失败结束，同阵营最多连续3次后无提示强制切换）、养成（吃道具提升属性）、无尽、联机对战；联机对战最多 4 人（不满 2 人无法开始），在线与离线两种方式都支持 创建对战/加入对战（4 位房间号）：在线联机连接已部署的互联网服务器 https://m.zip132sy.asia/tankwar（需要网络卡，可在主菜单 O 设置中修改服务器地址；浏览器直接打开 https://m.zip132sy.asia/tankwar 可进入在线对战或输入房间号观战的终端界面），离线联机通过网卡/连接卡或线缆直连并进入房主/加入大厅；单人模式按 I 可暂停查看当前坦克状态（多人联机不启用）；重生会选择安全可达位置或出生点并给予3秒护盾；联机支持按住方向/开火自动连发、固定节奏移动/射击，并按实测延迟对远端玩家位置做前瞻补偿（3 路并发请求），减少与低延迟网页端的视觉/位置差；主菜单按 L 登录账号（注册只能前往网站）、按 T 打开赛事/排行（随机 1v1 联机匹配，默认 20 分，赢晋级 +3 分、输降分 -2 分，服务端行为检测防作弊并提供管理后台）；4 人竞技场血量对战（每人 5 血、3 条命，被击毁后回出生点复活并获得 3 秒护盾，命耗尽淘汰，最后存活者获胜）；默认关闭自家基地友伤，设置保存到 /tankwar.cfg（友伤、模式、难度、服务器地址）；最高分、AI 坦克、6 种道具、水域、爆炸、砖墙/钢墙/基地；无缝刷新与单色降级",
     file = "pkgs/tankwar.lua",

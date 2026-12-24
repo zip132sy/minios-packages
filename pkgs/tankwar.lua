@@ -1,4 +1,4 @@
--- tankwar 1.15 (minified to save space)
+-- tankwar 1.16 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -1522,7 +1522,7 @@ bg(bgc)fg(0xFFFFFF)
 g.flush()
 end
 local function qbq(qam,qfz)
-qgg(qam,qfz,TR("Enter/Esc back","回车/Esc 返回"))
+qgg(qam,qfz,TR("Enter/Esc/Q back","回车/Esc/Q 返回"))
 while true do
 local c,k=pk(0.15)
 if c then
@@ -1564,7 +1564,7 @@ if err then
 g.set(math.max(1,math.floor((W0-qaq(err))/2)+1),top+7,cut(err,W0))
 end
 fg(mc(0xFFFFFF))
-local qgr=TR("Enter confirm   Backspace delete   Esc cancel","回车 确认   退格 删除   Esc 取消")
+local qgr=TR("Enter confirm   Backspace delete   Esc/F9 cancel","回车 确认   退格 删除   Esc/F9 取消")
 if not qk then bg(0x1F2937)else bg(0)end
 local hx=math.max(1,math.floor((W0-qaq(qgr))/2)+1)
 g.set(1,H0,cut(string.rep(" ",hx-1)..qgr,W0))
@@ -1572,7 +1572,7 @@ bg(bgc)fg(0xFFFFFF)
 g.flush()
 local c,k=pk(0.08)
 if c or k then
-if k==1 or c==1 or c==27 then return nil end
+if k==67 or k==68 or k==1 or c==1 or c==27 then return nil end
 if k==28 or k==156 or c==13 or c==28 then
 if minLen and#qgb<minLen then
 err=TR("Too short (need %d)","长度不足（需要 %d 位）",minLen)
@@ -3169,7 +3169,7 @@ fg(mc(0x9CA3AF))
 local s3=TR("Win: promote +3   Lose: -2","赢: 晋级 +3 分   输: 降分 -2 分")
 g.set(math.max(1,math.floor((W0-qaq(s3))/2)+1),11,cut(s3,W0))
 fg(mc(0xFFFFFF))
-local qcm=TR("Esc cancel matchmaking","Esc 取消匹配")
+local qcm=TR("Esc/Q cancel matchmaking","Esc/Q 取消匹配")
 if not qk then bg(0x1F2937)else bg(0)end
 local hx=math.max(1,math.floor((W0-qaq(qcm))/2)+1)
 g.set(1,H0,cut(string.rep(" ",hx-1)..qcm,W0))

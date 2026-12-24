@@ -524,9 +524,12 @@ Common commands:
 ```
 dev                       # full-screen workbench
 dev new <name> [ui]       # create a project from the command/ui template
+dev import <name>         # import installed or repo package as a project
 dev list                  # list projects
 dev edit <name> [file]    # built-in editor (F1 help, F5 save, F6 switch
-                          # app/tests/meta, F8 snippet picker, F9/Esc exit)
+                          # app/tests/meta, F8 snippet picker, Tab completion,
+                          # F9/Esc exit; use F9 when Esc closes the OC screen)
+dev bump <name> [part]    # bump version (patch/minor/major or x.y.z)
 dev test <name>           # run sandbox tests (tests.lua, test_*.lua)
 dev lint <name>           # static checks (syntax, forbidden OC APIs,
                           # LuaJ goto/label, top-level local budget, i18n,
@@ -559,3 +562,8 @@ pkg install <name>
 
 A new submission for an already approved package must use a higher version
 number; rejected submissions include the review reason.
+
+On real OpenComputers the Esc key may close the screen. Package apps must
+provide an alternative key for every Esc action (for example `q`/`x`,
+Backspace, or `F9`/`F10`). DevKit uses `F9`/`F10` for its editor, snippet
+picker and prompt cancel actions, and `q`/`F9` for workbench views.
