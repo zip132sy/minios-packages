@@ -1,7 +1,7 @@
--- devkit 1.0 - MiniOS app development tool: projects, tests, lint, hints/snippets, packaging and review publishing (adds: dev, devkit; deps: ui)
+-- devkit 1.1 - MiniOS app development tool: projects, tests, lint, hints/snippets, packaging and review publishing (adds: dev, devkit; deps: ui)
 -- Usage: dev [new|list|edit|test|lint|hint|snip|pack|publish|status|submissions|config|repo|help]
 DEV = {}
-DEV.VERSION = "1.0"
+DEV.VERSION = "1.1"
 DEV.ROOT = "/dev"
 DEV.PROJECTS = "/dev/projects"
 DEV.DIST = "/dev/dist"
@@ -590,7 +590,7 @@ end)]=] },
 -- 4. lint clean: dev lint <name>
 -- 5. package: dev pack <name>
 -- 6. submit for review: dev publish <name>
--- 7. reviewer approves on https://m.zip132sy.asia/devkit/admin
+-- 7. wait for reviewer approval: dev status <id>
 -- 8. users: pkg source add https://m.zip132sy.asia/devkit/repo]=] },
 }
 DEV.apiHints = {
@@ -1365,7 +1365,6 @@ function DEV.cli(a)
     W(tostring(msg) .. "\n")
     if ok and id then
       W(TR("review status: ", "审核状态: ") .. "dev status " .. id .. "\n")
-      W(TR("reviewer console: ", "审核后台: ") .. DEV.apiBase() .. "/admin\n")
       W(TR("after approval: ", "审核通过后: ") .. "pkg source add " .. DEV.REPO_URL .. "\n")
     end
   elseif sub == "status" then
@@ -1395,7 +1394,6 @@ function DEV.cli(a)
     W("  pkg source add " .. DEV.REPO_URL .. "\n")
     W(TR("Review portal:\n", "审核门户:\n"))
     W("  " .. DEV.apiBase() .. "\n")
-    W("  " .. DEV.apiBase() .. "/admin\n")
   else
     W("dev: unknown subcommand '" .. sub .. "'\n")
     DEV.printLines(DEV.helpLines())
@@ -1821,7 +1819,6 @@ function DEV.workbench()
             ls[#ls + 1] = ""
             ls[#ls + 1] = TR("Submission ID: ", "提交编号: ") .. id
             ls[#ls + 1] = TR("Check: dev status ", "查询: dev status ") .. id
-            ls[#ls + 1] = TR("Reviewer console: ", "审核后台: ") .. DEV.apiBase() .. "/admin"
             ls[#ls + 1] = TR("After approval: ", "审核通过后: ") .. "pkg source add " .. DEV.REPO_URL
           end
           showResult(TR("Publish: ", "发布: ") .. project, ls)
@@ -1846,7 +1843,6 @@ function DEV.workbench()
       { key = "r", label = TR("Reviewed package source / portal info", "审核应用源 / 门户信息"), run = function()
           showResult(TR("Reviewed repository", "审核应用源"), {
             TR("Review portal: ", "审核门户: ") .. DEV.apiBase(),
-            TR("Admin console: ", "审核后台: ") .. DEV.apiBase() .. "/admin",
             "",
             TR("Use in MiniOS:", "在 MiniOS 中使用:"),
             "  pkg source add " .. DEV.REPO_URL,

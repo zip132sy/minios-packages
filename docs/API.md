@@ -548,9 +548,8 @@ fake GPU/UI/computer, and a `T` assertion table (`T.test(name, fn)`,
 
 Publishing posts the packed source and metadata to
 `https://m.zip132sy.asia/devkit/api` (op `submit`). Submissions stay
-`PENDING` until an administrator approves or rejects them in the web
-console at `https://m.zip132sy.asia/devkit/admin`. Approved packages are
-served as a standard MiniOS package source:
+`PENDING` until an administrator approves or rejects them in the review
+console. Approved packages are served as a standard MiniOS package source:
 
 ```
 pkg source add https://m.zip132sy.asia/devkit/repo
