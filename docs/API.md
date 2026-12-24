@@ -555,10 +555,13 @@ Publishing posts the packed source and metadata to
 console. Approved packages are served as a standard MiniOS package source:
 
 ```
-pkg source add https://m.zip132sy.asia/devkit/repo
 pkg update
 pkg install <name>
 ```
+
+The reviewed source `https://m.zip132sy.asia/devkit/repo` is built into newer
+MiniOS `pkg`; older versions can add it once with
+`pkg source add https://m.zip132sy.asia/devkit/repo`.
 
 A new submission for an already approved package must use a higher version
 number; rejected submissions include the review reason.

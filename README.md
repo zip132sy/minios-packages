@@ -112,7 +112,7 @@ dev status <id>             # query review result
 dev repo                    # reviewed repository address and pkg source command
 ```
 
-Publishing goes to `https://m.zip132sy.asia/devkit`; a reviewer must approve the submission before it is published. Approved packages are served as a standard MiniOS package source (`pkg source add https://m.zip132sy.asia/devkit/repo` then `pkg install <name>`).
+Publishing goes to `https://m.zip132sy.asia/devkit`; a reviewer must approve the submission before it is published. Approved packages are served as a standard MiniOS package source at `https://m.zip132sy.asia/devkit/repo`. Newer MiniOS `pkg` includes this reviewed source built in, so `pkg update` / `pkg install <name>` can find approved packages without adding it manually (on older `pkg`, run `pkg source add https://m.zip132sy.asia/devkit/repo` first).
 
 On real OpenComputers the Esc key may close the screen. All MiniOS package apps therefore provide an alternative key for Esc actions (usually `q`/`x`, Backspace, or `F9`/`F10`); DevKit itself uses `F9`/`F10` to save/return, cancel snippets and cancel prompts.
 
