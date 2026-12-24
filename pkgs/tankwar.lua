@@ -1,4 +1,4 @@
--- tankwar 1.13 (minified to save space)
+-- tankwar 1.14 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -1697,7 +1697,7 @@ local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
 local ok,h,e=pcall(it.request,url,false,{
-["User-Agent"]="MiniOS-TankWar/1.13",
+["User-Agent"]="MiniOS-TankWar/1.14",
 ["Cache-Control"]="no-cache",
 })
 if not ok then return nil,tostring(h)end
@@ -1770,6 +1770,7 @@ slot=slot,pid=a[2],
 x=tonumber(a[3])or 6,y=tonumber(a[4])or 9,
 dir=tonumber(a[5])or 1,hp=tonumber(a[6])or 0,
 alive=(a[7]=="1"),online=(a[8]=="1"),
+shield=tonumber(a[9])or 0,lives=tonumber(a[10])or 1,
 }
 end
 end
@@ -1805,7 +1806,7 @@ if not it then return nil,TR("no internet card","没有网络卡")end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
-local hdr={["User-Agent"]="MiniOS-TankWar/1.13",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.14",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 local ok,h,e=pcall(it.requestAsync,url,false,hdr)
 if not ok then return nil,tostring(h)end
@@ -1924,7 +1925,7 @@ if not it then return end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return end
 local url=qhf.."/api?op=leave&code="..code.."&pid="..pid
-local hdr={["User-Agent"]="MiniOS-TankWar/1.13",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.14",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 pcall(it.requestAsync,url,false,hdr)
 elseif it.request then
@@ -2129,7 +2130,12 @@ g.fill(1,1,W0,H0," ")
 local hp={}
 for slot=1,4 do
 local pl=A.players[slot]
-if pl then hp[#hp+1]="P"..slot..(slot==A.meSlot and"*"or"")..":"..(pl.alive and pl.hp or 0)end
+if pl then
+local qht="P"..slot..(slot==A.meSlot and"*"or"")..":"..(pl.alive and pl.hp or 0)
+qht=qht.." 命"..(pl.lives or 1)
+if(pl.shield or 0)>0 then qht=qht.." 盾"..math.ceil(pl.shield).."s"end
+hp[#hp+1]=qht
+end
 end
 local hud=TR(" LINK DUEL [%s]  YOU P%d  %s"," 联机对战 [%s]  你是 P%d  %s",qeh,A.meSlot,table.concat(hp," "))
 bg(0)fg(qk and 0xFFFFFF or 0xFFD166)
@@ -2160,7 +2166,12 @@ if pl and pl.alive then
 local col=qfv[slot]
 local b,f=qaf(col[1],col[2])
 local qhj=(slot==A.meSlot)and"@"or tostring(slot)
+if(pl.shield or 0)>0 then
+local sb,sf=qaf(0x6EE7F2,0x06222A)
+qs(pl.x,pl.y,"S"..DIR_CH[pl.dir],sb,sf)
+else
 qs(pl.x,pl.y,qhj..DIR_CH[pl.dir],b,f)
+end
 end
 end
 for _,b in ipairs(A.bullets)do
@@ -2186,8 +2197,9 @@ end
 end
 bg(0)fg(0xFFFFFF)
 local qdd=A.outcome and A.outcome.hint
-or TR("Arrows/WASD move   Space/J fire   Esc/Q quit","方向键/WASD 移动   空格/J 开火   Esc/Q 退出")
-bg(0)fg(qk and 0xFFFFFF or 0xE6EDF3)
+or((A.respawnNotice and now()<A.respawnNotice)and TR("Respawned at spawn! 3s shield","已回出生点复活! 3秒护盾")
+or TR("Arrows/WASD move   Space/J fire   Esc/Q quit","方向键/WASD 移动   空格/J 开火   Esc/Q 退出"))
+bg(0)fg(qk and 0xFFFFFF or((A.respawnNotice and now()<A.respawnNotice)and 0xFFD166 or 0xE6EDF3))
 g.set(qsz.ox,qsz.qds,cut(qdd,math.max(1,W0-qsz.ox+1)))
 if A.outcome then
 qaj({A.outcome.title,A.outcome.sub,TR("M menu  Q quit","M 菜单  Q 退出")})
@@ -2312,19 +2324,19 @@ for s=1,4 do
 local sp=qcn.players[s]
 if sp then
 players[s]={slot=s,pid=sp.pid,x=sp.x,y=sp.y,dir=sp.dir,
-hp=sp.hp,alive=sp.alive,online=sp.online}
+hp=sp.hp,alive=sp.alive,online=sp.online,shield=sp.shield or 0,lives=sp.lives or 3}
 end
 end
 local me=players[qt]
 if not me then
 local sp=qdz[qt]
-me={slot=qt,pid=pid,x=sp.x,y=sp.y,dir=sp.dir,hp=5,alive=true,online=true}
+me={slot=qt,pid=pid,x=sp.x,y=sp.y,dir=sp.dir,hp=5,alive=true,online=true,shield=0,lives=3}
 players[qt]=me
 end
 local A={
 players=players,meSlot=qt,me=me,bullets={},exps={},outcome=nil,
 moveAt=0,shootAt=0,invuln=0,pendingHit=nil,lastT=now(),
-holdDir=nil,holdFire=false,
+holdDir=nil,holdFire=false,respawnNotice=0,
 }
 local qgs=(qsz.qtour and qsz.qtour.code==code)and TR("Tournament","赛事")or TR("Online","在线")
 local qgl=0
@@ -2423,18 +2435,36 @@ local pl=players[s]
 if sp then
 if not pl then
 players[s]={slot=s,pid=sp.pid,x=sp.x,y=sp.y,dir=sp.dir,
-hp=sp.hp,alive=sp.alive,online=sp.online}
+hp=sp.hp,alive=sp.alive,online=sp.online,shield=sp.shield or 0,lives=sp.lives or 3}
 else
-if s~=qt then pl.x,pl.y,pl.dir=sp.x,sp.y,sp.dir end
 local qgm=pl.hp
+local qglv=pl.lives or 1
+local qgx,qgy=pl.x,pl.y
+local qnl=sp.lives or qglv
+local qrs=qnl<qglv
+if s~=qt or qrs then pl.x,pl.y,pl.dir=sp.x,sp.y,sp.dir end
 pl.hp,pl.alive,pl.online,pl.pid=sp.hp,sp.alive,sp.online,sp.pid
+pl.shield=sp.shield or 0
+pl.lives=qnl
+if qrs then
+qcd(A,qgx,qgy,true)
+qcd(A,pl.x,pl.y,true)
+if s==qt then
+A.bullets={}
+A.hits={}
+A.pendingHit=nil
+A.respawnNotice=now()+1.6
+end
+else
 if s==qt and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
 if s~=qt and pl.hp<qgm then qcd(A,pl.x,pl.y,true)end
+end
 end
 elseif pl then
 pl.alive=false
 pl.hp=0
 pl.online=false
+pl.lives=0
 end
 end
 me=players[qt]
