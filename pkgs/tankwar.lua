@@ -1,4 +1,4 @@
--- tankwar 1.11 (minified to save space)
+-- tankwar 1.12 (minified to save space)
 local realG=fd("gpu")
 if not realG then return end
 local W0,H0=realG.getResolution()
@@ -38,6 +38,7 @@ local function pk(t)
 local ev,_,c,k=computer.pullSignal(t)
 while ev and ev~="key_down"do ev,_,c,k=computer.pullSignal(t)end
 if(not c or c==0)and k then c=qdh[k]or c end
+if qsz and qsz.qnGc then qsz.qnGc()end
 return c,k
 end
 local qap=0.05
@@ -1626,7 +1627,7 @@ local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
 local ok,h,e=pcall(it.request,url,false,{
-["User-Agent"]="MiniOS-TankWar/1.11",
+["User-Agent"]="MiniOS-TankWar/1.12",
 ["Cache-Control"]="no-cache",
 })
 if not ok then return nil,tostring(h)end
@@ -1714,37 +1715,107 @@ end
 end
 return qcn
 end
+qsz.qnGc=function()
+local list=qsz.qleaveH
+if not list or#list==0 then return end
+local t=now()
+for i=#list,1,-1 do
+local it=list[i]
+local ok,ready=pcall(it.h.finishConnect)
+if not ok or ready or t-it.t>3 then
+pcall(it.h.close)
+table.remove(list,i)
+end
+end
+end
 qsz.qnStart=function(qs)
+qsz.qnGc()
 local it=fd("internet")
 if not it then return nil,TR("no internet card","没有网络卡")end
 local qhf=tostring(qau or""):gsub("/+$","")
 if qhf==""then return nil,TR("server URL empty","服务器地址为空")end
 local url=qhf.."/api?"..qs
-local hdr={["User-Agent"]="MiniOS-TankWar/1.11",["Cache-Control"]="no-cache"}
+local hdr={["User-Agent"]="MiniOS-TankWar/1.12",["Cache-Control"]="no-cache"}
 if it.requestAsync then
 local ok,h,e=pcall(it.requestAsync,url,false,hdr)
 if not ok then return nil,tostring(h)end
 if not h then return nil,tostring(e or TR("request failed","请求失败"))end
-return{async=true,h=h,start=now(),done=false}
+return{kind="emu",h=h,start=now(),done=false}
+end
+if it.request then
+local ok,h,e=pcall(it.request,url,false,hdr)
+if not ok then return nil,tostring(h)end
+if not h then return nil,tostring(e or TR("request failed","请求失败"))end
+return{kind="oc",h=h,start=now(),done=false,chunks={},total=0,stage=0}
 end
 local qaw,err=qcr(qs)
-return{async=false,done=true,body=qaw,err=err}
+return{kind="sync",done=true,body=qaw,err=err}
 end
 qsz.qnPoll=function(req)
 if not req then return true,nil,"request failed"end
 if req.done then return true,req.body,req.err end
+if req.kind=="sync"then req.done=true return true,req.body,req.err end
 local h=req.h
 if not h then req.done=true req.err="request failed" return true,nil,req.err end
-local ok,done=pcall(h.isDone)
-if not ok then req.done=true req.err=tostring(done) return true,nil,req.err end
-if not done then
-if now()-req.start>4 then
+if now()-req.start>5 then
 pcall(h.close)
-req.done=true req.err=TR("request timed out","请求超时")
+req.done=true
+req.err=TR("request timed out","请求超时")
 return true,nil,req.err
+end
+if req.kind=="oc"then
+if req.stage==0 then
+local ok,ready=pcall(h.finishConnect)
+if not ok then
+pcall(h.close)
+req.done=true
+req.err=tostring(ready)
+return true,nil,req.err
+end
+if not ready then return false,nil,nil end
+req.stage=1
+local okr,code=pcall(h.response)
+if okr and type(code)=="number"then
+req.code=code
+if code<200 or code>=300 then
+pcall(h.close)
+req.done=true
+req.err="HTTP "..tostring(code)
+return true,nil,req.err
+end
+end
+end
+for _=1,16 do
+local ok,chunk=pcall(h.read,8192)
+if not ok then
+pcall(h.close)
+req.done=true
+req.err=tostring(chunk)
+return true,nil,req.err
+end
+if chunk==nil then
+pcall(h.close)
+local body=table.concat(req.chunks or{})
+req.done=true
+if body==""then req.err=TR("no response","无响应") return true,nil,req.err end
+req.body=body
+return true,body,nil
+end
+if chunk==""then break end
+req.chunks[#req.chunks+1]=chunk
+req.total=(req.total or 0)+#chunk
+if req.total>200000 then
+pcall(h.close)
+req.done=true
+req.err="response too large"
+return true,nil,req.err
+end
 end
 return false,nil,nil
 end
+local ok,done=pcall(h.isDone)
+if not ok then req.done=true req.err=tostring(done) return true,nil,req.err end
+if not done then return false,nil,nil end
 local ok2,er=pcall(h.getError)
 if ok2 and er and er~=""then
 pcall(h.close)
@@ -1779,12 +1850,18 @@ if req then req.done=true end
 end
 qsz.qnLeave=function(code,pid)
 local it=fd("internet")
-if it and it.requestAsync then
+if not it then return end
 local qhf=tostring(qau or""):gsub("/+$","")
-if qhf~=""then
-pcall(it.requestAsync,qhf.."/api?op=leave&code="..code.."&pid="..pid,false,{["User-Agent"]="MiniOS-TankWar/1.11",["Cache-Control"]="no-cache"})
-else
-pcall(qcr,"op=leave&code="..code.."&pid="..pid)
+if qhf==""then return end
+local url=qhf.."/api?op=leave&code="..code.."&pid="..pid
+local hdr={["User-Agent"]="MiniOS-TankWar/1.12",["Cache-Control"]="no-cache"}
+if it.requestAsync then
+pcall(it.requestAsync,url,false,hdr)
+elseif it.request then
+local ok,h=pcall(it.request,url,false,hdr)
+if ok and h then
+qsz.qleaveH=qsz.qleaveH or{}
+qsz.qleaveH[#qsz.qleaveH+1]={h=h,t=now()}
 end
 else
 pcall(qcr,"op=leave&code="..code.."&pid="..pid)
