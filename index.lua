@@ -79,9 +79,9 @@ return {
     deps = {},
   },
   g3d = {
-    ver = "1.0",
-    desc = "software 3D engine library (global G3D, adds g3d demo command): DOOM-style raycasting with textured walls, floor/ceiling gradients, billboard sprites, wall z-buffer, sliding collision, minimap, plus 3D camera projection, mesh/polygon fill, wireframe drawing and built-in textures; monochrome/low-depth fallback",
-    desc_zh = "软件 3D 引擎库（全局 G3D，新增 g3d 演示命令）：DOOM 风格光线投射（纹理墙、天地渐变、广告牌精灵、深度缓冲、滑动碰撞、小地图），以及 3D 相机投影、网格/多边形填充、线框绘制与内置纹理；支持单色/低色深降级",
+    ver = "1.1",
+    desc = "software 3D engine library (global G3D, adds g3d demo command): optimized DOOM-style raycaster (cached pre-shaded textures/backgrounds, textured walls, gradients, z-buffered sprites, sliding collision, look up/down, raycast/line-of-sight queries, runtime tile edits, minimap with sprite markers), true-3D camera projection, mesh primitives (cube/pyramid/plane), near-plane clipping, backface culling, built-in textures and monochrome fallback",
+    desc_zh = "软件 3D 引擎库（全局 G3D，新增 g3d 演示命令）：优化版 DOOM 风格光线投射（预计算光照纹理/背景缓存、纹理墙、天地渐变、深度遮挡精灵、滑动碰撞、上下视角、射线/视线查询、运行时地图修改、带精灵标记的小地图），以及 3D 相机投影、网格图元（立方体/金字塔/平面）、近平面裁剪、背面剔除、内置纹理与单色降级",
     file = "pkgs/g3d.lua",
     deps = { "ui" },
   },

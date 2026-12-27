@@ -584,8 +584,8 @@ generic 3D projection/mesh drawing. Requires `ui`.
 
 ```
 g3d          # playable raycasting demo: W/S move, Left/Right turn, A/D strafe,
-             # M minimap, R reset, F1 help, Q/F9 quit
-g3d model    # rotating filled/wireframe cube demo (true 3D mesh projection)
+             # Z/X look down/up, M minimap, R reset, F1 help, Q/F9 quit
+g3d model    # rotating filled/wireframe cube/pyramid demo (M switches model)
 g3d help     # API summary
 ```
 
@@ -602,6 +602,11 @@ local engine = G3D.newRaycaster({
   fov = 66, radius = 0.24, speed = 3.0,
   -- optional: solid = { ["#"] = true } or walkable = { ["."] = true }
   -- optional colors: ceilDark/ceilLight/floorLight/floorDark
+  -- optional lighting: lightBoost=1.28, lightFalloff=0.11,
+  --                     minLight=0.30, sideShade=0.72,
+  --                     spriteBrightness=1.12, spriteFalloff=0.09,
+  --                     minSpriteLight=0.42
+  look = 0,                                    -- vertical look offset (-0.45..0.45)
 })
 ```
 
@@ -611,14 +616,27 @@ Methods:
   textured walls with DDA + lighting, billboard sprites occluded by a per-column
   wall depth buffer. `opts.mono` forces monochrome char rendering (defaults to
   `UI.mono()` when available); `opts.sprites = false` skips sprites;
-  `opts.noBackground = true` leaves ceiling/floor untouched.
+  `opts.noBackground = true` leaves ceiling/floor untouched. v1.1 caches
+  pre-shaded texture levels (`G3D.shadedLevel`) and background gradients so the
+  wall/sprite inner loops do table lookups instead of per-cell shading math.
 - `engine:move(forward, strafe, dt)` — move relative to view direction with
   sliding collision (axis-separated checks).
 - `engine:turn(delta)` — rotate camera and rebuild view plane.
 - `engine:setPose(x, y, dir)` — teleport/reset camera.
+- `engine:setLook(value)` — vertical look offset in fractions of screen height
+  (`-0.45..0.45`; positive looks up). Also accepted as `opts.look` or
+  `render(..., { look = ... })`.
+- `engine:setTile(tx, ty, ch)` — change a map cell at runtime (doors,
+  destructible walls, pickups, ...). Returns `true` on success.
+- `engine:castRay(px, py, rayDirX, rayDirY, maxDist)` -> `distance, side, tile,
+  mapX, mapY, hit` — DDA ray query in world space; `rayDir` is normalized
+  automatically. Useful for shooting, AI and triggers.
+- `engine:lineOfSight(x1, y1, x2, y2)` — `true` when no solid cell blocks the
+  segment between two world points.
 - `engine:isSolid(tx, ty)`, `engine:blocked(x, y)` — grid queries.
 - `engine:drawMinimap(canvas, W, H, { cell = 1, x = ..., y = ... })` — opaque
-  top-right minimap with walls, floor and player arrow.
+  top-right minimap with walls, floor, orange `*` sprite markers and the player
+  arrow (`opts.sprites = false` hides sprite markers).
 
 ### Textures and sprites
 
@@ -627,19 +645,30 @@ texture from equal-length rows of characters. `opts.base` is the base RGB color
 (characters are shaded by a brightness tone table); `opts.colors` maps specific
 characters to explicit RGB colors. Spaces are transparent in sprites.
 
+`G3D.shadedLevel(tex, level[, bgFactor])` returns cached `(fgRows, bgRows)` 2D
+color tables for a quantized light level `1..8`; the raycaster uses this
+automatically and apps can reuse it for custom renderers.
+
 Built-ins: `G3D.textures.brick`, `.stone`, `.metal`, `.tech`, `.wood`;
 `G3D.sprites.torch`, `.barrel`, `.pillar`, `.goblin`.
 
 ### True 3D projection and meshes
 
 - `G3D.camera3d({ x, y, z, yaw, pitch, fov, cellAspect })`
+- `G3D.toView(cam, x, y, z)` -> camera-space `x, y, z`
+- `G3D.projectView(cam, x1, y2, z2, W, H)` -> `sx, sy, depth` or `nil`
 - `G3D.project(cam, x, y, z, W, H)` -> `sx, sy, depth` or `nil` if behind camera
 - `G3D.drawLine(g, x1, y1, x2, y2, ch, fg, bg, W, H)`
 - `G3D.fillPoly(g, pts, ch, fg, bg, W, H)`
-- `G3D.meshCube(size)` -> `{ verts = {...}, faces = {...}, edges = {...} }`
+- `G3D.meshCube(size)`, `G3D.meshPyramid(size)`, `G3D.meshPlane(size, y)`
+  -> `{ verts = {...}, faces = {...}, edges = {...} }` (outward-facing winding)
 - `G3D.drawMesh(g, mesh, cam, W, H, opts)` — painter-sorted filled faces with
   per-face lighting and outlines (`opts.fill = false` for wireframe;
-  `opts.color`, `opts.edgeColor`, `opts.edgeChar`, `opts.light`).
+  `opts.color`, `opts.edgeColor`, `opts.edgeChar`, `opts.light`). v1.1 adds
+  near-plane polygon/edge clipping (`opts.near`, default `0.12`) so meshes
+  crossing the camera plane no longer pop out, and optional backface culling via
+  `opts.cull = true` (expects counter-clockwise outward faces, like the built-in
+  primitives).
 
 Color helpers: `G3D.rgb(r, g, b)`, `G3D.shade(color, factor)`,
 `G3D.mix(color1, color2, t)`.

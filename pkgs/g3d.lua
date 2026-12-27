@@ -1,4 +1,4 @@
--- g3d 1.0 - MiniOS software 3D engine library: DOOM-style raycasting world (textured walls, floor/ceiling, billboard sprites, depth buffer, collision, camera), 3D vector/mesh projection and terminal drawing helpers (adds: g3d; deps: ui)
+-- g3d 1.1 - MiniOS software 3D engine library: DOOM-style raycasting world (textured walls, floor/ceiling, billboard sprites, depth buffer, collision, camera, look up/down, ray queries, dynamic tiles), cached lighting, true-3D projection/mesh drawing with near-plane clipping/culling, built-in textures and demos (adds: g3d; deps: ui)
 -- Usage: g3d [play|model|help]   Library: global G3D (see docs/API.md)
 
 G3D = G3D or {}
@@ -73,6 +73,44 @@ function G3D.mix(c1, c2, t)
   local g2 = (c2 / 256) % 256
   local b2 = c2 % 256
   return G3D.rgb(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t)
+end
+
+-- Cached pre-shaded copies of a texture for quantized light levels 1..8.
+-- Returns (fgRows, bgRows), both [y][x] tables of 0xRRGGBB numbers. Rendering
+-- thousands of wall/sprite cells can then use table lookups instead of
+-- recomputing G3D.shade() for every cell on every frame.
+function G3D.shadedLevel(tex, level, bgFactor)
+  level = floor(level + 0.5)
+  if level < 1 then level = 1 elseif level > 8 then level = 8 end
+  bgFactor = bgFactor or 0.28
+  local key = level * 100 + floor(bgFactor * 100 + 0.5)
+  local cache = tex._shaded
+  if not cache then cache = {}; tex._shaded = cache end
+  local entry = cache[key]
+  if entry then return entry[1], entry[2] end
+  local f = level / 8
+  local bf = f * bgFactor
+  local fgRows, bgRows = {}, {}
+  for y = 1, tex.h do
+    local colors = tex.colors[y]
+    local fg, bg = {}, {}
+    for x = 1, tex.w do
+      local c = colors[x]
+      local r = (c / 65536) % 256
+      local gg = (c / 256) % 256
+      local b = c % 256
+      local fr = floor(r * f); if fr > 255 then fr = 255 end
+      local fg2 = floor(gg * f); if fg2 > 255 then fg2 = 255 end
+      local fb = floor(b * f); if fb > 255 then fb = 255 end
+      fg[x] = fr * 65536 + fg2 * 256 + fb
+      local br = floor(r * bf); local bgg = floor(gg * bf); local bb = floor(b * bf)
+      bg[x] = br * 65536 + bgg * 256 + bb
+    end
+    fgRows[y] = fg
+    bgRows[y] = bg
+  end
+  cache[key] = { fgRows, bgRows }
+  return fgRows, bgRows
 end
 
 -- ---------------------------------------------------------------------------
@@ -251,7 +289,16 @@ function G3D.newRaycaster(opts)
     cellAspect = opts.cellAspect or 2.2,
     mono = opts.mono,
     spritesVisible = opts.spritesVisible ~= false,
+    look = opts.look or 0,
+    lightBoost = opts.lightBoost or 1.28,
+    lightFalloff = opts.lightFalloff or 0.11,
+    minLight = opts.minLight or 0.30,
+    sideShade = opts.sideShade or 0.72,
+    spriteBrightness = opts.spriteBrightness or 1.12,
+    spriteFalloff = opts.spriteFalloff or 0.09,
+    minSpriteLight = opts.minSpriteLight or 0.42,
     _zbuf = {},
+    _order = {},
   }
   setmetatable(self, { __index = G3D.Raycaster })
   self:updateCamera()
@@ -277,6 +324,83 @@ end
 function G3D.Raycaster.turn(self, delta)
   self.dir = (self.dir or 0) + delta
   self:updateCamera()
+end
+
+-- Vertical look offset, in fractions of screen height (-0.45..0.45).
+-- Positive values look up (horizon moves down); negative values look down.
+function G3D.Raycaster.setLook(self, look)
+  look = tonumber(look) or 0
+  if look < -0.45 then look = -0.45 elseif look > 0.45 then look = 0.45 end
+  self.look = look
+  return self
+end
+
+-- Change a map cell at runtime (doors, destructible walls, pickups, ...).
+function G3D.Raycaster.setTile(self, tx, ty, ch)
+  tx, ty = floor(tx), floor(ty)
+  if tx < 0 or ty < 0 or tx >= self.mapW or ty >= self.mapH then return false end
+  local row = self.map[ty + 1] or ""
+  if #row < self.mapW then row = row .. string.rep(" ", self.mapW - #row) end
+  ch = tostring(ch or "."):sub(1, 1)
+  self.map[ty + 1] = row:sub(1, tx) .. ch .. row:sub(tx + 2)
+  return true
+end
+
+-- Cast one ray in world space (rayDir is normalized automatically).
+-- Returns distance, side (0/1), tile char, hit mapX/mapY (0-based), hit boolean.
+function G3D.Raycaster.castRay(self, px, py, rayDirX, rayDirY, maxDist)
+  local len = sqrt(rayDirX * rayDirX + rayDirY * rayDirY)
+  if len < 1e-9 then return 0, 0, nil, floor(px), floor(py), false end
+  rayDirX, rayDirY = rayDirX / len, rayDirY / len
+  local maxD = maxDist or self.maxDist or 96
+  local mapX, mapY = floor(px), floor(py)
+  local deltaX = rayDirX == 0 and 1e30 or abs(1 / rayDirX)
+  local deltaY = rayDirY == 0 and 1e30 or abs(1 / rayDirY)
+  local stepX, stepY, sideX, sideY
+  if rayDirX < 0 then
+    stepX = -1
+    sideX = (px - mapX) * deltaX
+  else
+    stepX = 1
+    sideX = (mapX + 1 - px) * deltaX
+  end
+  if rayDirY < 0 then
+    stepY = -1
+    sideY = (py - mapY) * deltaY
+  else
+    stepY = 1
+    sideY = (mapY + 1 - py) * deltaY
+  end
+  local side = 0
+  local limit = floor(maxD * 4 + 8)
+  for _ = 1, limit do
+    if sideX < sideY then
+      sideX = sideX + deltaX
+      mapX = mapX + stepX
+      side = 0
+    else
+      sideY = sideY + deltaY
+      mapY = mapY + stepY
+      side = 1
+    end
+    local dist
+    if side == 0 then dist = sideX - deltaX else dist = sideY - deltaY end
+    if dist > maxD then break end
+    if self:isSolid(mapX, mapY) then
+      local row = self.map[mapY + 1] or ""
+      return dist, side, row:sub(mapX + 1, mapX + 1), mapX, mapY, true
+    end
+  end
+  return maxD, side, nil, mapX, mapY, false
+end
+
+-- True when nothing solid blocks the segment between two world points.
+function G3D.Raycaster.lineOfSight(self, x1, y1, x2, y2)
+  local dx, dy = x2 - x1, y2 - y1
+  local len = sqrt(dx * dx + dy * dy)
+  if len < 1e-6 then return true end
+  local dist, _, _, _, _, hit = self:castRay(x1, y1, dx, dy, len)
+  return (not hit) or dist >= len - 0.02
 end
 
 function G3D.Raycaster.isSolid(self, tx, ty)
@@ -326,28 +450,55 @@ function G3D.Raycaster.render(self, g, W, H, opts)
   local dirX, dirY, planeX, planeY = self.dirX, self.dirY, self.planeX, self.planeY
   local posX, posY = self.posX, self.posY
   local zbuf = self._zbuf
-  local center = H / 2 + 0.5
+  local map, mapW, mapH = self.map, self.mapW, self.mapH
+  local solid, walkable = self.solid, self.walkable
+  local textures, fallbackTex = self.textures, self.fallbackTex
+  local setCell, setBg, setFg = g.set, g.setBackground, g.setForeground
+  local fill = g.fill
+  local maxSteps = self.maxDist or 96
+  local look = opts.look or self.look or 0
+  if look < -0.45 then look = -0.45 elseif look > 0.45 then look = 0.45 end
+  local shift = floor(look * H + 0.5)
+  local center = H / 2 + 0.5 + shift
+  local lightBoost = self.lightBoost or 1.28
+  local lightFalloff = self.lightFalloff or 0.11
+  local minLight = self.minLight or 0.30
+  local sideShade = self.sideShade or 0.72
 
-  -- Ceiling / floor gradient bands (fast row fills)
+  -- Ceiling / floor gradient bands (cached colors, fast row fills)
   if not opts.noBackground then
-    local horizon = floor(H / 2)
-    for y = 1, horizon do
-      local t = (y - 1) / max(1, horizon - 1)
-      local col = mono and 0 or G3D.mix(self.ceilDark, self.ceilLight, t * t)
-      g.setBackground(col)
-      g.setForeground(col)
-      if g.fill then g.fill(1, y, W, 1, " ") else for x = 1, W do g.set(x, y, " ") end end
+    local horizon = floor(H / 2 + shift)
+    if horizon < 0 then horizon = 0 elseif horizon > H then horizon = H end
+    local cache = self._bgCache
+    if (not cache) or cache.W ~= W or cache.H ~= H or cache.mono ~= mono or cache.horizon ~= horizon
+      or cache.c0 ~= self.ceilDark or cache.c1 ~= self.ceilLight
+      or cache.f0 ~= self.floorLight or cache.f1 ~= self.floorDark then
+      local cols = {}
+      for y = 1, horizon do
+        local t = (y - 1) / max(1, horizon - 1)
+        cols[y] = mono and 0 or G3D.mix(self.ceilDark, self.ceilLight, t * t)
+      end
+      for y = horizon + 1, H do
+        local t = (y - horizon - 1) / max(1, H - horizon - 1)
+        cols[y] = mono and 0 or G3D.mix(self.floorLight, self.floorDark, t ^ 0.85)
+      end
+      cache = {
+        W = W, H = H, mono = mono, horizon = horizon,
+        c0 = self.ceilDark, c1 = self.ceilLight, f0 = self.floorLight, f1 = self.floorDark,
+        cols = cols,
+      }
+      self._bgCache = cache
     end
-    for y = horizon + 1, H do
-      local t = (y - horizon - 1) / max(1, H - horizon - 1)
-      local col = mono and 0 or G3D.mix(self.floorLight, self.floorDark, t ^ 0.85)
-      g.setBackground(col)
-      g.setForeground(col)
-      if g.fill then g.fill(1, y, W, 1, " ") else for x = 1, W do g.set(x, y, " ") end end
+    local cols = cache.cols
+    for y = 1, H do
+      local col = cols[y]
+      setBg(col)
+      setFg(col)
+      if fill then fill(1, y, W, 1, " ") else for x = 1, W do setCell(x, y, " ") end end
     end
   end
 
-  -- DDA raycast every screen column
+  -- DDA raycast every screen column (inlined solid check + cached shading)
   for x = 0, W - 1 do
     local cameraX = 2 * (x + 0.5) / W - 1
     local rayDirX = dirX + planeX * cameraX
@@ -370,8 +521,8 @@ function G3D.Raycaster.render(self, g, W, H, opts)
       stepY = 1
       sideY = (mapY + 1 - posY) * deltaY
     end
-    local hit, side, steps = false, 0, 0
-    while not hit and steps < self.maxDist do
+    local hit, side, steps, hitCh = false, 0, 0, nil
+    while not hit and steps < maxSteps do
       if sideX < sideY then
         sideX = sideX + deltaX
         mapX = mapX + stepX
@@ -381,7 +532,21 @@ function G3D.Raycaster.render(self, g, W, H, opts)
         mapY = mapY + stepY
         side = 1
       end
-      if self:isSolid(mapX, mapY) then hit = true end
+      if mapX < 0 or mapY < 0 or mapX >= mapW or mapY >= mapH then
+        hit = true
+      else
+        local row = map[mapY + 1] or ""
+        local ch = row:sub(mapX + 1, mapX + 1)
+        if ch == "" then
+          hit = true
+        elseif solid then
+          if solid[ch] then hit = true; hitCh = ch end
+        elseif walkable then
+          if not walkable[ch] then hit = true; hitCh = ch end
+        elseif ch ~= "." then
+          hit = true; hitCh = ch
+        end
+      end
       steps = steps + 1
     end
     if not hit then
@@ -398,9 +563,7 @@ function G3D.Raycaster.render(self, g, W, H, opts)
       local drawStart = max(1, first)
       local drawEnd = min(H, first + lineH - 1)
       if drawEnd >= drawStart then
-        local row = self.map[mapY + 1] or ""
-        local tile = row:sub(mapX + 1, mapX + 1)
-        local tex = self.textures[tile] or self.fallbackTex
+        local tex = textures[hitCh or ""] or fallbackTex
         local tw, th = tex.w, tex.h
         local wallX
         if side == 0 then wallX = posY + perp * rayDirY else wallX = posX + perp * rayDirX end
@@ -408,29 +571,29 @@ function G3D.Raycaster.render(self, g, W, H, opts)
         local texX = floor(wallX * tw) + 1
         if texX < 1 then texX = 1 elseif texX > tw then texX = tw end
         if (side == 0 and rayDirX > 0) or (side == 1 and rayDirY < 0) then texX = tw - texX + 1 end
-        local bright = 1.28 - perp * 0.11
-        if side == 1 then bright = bright * 0.72 end
-        if bright < 0.30 then bright = 0.30 elseif bright > 1 then bright = 1 end
-        -- Quantize lighting a little for a retro look
-        bright = floor(bright * 8 + 0.5) / 8
-        if bright < 0.25 then bright = 0.25 end
+        local fgRows, bgRows
+        if not mono then
+          local bright = lightBoost - perp * lightFalloff
+          if side == 1 then bright = bright * sideShade end
+          if bright < minLight then bright = minLight elseif bright > 1 then bright = 1 end
+          local level = floor(bright * 8 + 0.5)
+          if level < 1 then level = 1 elseif level > 8 then level = 8 end
+          fgRows, bgRows = G3D.shadedLevel(tex, level, 0.28)
+        else
+          setBg(0)
+          setFg(side == 1 and 0x9A9A9A or 0xFFFFFF)
+        end
+        local chars, monoChars = tex.chars, tex.mono
+        local sx = x + 1
         for y = drawStart, drawEnd do
           local ty = floor(((y - top) / lineH) * th) + 1
           if ty < 1 then ty = 1 elseif ty > th then ty = th end
-          local ch = tex.chars[ty][texX]
           if mono then
-            local mch = tex.mono[ty][texX] or ch
-            local fg = side == 1 and 0x9A9A9A or 0xFFFFFF
-            g.setBackground(0)
-            g.setForeground(fg)
-            g.set(x + 1, y, mch)
+            setCell(sx, y, monoChars[ty][texX] or chars[ty][texX])
           else
-            local base = tex.colors[ty][texX]
-            local fg = G3D.shade(base, bright)
-            local bg = G3D.shade(base, bright * 0.28)
-            g.setBackground(bg)
-            g.setForeground(fg)
-            g.set(x + 1, y, ch)
+            setBg(bgRows[ty][texX])
+            setFg(fgRows[ty][texX])
+            setCell(sx, y, chars[ty][texX])
           end
         end
       end
@@ -439,8 +602,12 @@ function G3D.Raycaster.render(self, g, W, H, opts)
 
   -- Billboard sprites (far to near, occluded by the wall z-buffer)
   if opts.sprites ~= false and self.spritesVisible and #self.sprites > 0 then
-    local order = {}
-    for i = 1, #self.sprites do order[i] = self.sprites[i] end
+    local sprites = self.sprites
+    local n = #sprites
+    local order = self._order
+    if not order then order = {}; self._order = order end
+    for i = 1, n do order[i] = sprites[i] end
+    for i = n + 1, #order do order[i] = nil end
     table.sort(order, function(a, b)
       local adx, ady = a.x - posX, a.y - posY
       local bdx, bdy = b.x - posX, b.y - posY
@@ -450,15 +617,19 @@ function G3D.Raycaster.render(self, g, W, H, opts)
     if abs(det) > 1e-6 then
       local invDet = 1 / det
       local aspect = self.cellAspect or 2.2
-      for _, sp in ipairs(order) do
+      local sprBright = self.spriteBrightness or 1.12
+      local sprFall = self.spriteFalloff or 0.09
+      local minSpr = self.minSpriteLight or 0.42
+      for oi = 1, n do
+        local sp = order[oi]
         local rx, ry = sp.x - posX, sp.y - posY
         local transformX = invDet * (dirY * rx - dirX * ry)
         local transformY = invDet * (-planeY * rx + planeX * ry)
-        if transformY > 0.15 and transformY < (self.maxDist or 96) then
+        if transformY > 0.15 and transformY < maxSteps then
           local tex = sp.texture
           if not tex then
             local key = sp.tex or sp.sprite or "torch"
-            tex = G3D.sprites[key] or self.textures[key]
+            tex = G3D.sprites[key] or textures[key]
           end
           if tex then
             local full = H / transformY
@@ -472,33 +643,38 @@ function G3D.Raycaster.render(self, g, W, H, opts)
             local top = spriteBottom - sh
             local screenX = (W / 2) * (1 + transformX / transformY)
             local left = floor(screenX - sw / 2)
-            local bright = 1.12 - transformY * 0.09
-            if sp.glow then bright = 1.05 end
-            if bright < 0.42 then bright = 0.42 elseif bright > 1 then bright = 1 end
             local texW, texH = tex.w, tex.h
+            local chars, alphaRows, monoChars = tex.chars, tex.alpha, tex.mono
+            local fgRows, bgRows
+            if mono then
+              setBg(0)
+              setFg(sp.glow and 0xFFFFFF or 0xCFCFCF)
+            else
+              local bright = sprBright - transformY * sprFall
+              if sp.glow then bright = 1.05 end
+              if bright < minSpr then bright = minSpr elseif bright > 1 then bright = 1 end
+              local level = floor(bright * 8 + 0.5)
+              if level < 1 then level = 1 elseif level > 8 then level = 8 end
+              fgRows, bgRows = G3D.shadedLevel(tex, level, 0.24)
+            end
             for sx = 0, sw - 1 do
               local cx = left + sx
               if cx >= 0 and cx < W and zbuf[cx + 1] > transformY + 0.04 then
                 local tx = floor((sx + 0.5) / sw * texW) + 1
                 if tx < 1 then tx = 1 elseif tx > texW then tx = texW end
+                local cellX = cx + 1
                 for sy = 0, sh - 1 do
                   local cy = floor(top + sy + 0.5)
                   if cy >= 1 and cy <= H then
                     local ty = floor((sy + 0.5) / sh * texH) + 1
                     if ty < 1 then ty = 1 elseif ty > texH then ty = texH end
-                    if tex.alpha[ty][tx] then
-                      local ch = tex.chars[ty][tx]
+                    if alphaRows[ty][tx] then
                       if mono then
-                        g.setBackground(0)
-                        g.setForeground(sp.glow and 0xFFFFFF or 0xCFCFCF)
-                        g.set(cx + 1, cy, tex.mono[ty][tx] or ch)
+                        setCell(cellX, cy, monoChars[ty][tx] or chars[ty][tx])
                       else
-                        local base = tex.colors[ty][tx]
-                        local fg = G3D.shade(base, bright)
-                        local bg = G3D.shade(base, bright * 0.24)
-                        g.setBackground(bg)
-                        g.setForeground(fg)
-                        g.set(cx + 1, cy, ch)
+                        setBg(bgRows[ty][tx])
+                        setFg(fgRows[ty][tx])
+                        setCell(cellX, cy, chars[ty][tx])
                       end
                     end
                   end
@@ -547,6 +723,21 @@ function G3D.Raycaster.drawMinimap(self, g, W, H, opts)
     end
   end
   local px, py = floor(self.posX), floor(self.posY)
+  if opts.sprites ~= false and self.sprites and #self.sprites > 0 then
+    for i = 1, #self.sprites do
+      local sp = self.sprites[i]
+      local tx, ty = floor(sp.x), floor(sp.y)
+      if not (tx == px and ty == py) then
+        local gx = ox + tx * cell + floor((cell - 1) / 2)
+        local gy = oy + ty * cell + floor((cell - 1) / 2)
+        if gx >= 1 and gy >= 1 and gx <= W and gy <= H then
+          g.setBackground(0x18222C)
+          g.setForeground(0xFFB347)
+          g.set(gx, gy, "*")
+        end
+      end
+    end
+  end
   local ax, ay = self.dirX or cos(self.dir), self.dirY or sin(self.dir)
   local arrow
   if abs(ax) > abs(ay) then arrow = ax > 0 and ">" or "<" else arrow = ay > 0 and "v" or "^" end
@@ -570,7 +761,8 @@ function G3D.camera3d(opts)
   }
 end
 
-function G3D.project(cam, x, y, z, W, H)
+-- Transform a world point into camera/view space (x right, y up, z forward).
+function G3D.toView(cam, x, y, z)
   local dx, dy, dz = x - cam.x, y - cam.y, z - cam.z
   local cy, sy = cos(cam.yaw or 0), sin(cam.yaw or 0)
   local x1 = dx * cy + dz * sy
@@ -578,12 +770,22 @@ function G3D.project(cam, x, y, z, W, H)
   local cp, sp = cos(cam.pitch or 0), sin(cam.pitch or 0)
   local y2 = dy * cp - z1 * sp
   local z2 = dy * sp + z1 * cp
+  return x1, y2, z2
+end
+
+-- Project a view-space point to 1-based screen coordinates.
+function G3D.projectView(cam, x1, y2, z2, W, H)
   if z2 <= 0.08 then return nil end
   local focal = (W / 2) / tan((cam.fov or 70) * PI / 360)
   local aspect = cam.cellAspect or 2.2
   local sx = floor(W / 2 + 0.5 + x1 * focal / z2)
   local sy = floor(H / 2 + 0.5 - y2 * focal / aspect / z2)
   return sx, sy, z2
+end
+
+function G3D.project(cam, x, y, z, W, H)
+  local x1, y2, z2 = G3D.toView(cam, x, y, z)
+  return G3D.projectView(cam, x1, y2, z2, W, H)
 end
 
 function G3D.drawLine(g, x1, y1, x2, y2, ch, fg, bg, W, H)
@@ -647,6 +849,7 @@ function G3D.fillPoly(g, pts, ch, fg, bg, W, H)
   end
 end
 
+-- Cube with outward-facing (counter-clockwise) faces, suitable for opts.cull.
 function G3D.meshCube(size)
   local s = (size or 1) / 2
   return {
@@ -655,9 +858,9 @@ function G3D.meshCube(size)
       { -s, -s, s }, { s, -s, s }, { s, s, s }, { -s, s, s },
     },
     faces = {
-      { 1, 2, 3, 4 }, { 5, 8, 7, 6 },
-      { 1, 5, 6, 2 }, { 4, 3, 7, 8 },
-      { 1, 4, 8, 5 }, { 2, 6, 7, 3 },
+      { 1, 4, 3, 2 }, { 5, 6, 7, 8 },
+      { 1, 2, 6, 5 }, { 4, 8, 7, 3 },
+      { 1, 5, 8, 4 }, { 2, 3, 7, 6 },
     },
     edges = {
       { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 },
@@ -667,45 +870,125 @@ function G3D.meshCube(size)
   }
 end
 
+-- Pyramid with a square base (y = -s) and apex (y = +s).
+function G3D.meshPyramid(size)
+  local s = (size or 1) / 2
+  return {
+    verts = {
+      { -s, -s, -s }, { s, -s, -s }, { s, -s, s }, { -s, -s, s },
+      { 0, s, 0 },
+    },
+    faces = {
+      { 2, 1, 5 }, { 3, 2, 5 }, { 4, 3, 5 }, { 1, 4, 5 },
+      { 1, 2, 3, 4 },
+    },
+    edges = {
+      { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 },
+      { 1, 5 }, { 2, 5 }, { 3, 5 }, { 4, 5 },
+    },
+  }
+end
+
+-- Flat square plane on y (default 0), facing up.
+function G3D.meshPlane(size, y)
+  local s = (size or 1) / 2
+  local yy = y or 0
+  return {
+    verts = {
+      { -s, yy, -s }, { s, yy, -s }, { s, yy, s }, { -s, yy, s },
+    },
+    faces = { { 1, 4, 3, 2 } },
+    edges = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 } },
+  }
+end
+
 function G3D.drawMesh(g, mesh, cam, W, H, opts)
   opts = opts or {}
   W = floor(W or 80)
   H = floor(H or 25)
+  local near = opts.near or 0.12
+  local focal = (W / 2) / tan((cam.fov or 70) * PI / 360)
+  local focalY = focal / (cam.cellAspect or 2.2)
   local verts = mesh.verts or {}
-  local proj = {}
+  local view = {}
   for i = 1, #verts do
     local v = verts[i]
-    local sx, sy, z = G3D.project(cam, v[1], v[2], v[3], W, H)
-    if sx then proj[i] = { x = sx, y = sy, z = z } end
+    local x1, y2, z2 = G3D.toView(cam, v[1], v[2], v[3])
+    view[i] = { x = x1, y = y2, z = z2 }
+  end
+  local function toScreen(p)
+    local sx = floor(W / 2 + 0.5 + p.x * focal / p.z)
+    local sy = floor(H / 2 + 0.5 - p.y * focalY / p.z)
+    return sx, sy, p.z
+  end
+  local function clipNear(poly)
+    local out = {}
+    local n = #poly
+    for i = 1, n do
+      local a = poly[i]
+      local b = poly[i % n + 1]
+      local ain = a.z >= near
+      local bin = b.z >= near
+      if ain then out[#out + 1] = a end
+      if ain ~= bin then
+        local t = (near - a.z) / (b.z - a.z)
+        out[#out + 1] = { x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = near }
+      end
+    end
+    return out
   end
   local light = opts.light or { x = 0.35, y = 0.75, z = 0.55 }
   local ll = sqrt(light.x * light.x + light.y * light.y + light.z * light.z)
   if ll > 1e-6 then light = { x = light.x / ll, y = light.y / ll, z = light.z / ll } end
   local baseColor = opts.color or 0x9FB4D0
   local fill = opts.fill ~= false
+  local cull = opts.cull == true
 
   if fill and mesh.faces and #mesh.faces > 0 then
     local list = {}
-    for fi, face in ipairs(mesh.faces) do
-      local pts, zsum, cnt, ok = {}, 0, 0, true
-      for _, vi in ipairs(face) do
-        local q = proj[vi]
-        if not q then ok = false break end
-        pts[#pts + 1] = { x = q.x, y = q.y }
-        zsum = zsum + q.z
-        cnt = cnt + 1
-      end
-      if ok and cnt >= 3 then
-        local v1, v2, v3 = verts[face[1]], verts[face[2]], verts[face[3]]
+    for fi = 1, #mesh.faces do
+      local face = mesh.faces[fi]
+      local v1, v2, v3 = verts[face[1]], verts[face[2]], verts[face[3]]
+      if v1 and v2 and v3 then
         local ax, ay, az = v2[1] - v1[1], v2[2] - v1[2], v2[3] - v1[3]
         local bx, by, bz = v3[1] - v1[1], v3[2] - v1[2], v3[3] - v1[3]
         local nx, ny, nz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
         local nl = sqrt(nx * nx + ny * ny + nz * nz)
         if nl > 1e-6 then nx, ny, nz = nx / nl, ny / nl, nz / nl else nx, ny, nz = 0, 1, 0 end
-        local d = nx * light.x + ny * light.y + nz * light.z
-        if d < 0 then d = -d end
-        local b = 0.34 + 0.66 * d
-        list[#list + 1] = { pts = pts, z = zsum / cnt, color = G3D.shade(baseColor, b), b = b, face = face }
+        local skip = false
+        if cull then
+          local cx, cy, cz = 0, 0, 0
+          for i = 1, #face do
+            local w = verts[face[i]]
+            cx = cx + w[1]; cy = cy + w[2]; cz = cz + w[3]
+          end
+          cx, cy, cz = cx / #face, cy / #face, cz / #face
+          if nx * (cam.x - cx) + ny * (cam.y - cy) + nz * (cam.z - cz) <= 0 then skip = true end
+        end
+        if not skip then
+          local poly, allFront = {}, true
+          for i = 1, #face do
+            local q = view[face[i]]
+            if not q then poly = nil break end
+            if q.z < near then allFront = false end
+            poly[#poly + 1] = q
+          end
+          if poly then
+            if not allFront then poly = clipNear(poly) end
+            if #poly >= 3 then
+              local pts, zsum = {}, 0
+              for i = 1, #poly do
+                local sx, sy, z = toScreen(poly[i])
+                pts[#pts + 1] = { x = sx, y = sy }
+                zsum = zsum + z
+              end
+              local d = nx * light.x + ny * light.y + nz * light.z
+              if d < 0 then d = -d end
+              local b = 0.34 + 0.66 * d
+              list[#list + 1] = { pts = pts, z = zsum / #poly, color = G3D.shade(baseColor, b), b = b }
+            end
+          end
+        end
       end
     end
     table.sort(list, function(a, b) return a.z > b.z end)
@@ -726,15 +1009,32 @@ function G3D.drawMesh(g, mesh, cam, W, H, opts)
   elseif mesh.edges then
     local list = {}
     for _, e in ipairs(mesh.edges) do
-      local a, b = proj[e[1]], proj[e[2]]
-      if a and b then list[#list + 1] = { a = a, b = b, z = (a.z + b.z) / 2 } end
+      local a, b = view[e[1]], view[e[2]]
+      if a and b then
+        local ax, ay, az, bx, by, bz
+        local ain, bin = a.z >= near, b.z >= near
+        if ain and bin then
+          ax, ay, az = toScreen(a)
+          bx, by, bz = toScreen(b)
+        elseif ain or bin then
+          local p, q = a, b
+          if not ain then p, q = b, a end
+          local t = (near - p.z) / (q.z - p.z)
+          local clipped = { x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t, z = near }
+          ax, ay, az = toScreen(p)
+          bx, by, bz = toScreen(clipped)
+        end
+        if ax then
+          list[#list + 1] = { ax = ax, ay = ay, bx = bx, by = by, z = (az + bz) / 2 }
+        end
+      end
     end
     table.sort(list, function(a, b) return a.z > b.z end)
     local ch = opts.edgeChar or "#"
     for _, e in ipairs(list) do
       local f = 1.15 - e.z * 0.08
       if f < 0.4 then f = 0.4 elseif f > 1 then f = 1 end
-      G3D.drawLine(g, e.a.x, e.a.y, e.b.x, e.b.y, ch, G3D.shade(opts.color or 0xCFE0FF, f), opts.bg or 0, W, H)
+      G3D.drawLine(g, e.ax, e.ay, e.bx, e.by, ch, G3D.shade(opts.color or 0xCFE0FF, f), opts.bg or 0, W, H)
     end
   end
 end
@@ -841,6 +1141,7 @@ function G3D.demoPlay()
       { TR("  Up / W : move forward       Down / S : move back", "  ↑ / W : 前进             ↓ / S : 后退"), 0xFFFFFF },
       { TR("  Left / Right : turn        A / D : strafe left / right", "  ← / → : 转向             A / D : 左右平移"), 0xFFFFFF },
       { TR("  M : minimap    R : reset position", "  M : 小地图    R : 重置位置"), 0xFFFFFF },
+      { TR("  Z / X : look down / up", "  Z / X : 低头 / 抬头"), 0xFFFFFF },
       { TR("  Q / F9 : quit    F1 / H : toggle this help", "  Q / F9 : 退出    F1 / H : 打开/关闭帮助"), 0xFFFFFF },
       { TR("Library: global G3D (raycaster, textures, mesh projection)", "库接口: 全局 G3D（光线投射、纹理、网格投影）"), 0x9FB4D0 },
       { TR("Try: g3d model (true 3D mesh demo)   g3d help", "试试: g3d model（真 3D 网格演示）  g3d help"), 0x9FB4D0 },
@@ -871,8 +1172,8 @@ function G3D.demoPlay()
       g.setBackground(0x0A0E14)
       g.setForeground(0xCFE0FF)
       if g.fill then g.fill(1, y2, cols, 1, " ") end
-      local hint = TR(" W/S move  Left/Right turn  A/D strafe  M map  R reset  F1 help  Q/F9 quit",
-        " W/S 移动  ←/→ 转向  A/D 平移  M 地图  R 重置  F1 帮助  Q/F9 退出")
+      local hint = TR(" W/S move  ←/→ turn  A/D strafe  Z/X look  M map  F1 help  Q/F9 quit",
+        " W/S 移动  ←/→ 转向  A/D 平移  Z/X 俯仰  M 地图  F1 帮助  Q/F9 退出")
       g.setBackground(0x0A0E14)
       g.setForeground(0xCFE0FF)
       g.set(1, y2, cut(hint, cols))
@@ -918,8 +1219,13 @@ function G3D.demoPlay()
           engine:move(0, 1, 0.14)
         elseif ch == "m" then
           showMap = not showMap
+        elseif ch == "z" then
+          engine:setLook((engine.look or 0) - 0.06)
+        elseif ch == "x" then
+          engine:setLook((engine.look or 0) + 0.06)
         elseif ch == "r" then
           engine:setPose(2.5, 2.5, 0)
+          engine:setLook(0)
         end
         nextFrame = 0
       end
@@ -941,7 +1247,10 @@ function G3D.demoModel()
   if viewH < 8 then viewH = rows end
   local g = UI.canvas and UI.canvas() or realG
   local cam = G3D.camera3d({ x = 0, y = 0.9, z = 3.8, yaw = 0, pitch = -0.22, fov = 68 })
-  local mesh = G3D.meshCube(1.4)
+  local models = { G3D.meshCube(1.4), G3D.meshPyramid(1.4) }
+  local modelNames = { "cube", "pyramid" }
+  local mi = 1
+  local mesh = models[mi]
   local ang = 0.5
   local auto = true
   local pitch = -0.22
@@ -987,7 +1296,7 @@ function G3D.demoModel()
       cam.pitch = pitch
       G3D.drawMesh(g, mesh, cam, cols, viewH, {
         color = 0x8FA8D8, edgeColor = 0xFFFFFF, outline = true, edgeChar = "#",
-        light = { x = 0.35, y = 0.78, z = 0.52 },
+        light = { x = 0.35, y = 0.78, z = 0.52 }, cull = true,
       })
       if rows >= 2 and viewH < rows then
         local y1, y2 = rows - 1, rows
@@ -996,13 +1305,13 @@ function G3D.demoModel()
         if g.fill then g.fill(1, y1, cols, 1, " ") end
         local fpsText = string.format("FPS %.1f", measure(now) or 0)
         local head = TR(" G3D 3D model demo (mesh projection)", " G3D 3D 网格演示（投影 + 多边形填充）")
-          .. " | " .. fpsText .. " | " .. (auto and TR("rotating", "旋转中") or TR("paused", "已暂停"))
+          .. " [" .. modelNames[mi] .. "] | " .. fpsText .. " | " .. (auto and TR("rotating", "旋转中") or TR("paused", "已暂停"))
         g.set(1, y1, cut(head, cols))
         g.setBackground(0x0A0E14)
         g.setForeground(0xCFE0FF)
         if g.fill then g.fill(1, y2, cols, 1, " ") end
-        local hint = TR(" Left/Right: orbit  Up/Down: pitch  Space: pause  R: reset  Q/F9: quit",
-          " ←/→: 旋转视角  ↑/↓: 俯仰  空格: 暂停  R: 重置  Q/F9: 退出")
+        local hint = TR(" ←/→: orbit  ↑/↓: pitch  M: model  Space: pause  R: reset  Q/F9: quit",
+          " ←/→: 旋转  ↑/↓: 俯仰  M: 模型  空格: 暂停  R: 重置  Q/F9: 退出")
         g.set(1, y2, cut(hint, cols))
       end
       if g.flush then g.flush() end
@@ -1029,8 +1338,12 @@ function G3D.demoModel()
         if pitch < -1.0 then pitch = -1.0 end
       elseif ch == " " or c == 32 or k == 57 then
         auto = not auto
+      elseif ch == "m" then
+        mi = mi % #models + 1
+        mesh = models[mi]
       elseif ch == "r" then
-        ang, pitch, auto = 0.5, -0.22, true
+        ang, pitch, auto, mi = 0.5, -0.22, true, 1
+        mesh = models[mi]
       end
       nextFrame = 0
     end
@@ -1043,17 +1356,18 @@ end
 -- Command / entry point
 -- ---------------------------------------------------------------------------
 function G3D.help()
-  W(TR("G3D 1.0 - MiniOS software 3D library (global G3D)\n", "G3D 1.0 - MiniOS 软件 3D 库（全局 G3D）\n"))
+  W(TR("G3D 1.1 - MiniOS software 3D library (global G3D)\n", "G3D 1.1 - MiniOS 软件 3D 库（全局 G3D）\n"))
   W(TR("Usage: g3d [play|model|help]\n", "用法: g3d [play|model|help]\n"))
   W(TR("  g3d        playable DOOM-style raycasting demo\n", "  g3d        可玩的 DOOM 风格光线投射演示\n"))
   W(TR("  g3d model  rotating 3D mesh demo (projection + fill)\n", "  g3d model  旋转 3D 网格演示（投影 + 填充）\n"))
   W(TR("  g3d help   this help\n", "  g3d help   显示本帮助\n"))
   W(TR("Library API (see docs/API.md):\n", "库 API（详见 docs/API.md）：\n"))
   W("  G3D.newRaycaster(opts)  engine:render(g,W,H,opts)  engine:move/turn/setPose\n")
+  W("  engine:setLook(v)  engine:setTile(x,y,ch)  engine:castRay(...)  engine:lineOfSight(...)\n")
   W("  G3D.Raycaster.drawMinimap(engine,g,W,H,opts)  opts.sprites/textures/map\n")
-  W("  G3D.texture(rows,opts)  G3D.textures.*  G3D.sprites.*\n")
-  W("  G3D.camera3d(opts)  G3D.project(cam,x,y,z,W,H)  G3D.drawLine/fillPoly\n")
-  W("  G3D.meshCube(size)  G3D.drawMesh(g,mesh,cam,W,H,opts)\n")
+  W("  G3D.texture(rows,opts)  G3D.textures.*  G3D.sprites.*  G3D.shadedLevel(tex,level)\n")
+  W("  G3D.camera3d(opts)  G3D.toView/project/projectView  G3D.drawLine/fillPoly\n")
+  W("  G3D.meshCube/meshPyramid/meshPlane  G3D.drawMesh(g,mesh,cam,W,H,opts)\n")
   W("  G3D.shade(color,f)  G3D.mix(c1,c2,t)  G3D.rgb(r,g,b)\n")
 end
 
