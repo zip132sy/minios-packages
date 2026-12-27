@@ -78,6 +78,13 @@ return {
     file = "pkgs/fortune.lua",
     deps = {},
   },
+  g3d = {
+    ver = "1.0",
+    desc = "software 3D engine library (global G3D, adds g3d demo command): DOOM-style raycasting with textured walls, floor/ceiling gradients, billboard sprites, wall z-buffer, sliding collision, minimap, plus 3D camera projection, mesh/polygon fill, wireframe drawing and built-in textures; monochrome/low-depth fallback",
+    desc_zh = "软件 3D 引擎库（全局 G3D，新增 g3d 演示命令）：DOOM 风格光线投射（纹理墙、天地渐变、广告牌精灵、深度缓冲、滑动碰撞、小地图），以及 3D 相机投影、网格/多边形填充、线框绘制与内置纹理；支持单色/低色深降级",
+    file = "pkgs/g3d.lua",
+    deps = { "ui" },
+  },
   gomoku = {
     ver = "1.3",
     desc = "five in a row board game against the computer (arrows/WASD, enter, u undo, r restart); seamless changed-cell refresh; monochrome/low-color screen fallback",

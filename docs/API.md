@@ -575,3 +575,74 @@ On real OpenComputers the Esc key may close the screen. Package apps must
 provide an alternative key for every Esc action (for example `q`/`x`,
 Backspace, or `F9`/`F10`). DevKit uses `F9`/`F10` for its editor, snippet
 picker and prompt cancel actions, and `q`/`F9` for workbench views.
+
+## 13. G3D software 3D library (`pkg install g3d`)
+
+`g3d` adds the global `G3D` table and the `g3d` command. It works on top of
+`UI.canvas()` and supports both a DOOM/Wolfenstein-style raycasting world and
+generic 3D projection/mesh drawing. Requires `ui`.
+
+```
+g3d          # playable raycasting demo: W/S move, Left/Right turn, A/D strafe,
+             # M minimap, R reset, F1 help, Q/F9 quit
+g3d model    # rotating filled/wireframe cube demo (true 3D mesh projection)
+g3d help     # API summary
+```
+
+### Raycaster engine
+
+```lua
+local engine = G3D.newRaycaster({
+  map = { "#####", "#...#", "#...#", "#####" }, -- rows of chars; "." is open
+  textures = { ["#"] = G3D.textures.brick },   -- tile char -> texture
+  sprites = {
+    { x = 2.5, y = 2.5, tex = "torch", scale = 0.5, vOffset = 0.34, glow = true },
+  },
+  x = 1.5, y = 1.5, dir = 0,                   -- position + facing angle (radians)
+  fov = 66, radius = 0.24, speed = 3.0,
+  -- optional: solid = { ["#"] = true } or walkable = { ["."] = true }
+  -- optional colors: ceilDark/ceilLight/floorLight/floorDark
+})
+```
+
+Methods:
+
+- `engine:render(canvas, W, H, opts)` — draw ceiling/floor gradient bands,
+  textured walls with DDA + lighting, billboard sprites occluded by a per-column
+  wall depth buffer. `opts.mono` forces monochrome char rendering (defaults to
+  `UI.mono()` when available); `opts.sprites = false` skips sprites;
+  `opts.noBackground = true` leaves ceiling/floor untouched.
+- `engine:move(forward, strafe, dt)` — move relative to view direction with
+  sliding collision (axis-separated checks).
+- `engine:turn(delta)` — rotate camera and rebuild view plane.
+- `engine:setPose(x, y, dir)` — teleport/reset camera.
+- `engine:isSolid(tx, ty)`, `engine:blocked(x, y)` — grid queries.
+- `engine:drawMinimap(canvas, W, H, { cell = 1, x = ..., y = ... })` — opaque
+  top-right minimap with walls, floor and player arrow.
+
+### Textures and sprites
+
+`G3D.texture(rows, opts)` builds an `{ w, h, chars, colors, alpha, mono }`
+texture from equal-length rows of characters. `opts.base` is the base RGB color
+(characters are shaded by a brightness tone table); `opts.colors` maps specific
+characters to explicit RGB colors. Spaces are transparent in sprites.
+
+Built-ins: `G3D.textures.brick`, `.stone`, `.metal`, `.tech`, `.wood`;
+`G3D.sprites.torch`, `.barrel`, `.pillar`, `.goblin`.
+
+### True 3D projection and meshes
+
+- `G3D.camera3d({ x, y, z, yaw, pitch, fov, cellAspect })`
+- `G3D.project(cam, x, y, z, W, H)` -> `sx, sy, depth` or `nil` if behind camera
+- `G3D.drawLine(g, x1, y1, x2, y2, ch, fg, bg, W, H)`
+- `G3D.fillPoly(g, pts, ch, fg, bg, W, H)`
+- `G3D.meshCube(size)` -> `{ verts = {...}, faces = {...}, edges = {...} }`
+- `G3D.drawMesh(g, mesh, cam, W, H, opts)` — painter-sorted filled faces with
+  per-face lighting and outlines (`opts.fill = false` for wireframe;
+  `opts.color`, `opts.edgeColor`, `opts.edgeChar`, `opts.light`).
+
+Color helpers: `G3D.rgb(r, g, b)`, `G3D.shade(color, factor)`,
+`G3D.mix(color1, color2, t)`.
+
+In MiniOS Studio previews, `engine/g3d.lua` is loaded automatically, so apps
+using `G3D` can be previewed directly on the desktop.

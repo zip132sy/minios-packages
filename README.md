@@ -35,6 +35,7 @@ Package repository for [MiniOS](https://github.com/zip132sy/OC-Emulator) (the 4 
 | `robot` | 2.13 | `ui` | robot center: menu with `1. Install EFI` (flash 4084-byte MR1 v4 firmware for drone/robot EEPROM, sets label `RobotEFI`; v4 puts the target modem address in each command so nearby robots/drones ignore traffic meant for others — reinstall EFI on all devices, old v3 firmware still works alone with a warning) and `2. Control devices` (scan local + remote robots/drones with repeated discovery pings; the list shows every known device including offline ones with firmware tag); device list and control screens show online/offline status and time since last check; menu, device list and control pages render incrementally via gpu (only changed rows, ignoring emulator heartbeat ticks) so they do not flicker; realtime energy, coordinates, light color and drone speed; remote page shows the firmware version from discovery and warns when a device reports no state (old EFI); `c` command console (`fwd/back/up/down`, turn, `goto x y z`, `pos`, `energy`, `speed`, `wp list`, `wp add`, `wp goto`, `run <script.lua>`, `light`, `detect`, `compare`, `inv`, `recipes`, `craft <recipe> [n]` and more); Lua script runner with robot API (`forward`, `goTo`, `pos`, `energy`, `speed`, `waypoints`, `addWaypoint`, `craft`, `detect`, `compare`, `inventory`...); `n` waypoint browser with `a` to mark a waypoint at the current position and go to waypoint; waypoints are scanned through the navigation upgrade, the Mods navigation namespace or the robot proxy; Mods crafting recipes (planks, sticks, crafting table, chest, furnace, torch, stone/iron/diamond tools); inventory view (`i`) uses Mods `inventoryText`/`getInventory`, and on real OpenComputers falls back to robot/drone `inventorySize` + `inventory_controller.getStackInInternalSlot` (install the inventory_controller upgrade for item names, and reinstall EFI for remote devices); on real OpenComputers with the Crafting Upgrade, `craft` / `m` calls `component.crafting.craft(count)` on the robot's top-left 3x3 inventory grid (reinstall EFI for remote devices), and `recipes` shows the 3x3 crafting guide instead of n/a |
 | `drone` | 1.6 | `ui` | OC drone control: arrows/WASD move, `u`/`j` up/down, `+`/`-` acceleration, same action keys as robot; energy via `computer.energy()`/`maxEnergy()` |
 | `3d` | 1.5 | `ui` | rotating 3D model viewer (`3d` or `cube`): models cube, cone, pyramid, sphere, cylinder, torus with `1`-`6`/`m`; `+`/`-` size; arrows rotate; space pause; `r` reset; realtime FPS counter in the top-right corner |
+| `g3d` | 1.0 | `ui` | reusable software 3D library (global `G3D`) + playable demo command `g3d`: DOOM-style raycasting engine (textured walls, ceiling/floor gradients, billboard sprites with z-buffer, sliding collision, camera FOV, minimap), true-3D camera projection, line/polygon rasterizer and mesh drawing (filled/wireframe), built-in textures/sprites, monochrome fallback; `g3d play`, `g3d model`, `g3d help` |
 | `life` | 1.3 | `ui` | Conway's Game of Life: space pause, `n` step, `r` random, `c` clear, `q` quit; seamless refresh |
 | `snake` | 1.3 | `ui` | snake game (arrow keys, `q` quits); seamless refresh |
 | `2048` | 1.5 | `ui` | 2048 number puzzle (arrows/WASD, `r` restart, `q` quit); seamless refresh; white-on-black numbers on low-depth/monochrome screens |
@@ -115,6 +116,37 @@ dev repo                    # reviewed repository address and pkg source command
 Publishing goes to `https://m.zip132sy.asia/devkit`; a reviewer must approve the submission before it is published. Approved packages are served as a standard MiniOS package source at `https://m.zip132sy.asia/devkit/repo`. Newer MiniOS `pkg` includes this reviewed source built in, so `pkg update` / `pkg install <name>` can find approved packages without adding it manually (on older `pkg`, run `pkg source add https://m.zip132sy.asia/devkit/repo` first).
 
 On real OpenComputers the Esc key may close the screen. All MiniOS package apps therefore provide an alternative key for Esc actions (usually `q`/`x`, Backspace, or `F9`/`F10`); DevKit itself uses `F9`/`F10` to save/return, cancel snippets and cancel prompts.
+
+## G3D (software 3D library)
+
+`pkg install g3d` installs a reusable 3D library for MiniOS apps (global `G3D`, depends on `ui`) and the `g3d` demo command.
+
+```
+g3d          # playable DOOM-style raycaster demo (W/S move, arrows turn, A/D strafe, M map, F1 help, Q/F9 quit)
+g3d model    # rotating true-3D mesh demo (G3D.project + G3D.drawMesh)
+g3d help     # API summary
+```
+
+Library highlights (full reference in `docs/API.md`):
+
+- **Raycasting world**: `G3D.newRaycaster(opts)` with map rows, per-tile textures, sprites, FOV, collision radius; `engine:render(canvas, W, H, opts)`, `engine:move(fwd, strafe, dt)`, `engine:turn(delta)`, `engine:setPose(x, y, dir)`, `engine:drawMinimap(canvas, W, H, opts)`
+- **Textures & sprites**: `G3D.texture(rows, { base=0xRRGGBB, colors={...} })`, built-ins `G3D.textures.{brick,stone,metal,tech,wood}` and `G3D.sprites.{torch,barrel,pillar,goblin}`
+- **True 3D helpers**: `G3D.camera3d`, `G3D.project`, `G3D.drawLine`, `G3D.fillPoly`, `G3D.meshCube`, `G3D.drawMesh` (filled faces + outlines or wireframe)
+- **Helpers**: `G3D.rgb`, `G3D.shade`, `G3D.mix`; renderer automatically falls back to monochrome chars via `UI.mono()`
+
+Example:
+
+```lua
+local engine = G3D.newRaycaster({
+  map = { "#####", "#...#", "#...#", "#####" },
+  textures = { ["#"] = G3D.textures.brick },
+  sprites = { { x = 2.5, y = 2.5, tex = "torch", scale = 0.5, glow = true } },
+  x = 1.5, y = 1.5, dir = 0,
+})
+local g = UI.canvas()
+engine:render(g, 80, 23)
+g:flush()
+```
 
 Example: `pkg install tetris` installs `ui` automatically first, then `tetris`.
 Installing a package skips dependencies that are already installed; if an
