@@ -607,6 +607,7 @@ local engine = G3D.newRaycaster({
   --                     spriteBrightness=1.12, spriteFalloff=0.09,
   --                     minSpriteLight=0.42
   look = 0,                                    -- vertical look offset (-0.45..0.45)
+  columnStep = 1,                              -- 1=full, 2=fast pixel blocks, 4=ultra fast
 })
 ```
 
@@ -626,6 +627,13 @@ Methods:
 - `engine:setLook(value)` — vertical look offset in fractions of screen height
   (`-0.45..0.45`; positive looks up). Also accepted as `opts.look` or
   `render(..., { look = ... })`.
+- `engine:setQuality(step)` — horizontal pixel-block size: `1` full resolution
+  (default), `2` fast, `4` ultra-fast (also accepts `"high"`, `"fast"`,
+  `"low"`). Wall rays are traced per block and the block is written as a
+  repeated-character string, reducing Lua work and canvas writes on real
+  OC/LuaJ; sprites remain full resolution. Set via `opts.columnStep` too.
+  `g3d`'s demo and `doomtext` use `columnStep = 2` automatically when running on
+  LuaJ (`_VERSION == "Lua 5.1"`) and `1` in desktop previews.
 - `engine:setTile(tx, ty, ch)` — change a map cell at runtime (doors,
   destructible walls, pickups, ...). Returns `true` on success.
 - `engine:castRay(px, py, rayDirX, rayDirY, maxDist)` -> `distance, side, tile,

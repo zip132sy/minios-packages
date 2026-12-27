@@ -1,4 +1,4 @@
--- g3d 1.1 - MiniOS software 3D engine library: DOOM-style raycasting world (textured walls, floor/ceiling, billboard sprites, depth buffer, collision, camera, look up/down, ray queries, dynamic tiles), cached lighting, true-3D projection/mesh drawing with near-plane clipping/culling, built-in textures and demos (adds: g3d; deps: ui)
+-- g3d 1.2 - MiniOS software 3D engine library: DOOM-style raycasting world (textured walls, floor/ceiling, billboard sprites, depth buffer, collision, camera, look up/down, ray queries, dynamic tiles), cached lighting, fast pixel-block quality mode, responsive held-key demo loop, true-3D projection/mesh drawing with near-plane clipping/culling, built-in textures and demos (adds: g3d; deps: ui)
 -- Usage: g3d [play|model|help]   Library: global G3D (see docs/API.md)
 
 G3D = G3D or {}
@@ -25,6 +25,17 @@ end
 local function chof(c)
   if c and c >= 32 and c < 127 then return string.char(c):lower() end
   return ""
+end
+
+local REP_CHAR = {}
+local function repeatCell(ch, n)
+  if n == 1 then return ch end
+  local e = REP_CHAR[ch]
+  if not e then
+    e = { [2] = ch .. ch, [3] = ch .. ch .. ch, [4] = ch .. ch .. ch .. ch }
+    REP_CHAR[ch] = e
+  end
+  return e[n] or string.rep(ch, n)
 end
 
 -- Raw OpenComputers scancodes -> ASCII (used when the char code is absent)
@@ -287,6 +298,7 @@ function G3D.newRaycaster(opts)
     floorLight = opts.floorLight or 0x493A2B,
     floorDark = opts.floorDark or 0x16110D,
     cellAspect = opts.cellAspect or 2.2,
+    columnStep = opts.columnStep or 1,
     mono = opts.mono,
     spritesVisible = opts.spritesVisible ~= false,
     look = opts.look or 0,
@@ -324,6 +336,17 @@ end
 function G3D.Raycaster.turn(self, delta)
   self.dir = (self.dir or 0) + delta
   self:updateCamera()
+end
+
+-- Horizontal pixel-block size for the raycaster: 1 = full columns, 2 = fast,
+-- 4 = extra fast. Larger blocks trace fewer rays and write fewer canvas cells
+-- (with repeated chars), which helps on slow LuaJ/real-OC machines.
+function G3D.Raycaster.setQuality(self, step)
+  if step == "high" then step = 1 elseif step == "fast" then step = 2 elseif step == "low" then step = 4 end
+  step = floor(tonumber(step) or 1)
+  if step < 1 then step = 1 elseif step > 4 then step = 4 end
+  self.columnStep = step
+  return self
 end
 
 -- Vertical look offset, in fractions of screen height (-0.45..0.45).
@@ -464,6 +487,8 @@ function G3D.Raycaster.render(self, g, W, H, opts)
   local lightFalloff = self.lightFalloff or 0.11
   local minLight = self.minLight or 0.30
   local sideShade = self.sideShade or 0.72
+  local step = self.columnStep or 1
+  if step < 1 then step = 1 elseif step > 4 then step = 4 end
 
   -- Ceiling / floor gradient bands (cached colors, fast row fills)
   if not opts.noBackground then
@@ -498,9 +523,11 @@ function G3D.Raycaster.render(self, g, W, H, opts)
     end
   end
 
-  -- DDA raycast every screen column (inlined solid check + cached shading)
-  for x = 0, W - 1 do
-    local cameraX = 2 * (x + 0.5) / W - 1
+  -- DDA raycast every screen column (or pixel block when columnStep > 1)
+  for x = 0, W - 1, step do
+    local gw = step
+    if x + gw > W then gw = W - x end
+    local cameraX = 2 * (x + gw * 0.5) / W - 1
     local rayDirX = dirX + planeX * cameraX
     local rayDirY = dirY + planeY * cameraX
     local mapX, mapY = floor(posX), floor(posY)
@@ -550,12 +577,12 @@ function G3D.Raycaster.render(self, g, W, H, opts)
       steps = steps + 1
     end
     if not hit then
-      zbuf[x + 1] = 1e9
+      for zx = x + 1, x + gw do zbuf[zx] = 1e9 end
     else
       local perp
       if side == 0 then perp = sideX - deltaX else perp = sideY - deltaY end
       if perp < 0.05 then perp = 0.05 end
-      zbuf[x + 1] = perp
+      for zx = x + 1, x + gw do zbuf[zx] = perp end
       local lineH = floor(H / perp)
       if lineH < 1 then lineH = 1 end
       local top = center - lineH / 2
@@ -589,11 +616,11 @@ function G3D.Raycaster.render(self, g, W, H, opts)
           local ty = floor(((y - top) / lineH) * th) + 1
           if ty < 1 then ty = 1 elseif ty > th then ty = th end
           if mono then
-            setCell(sx, y, monoChars[ty][texX] or chars[ty][texX])
+            setCell(sx, y, repeatCell(monoChars[ty][texX] or chars[ty][texX], gw))
           else
             setBg(bgRows[ty][texX])
             setFg(fgRows[ty][texX])
-            setCell(sx, y, chars[ty][texX])
+            setCell(sx, y, repeatCell(chars[ty][texX], gw))
           end
         end
       end
@@ -1100,6 +1127,7 @@ function G3D.demoPlay()
     map = G3D.demoMap, textures = textures, sprites = sprites,
     x = 2.5, y = 2.5, dir = 0, fov = 66, radius = 0.24, speed = 3.0,
     mono = mono,
+    columnStep = (_VERSION == "Lua 5.1") and 2 or 1,
   })
   local running, help, showMap = true, false, false
   local nextFrame = 0
@@ -1180,56 +1208,129 @@ function G3D.demoPlay()
     end
   end
 
+  local held = {}
+  local lastTime = computer.uptime()
+  local lastHeld = false
+  local dirty = true
+
+  local function actionFor(ch, k, c)
+    if k == 200 or c == 200 or ch == "w" then return "forward"
+    elseif k == 208 or c == 208 or ch == "s" then return "back"
+    elseif k == 203 or c == 203 then return "left"
+    elseif k == 205 or c == 205 then return "right"
+    elseif ch == "a" then return "strafeL"
+    elseif ch == "d" then return "strafeR"
+    elseif ch == "z" then return "lookDn"
+    elseif ch == "x" then return "lookUp" end
+    return nil
+  end
+  local function clearHeld()
+    for kk in pairs(held) do held[kk] = false end
+  end
+  local function anyHeld()
+    return held.forward or held.back or held.left or held.right
+      or held.strafeL or held.strafeR or held.lookDn or held.lookUp
+  end
+  local function applyHeld(dt)
+    local fwd, strafe, turn = 0, 0, 0
+    if held.forward then fwd = fwd + 1 end
+    if held.back then fwd = fwd - 1 end
+    if held.left then turn = turn - 1 end
+    if held.right then turn = turn + 1 end
+    if held.strafeL then strafe = strafe - 1 end
+    if held.strafeR then strafe = strafe + 1 end
+    if fwd ~= 0 or strafe ~= 0 then engine:move(fwd, strafe, dt) end
+    if turn ~= 0 then engine:turn(turn * 2.2 * dt) end
+    if held.lookDn then engine:setLook((engine.look or 0) - 0.7 * dt) end
+    if held.lookUp then engine:setLook((engine.look or 0) + 0.7 * dt) end
+    return fwd ~= 0 or strafe ~= 0 or turn ~= 0 or held.lookDn or held.lookUp
+  end
+  local function processKey(ev, c, k)
+    if (not c or c == 0) and k then c = KEYALT[k] or c end
+    local ch = chof(c)
+    if ev == "key_up" then
+      local act = actionFor(ch, k, c)
+      if act then held[act] = false end
+      return
+    end
+    if k == 1 or c == 1 or k == 67 or k == 68 or ch == "q" then
+      running = false
+      return
+    elseif c == 27 then
+      if help then help = false; clearHeld() else running = false end
+      dirty = true
+      nextFrame = 0
+      return
+    elseif k == 59 or ch == "h" or ch == "?" then
+      help = not help
+      clearHeld()
+      dirty = true
+      nextFrame = 0
+      return
+    end
+    if help then return end
+    local act = actionFor(ch, k, c)
+    if act then
+      held[act] = true
+      -- immediate step for a quick tap; holding continues smoothly in applyHeld
+      if act == "forward" or act == "back" then
+        engine:move(act == "forward" and 1 or -1, 0, 0.16)
+      elseif act == "left" or act == "right" then
+        engine:turn(act == "left" and -0.14 or 0.14)
+      elseif act == "strafeL" or act == "strafeR" then
+        engine:move(0, act == "strafeL" and -1 or 1, 0.14)
+      elseif act == "lookDn" then
+        engine:setLook((engine.look or 0) - 0.05)
+      elseif act == "lookUp" then
+        engine:setLook((engine.look or 0) + 0.05)
+      end
+      dirty = true
+      nextFrame = 0
+    elseif ch == "m" then
+      showMap = not showMap
+      dirty = true
+      nextFrame = 0
+    elseif ch == "r" then
+      engine:setPose(2.5, 2.5, 0)
+      engine:setLook(0)
+      clearHeld()
+      dirty = true
+      nextFrame = 0
+    end
+  end
+
   while running do
     local now = computer.uptime()
-    if now >= nextFrame then
+    local dt = now - lastTime
+    if dt < 0 then dt = 0 elseif dt > 0.08 then dt = 0.08 end
+    lastTime = now
+    local moving = anyHeld()
+    if moving and not help then
+      if lastHeld then
+        if applyHeld(dt) then dirty = true end
+      end
+      lastHeld = true
+    else
+      lastHeld = false
+    end
+    if dirty and now >= nextFrame then
       engine:render(g, cols, viewH, { mono = mono })
       if showMap then engine:drawMinimap(g, cols, viewH) end
       if help then drawHelp() end
       drawHud(measure(now))
       if g.flush then g.flush() end
-      nextFrame = now + 0.05
+      dirty = false
+      nextFrame = now + 0.03
     end
-    local wait = nextFrame - computer.uptime()
-    if wait < 0.01 then wait = 0.01 end
+    local wait = 0.02
+    if not moving and not dirty then
+      wait = 0.15
+    elseif dirty and now < nextFrame then
+      wait = nextFrame - now
+      if wait < 0.005 then wait = 0.005 end
+    end
     local ev, _, c, k = computer.pullSignal(wait)
-    while ev and ev ~= "key_down" do ev, _, c, k = computer.pullSignal(0) end
-    if ev == "key_down" then
-      if (not c or c == 0) and k then c = KEYALT[k] or c end
-      local ch = chof(c)
-      if k == 1 or c == 1 or k == 67 or k == 68 or ch == "q" then
-        running = false
-      elseif c == 27 then
-        if help then help = false else running = false end
-      elseif k == 59 or ch == "h" or ch == "?" then
-        help = not help
-        nextFrame = 0
-      elseif not help then
-        if k == 200 or c == 200 or ch == "w" then
-          engine:move(1, 0, 0.16)
-        elseif k == 208 or c == 208 or ch == "s" then
-          engine:move(-1, 0, 0.16)
-        elseif k == 203 or c == 203 then
-          engine:turn(-0.16)
-        elseif k == 205 or c == 205 then
-          engine:turn(0.16)
-        elseif ch == "a" then
-          engine:move(0, -1, 0.14)
-        elseif ch == "d" then
-          engine:move(0, 1, 0.14)
-        elseif ch == "m" then
-          showMap = not showMap
-        elseif ch == "z" then
-          engine:setLook((engine.look or 0) - 0.06)
-        elseif ch == "x" then
-          engine:setLook((engine.look or 0) + 0.06)
-        elseif ch == "r" then
-          engine:setPose(2.5, 2.5, 0)
-          engine:setLook(0)
-        end
-        nextFrame = 0
-      end
-    end
+    if ev == "key_down" or ev == "key_up" then processKey(ev, c, k) end
   end
   if UI and UI.clear then UI.clear() else clr() end
   W(TR("g3d: closed\n", "g3d: 已关闭\n"))
@@ -1356,14 +1457,15 @@ end
 -- Command / entry point
 -- ---------------------------------------------------------------------------
 function G3D.help()
-  W(TR("G3D 1.1 - MiniOS software 3D library (global G3D)\n", "G3D 1.1 - MiniOS 软件 3D 库（全局 G3D）\n"))
+  W(TR("G3D 1.2 - MiniOS software 3D library (global G3D)\n", "G3D 1.2 - MiniOS 软件 3D 库（全局 G3D）\n"))
   W(TR("Usage: g3d [play|model|help]\n", "用法: g3d [play|model|help]\n"))
   W(TR("  g3d        playable DOOM-style raycasting demo\n", "  g3d        可玩的 DOOM 风格光线投射演示\n"))
   W(TR("  g3d model  rotating 3D mesh demo (projection + fill)\n", "  g3d model  旋转 3D 网格演示（投影 + 填充）\n"))
   W(TR("  g3d help   this help\n", "  g3d help   显示本帮助\n"))
   W(TR("Library API (see docs/API.md):\n", "库 API（详见 docs/API.md）：\n"))
   W("  G3D.newRaycaster(opts)  engine:render(g,W,H,opts)  engine:move/turn/setPose\n")
-  W("  engine:setLook(v)  engine:setTile(x,y,ch)  engine:castRay(...)  engine:lineOfSight(...)\n")
+  W("  engine:setLook(v)  engine:setQuality(step)  engine:setTile(x,y,ch)\n")
+  W("  engine:castRay(...)  engine:lineOfSight(...)  (columnStep 1=full, 2=fast)\n")
   W("  G3D.Raycaster.drawMinimap(engine,g,W,H,opts)  opts.sprites/textures/map\n")
   W("  G3D.texture(rows,opts)  G3D.textures.*  G3D.sprites.*  G3D.shadedLevel(tex,level)\n")
   W("  G3D.camera3d(opts)  G3D.toView/project/projectView  G3D.drawLine/fillPoly\n")
